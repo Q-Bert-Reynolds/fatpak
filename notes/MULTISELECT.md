@@ -57,6 +57,10 @@ bytes of FIXED (bank 1). As `BROWSER.MOD` most of that comes back. Design:
   the host loop.
 - **Cost of a round trip**: one module load (SD, about a frame per KB) each time the browser comes back
   from a viewer, the menu or an info page. Browsing folders stays inside the module.
+- **Done (2026-11-28)**: steps (a), (b) and most of (d): `BROWSER.MOD` runs the list, the host loop the
+  requests; the context lives on the host's stack (`Browse` stays there), not in PSRAM. Pages 4, 6 and 11 went
+  from 99% to 91-95%, bank 1 from 61 to about 1 KB free (`BrowserMenu` moved to page 4). A round trip (back from
+  the menu, a viewer, INFO) costs about a second on DMG; boot about half a second more. Left: (c).
 - **Order of work**: (a) the host loop and request codes with the current code still in the OS, behaviour
   unchanged; (b) the list into `BROWSER.MOD`, the ABI entries, `BROWSE_BLOCK`; (c) `BrowserMenu`,
   `DeleteSelected`, the clipboard's paste into the module where they don't need page 13 (DELETE's confirm box

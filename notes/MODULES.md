@@ -28,6 +28,7 @@ ASM's three-page version work on hardware; HELP, THEME, ASM's four-page version
 | `CCA.MOD` | 13 | 14 | FILE > BUILD, RUN on a `.c` file (`build.c`'s `BuildStart`), first: the C compiler's preprocessor ([COMPILER.md](COMPILER.md)); each pass names the next in the context | wide, 4 pages: 6,050 + 5,588 + 3,964 + 6,537 B, 902 B BSS |
 | `CCB.MOD` | 14 | 14 | After `CCA.MOD`: parsing | wide, 5 pages: 6,720 + 6,915 + 6,300 + 6,824 + 6,634 B, 201 B BSS |
 | `FIND.MOD` | 17 | 16 | EDIT > FIND, REPLACE, Ctrl+F, Ctrl+H, F3 (`editor/find.c`): the text typed in the status bar (`ModInput`: keys, or the pad's on-screen keyboard), searched for in the text buffer (`ModSource`) from the cursor, wrapping, without regard to case; each match selected (`ModGoto`); REPLACE types the replacement over it (`ModType`). The last texts at `FIND_BLOCK` | 2,456 B + 553 B BSS |
+| `BROWSER.MOD` | 18 | 17 | The file browser's list (`browser/browser.c`'s `Browse`, at boot and FILE > OPEN; `src/browser/browse.h`): it asks the host for whatever runs another module or needs page 13 (opening, viewers, the menu, INFO, help, renaming) and runs again in the same place. The OS can't browse without it on the card. While it runs `module_busy` is 2: mouse clicks are the browser's, fullscreen shows no BUSY, the SGB log flushes | 3,774 B + 134 B BSS |
 | `CCC.MOD` | 15 | 14 | After `CCB.MOD`: code generation; fills in the `AsmContext` for `ASM.MOD` (`ASM_TEXT`) | wide, 3 pages: 6,454 + 7,283 + 7,087 B, 147 B BSS |
 | `CCERR.MOD` | 16 | 9 | After a C pass stops on an error: the box's text (file, line, `C ERROR <n>`, name) and the cursor's place | 1,103 B + 48 B BSS |
 
@@ -267,7 +268,7 @@ around `tb_Read`, since the module may have moved the window.
 
 ### ABI
 
-The table at `MODULE_TABLE` (`$7F00`, bank 1) reserves `MODULE_SLOTS` (39)
+The table at `MODULE_TABLE` (`$7F00`, bank 1) reserves `MODULE_SLOTS` (43)
 entries. Entries are append-only; changing one's meaning needs a new entry.
 
 | Entry | ABI | Does |
@@ -307,6 +308,10 @@ entries. Entries are append-only; changing one's meaning needs a new entry.
 | `ModScrollTo(range)` | 15 | For `KEY_SCROLL`: sets `range[0]` to where the thumb was let go, of `range[1]` (the largest itself at the bottom). HEXVIEW's rows go there, its cursor in the same column of the top row |
 | `ModInput` | 16 | `EditorDraw`, `WaitFrame`, then a key event (key, modifiers in the high byte) or the pad's through the on-screen keyboard (`PadKey`: Select shows it, A types its key); 0 for none. For typing text, where `ModKey`'s pad is a menu's |
 | `ModGoto(pos, length_flags)` | 16 | Selects the text buffer from `pos` for the low byte's length, the cursor at its end, and shows it (`Refresh`: scrolled to as the cursor is). High byte: `FIND_TOP` puts its row at the top (a menu box won't cover it), `FIND_QUIET` only selects |
+| `ModList(path, find)` | 17 | `FileList` (host memory: BROWSER.MOD's context): the folder's entries counted, `find`'s index found (the host's `fs_count`, `fs_found`); the FRESULT |
+| `ModEntry(index, entry)` | 17 | `FileListEntry` into a host `FileEntry` |
+| `ModSession(folder, mode)` | 17 | `fs_SessionSave`: the folder a cold boot opens. Writes through `buffer`, where FileList's directory marks are: before a listing |
+| `ModWait` | 17 | `MenuKey` without `ModKey`'s `EditorDraw`: draw once (`ModDraw`), then wait. In SGB fullscreen every draw compares the whole screen, a frame's work: a module waiting on `ModKey` keeps the GB too busy to read the SNES's mailbox promptly |
 | `ModType(key)` | 16 | The editor's `HandleKey(key, 0)`: typing over a selection replaces it, `KEY_DELETE` deletes it; the undo log as for keys (`ModGoto` starts a new undo step) |
 
 `ModInput`, `ModGoto` and `ModType` live on pages (`src/editor/find.c`, `editor.c`; `abi.json`'s `"far"`: the

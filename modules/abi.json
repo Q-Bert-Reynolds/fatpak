@@ -41,6 +41,8 @@
     ["Goto", "void", "unsigned int pos, unsigned int length_flags", 16, "far"],
     ["Type", "void", "unsigned char key", 16, "far"],
     ["List", "unsigned char", "const char* path, const char* find", 17],
-    ["Entry", "unsigned char", "unsigned int index, void* entry", 17]
+    ["Entry", "unsigned char", "unsigned int index, void* entry", 17],
+    ["Session", "unsigned char", "const char* folder, unsigned char mode", 17],
+    ["Wait", "unsigned char", "void", 17]
   ]
 }

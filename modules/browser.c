@@ -45,10 +45,14 @@ static unsigned char Length(const char* text) {
 
 // lists the folder (".." below the root, folders, then files), returns the index of the folder named
 // c->find in it, else 0; result is set if it can't be read
-static unsigned int ListFolder(void) {
-  unsigned char up = c->path[0] != 0;
+static unsigned int ListFolder(unsigned char moved) {
+  unsigned char up = c->path[0] != 0, i = 0;
   count = 0;
+  // a new folder: a cold boot comes back to it (before the list: it writes through FileList's marks); the
+  // host wrote the first one, so a run's start doesn't write the card again (about 10 frames)
+  if (moved) ModSession(c->path, 0);
   if ((result = ModList(c->path, c->find[0] ? c->find : 0))) return 0;
+  if (c->dir) while ((c->dir[i] = c->path[i])) ++i; // (a new text's folder, as Save As starts in)
   count = c->counts[0] + up;
   if (!c->find[0] || c->counts[1] == 0xFFFF) return 0;
   c->find[0] = 0;
@@ -132,7 +136,8 @@ static void Message(unsigned int id) {
   ModHideBox();
   ModString(line, id);
   ModText(TB_ROWS + 1, 1, line);
-  while (!ModKey());
+  ModDraw();
+  while (!ModWait());
 }
 
 // the selection's path: the folder, /, its name (the entry read); 0 if it doesn't fit in size
@@ -156,7 +161,7 @@ unsigned char ModuleMain(BrowseContext* context) {
   start = c->start;
   c->length = Length(c->path);
   Loading(0xFF);
-  ListFolder();
+  ListFolder(0);
   selected = c->selected; // (back from a request: the same place)
   if (selected >= count) selected = count ? count - 1 : 0;
   while (1) {
@@ -168,7 +173,7 @@ unsigned char ModuleMain(BrowseContext* context) {
       c->path[0] = 0; // the folder is gone: the root
       c->length = 0;
       Loading(0xFF);
-      selected = ListFolder();
+      selected = ListFolder(1);
       drawn = LIST_ALL;
       continue;
     }
@@ -198,11 +203,12 @@ unsigned char ModuleMain(BrowseContext* context) {
     }
     else {
       view = VIEW_AUTO;
+      ModDraw(); // once: ModWait doesn't (in SGB fullscreen each draw compares the whole screen)
       do {
         range[0] = c->first;
         range[1] = count > c->rows ? count - c->rows : 0;
         ModScrollBar(range);
-      } while (!(key = ModKey()));
+      } while (!(key = ModWait()));
     }
     start = BROWSE_LIST;
     kind = count ? kinds[row] : KIND_FILE;
@@ -225,7 +231,7 @@ unsigned char ModuleMain(BrowseContext* context) {
       if (c->entry->dir) {
         if (Join(PATH_SIZE - c->length)) {
           c->length = Length(c->path);
-          selected = ListFolder();
+          selected = ListFolder(1);
           drawn = LIST_ALL;
         }
         else {
@@ -246,7 +252,7 @@ unsigned char ModuleMain(BrowseContext* context) {
 
       c->path[c->length] = 0;
       Loading(0xFF);
-      selected = ListFolder(); // back on the folder it came from
+      selected = ListFolder(1); // back on the folder it came from
       drawn = LIST_ALL;
     }
     else if (key == KEY_MENU || key == KEY_F1 || key == KEY_INFO) {

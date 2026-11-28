@@ -181,6 +181,7 @@ static unsigned char RunBrowser(BrowseContext* c) {
   unsigned char result;
   c->rows = tb_rows;
   c->stride = screen_stride;
+  c->dir = file_name[0] ? 0 : file_dir;
   module_context = c;
   if ((result = RunModule(Str(S_BROWSER_PATH), MODULE_BROWSER))) {
     ShowModuleError(result);
@@ -204,14 +205,9 @@ unsigned char Browse(void) {
   c.start = BROWSE_LIST;
   ListLayout();
   if ((result = FileMount())) ShowError(result, S_SD_FAILED);
-  else while (1) {
+  else if (!FileSession(c.path, 0)) while (1) { // (no file open from now on: before the module's own, a load later)
     ListLayout();
     request = RunBrowser(&c);
-    result = c.path[c.length];
-    c.path[c.length] = 0; // the folder: the session's, and a new text's (Save As)
-    if (!file_name[0]) CopyName(file_dir, c.path);
-    FileSession(c.path, 0);
-    c.path[c.length] = result;
     c.start = BROWSE_LIST;
     if (request == BROWSE_OPEN) {
       if (!c.view && IsGame(entry.name)) LaunchGame(c.path); // returns if it doesn't launch

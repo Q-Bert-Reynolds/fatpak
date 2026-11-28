@@ -270,7 +270,7 @@ static void MouseUI(const char* image, const char* symbols, const char* data, bo
     s.pad(B_Key); Frames(s.core,40);
     Click(s,12,16+2,2); Frames(s.core,30);
     Check(!s.lines().empty(),"browser right click opens its menu");
-    Click(s,0,0); Frames(s.core,40);
+    Click(s,0,0); Frames(s.core,150); // (BROWSER.MOD again after the menu)
     Check(selected()==2 && s.row(18)==" /","right click selects the row before opening the menu");
     // Let the earlier click window expire; the first press still must not open.
     Frames(s.core,30); Click(s,12,16+2); Frames(s.core,8);
@@ -390,12 +390,13 @@ static void ScrollBarUI(const char* image, const char* symbols, const char* data
     Check(!Byte(s,"_render_text") && Byte(s,"_render_box_top")==255,"open the browser for its scroll bar");
     Mouse(s,80,70,0,12);
     Check(shown() && s.memory->Read(thumb)==8+16,"the browser's 18 entries show a scroll bar");
-    unsigned first=s.syms.at("_src_browser_browser_c_first"), selected=s.syms.at("_src_browser_browser_c_selected");
-    unsigned row=s.memory->Read(selected)-s.memory->Read(first);
+    // (BROWSER.MOD keeps the list's state: the highlighted row and the rows shown say where it is)
+    auto highlighted=[&](){for(unsigned r=1;r<=16;++r) if(s.memory->Read(s.syms.at("_render_sel")+r*2+1)==255)return r;return 0u;};
+    unsigned row=highlighted();
     Mouse(s,157,10,1); Mouse(s,157,140,1); Mouse(s,157,140,0,80);
-    if(s.memory->Read(first)!=2) fprintf(stderr,"browser first%u selected%u row0 %s\n",s.memory->Read(first),s.memory->Read(selected),s.row(0).c_str());
-    Check(s.memory->Read(first)==2 && s.row(0).find("Z01.txt")!=std::string::npos,"letting go at the bottom shows the list's end");
-    Check(s.memory->Read(selected)==2+row,"the selection stays on its screen row");
+    if(s.row(0).find("Z01.txt")==std::string::npos) fprintf(stderr,"browser row0 %s highlighted %u\n",s.row(0).c_str(),highlighted());
+    Check(s.row(0).find("Z01.txt")!=std::string::npos,"letting go at the bottom shows the list's end (from its third entry)");
+    Check(row && highlighted()==row,"the selection stays on its screen row");
     Click(s,12,130); Click(s,12,130); Frames(s.core,150);
     Check(Byte(s,"_module_busy") && s.row(18).find("ZZ.bin")!=std::string::npos,"double click opens the binary in HEXVIEW");
     Mouse(s,80,70,0,12);

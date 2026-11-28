@@ -158,7 +158,7 @@ DEF ASM_OLD_BLOCK    EQU $307E;the last build.obj, loaded at the files' end (up 
 DEF ASM_BUILD_BLOCK  EQU $2130;the new build.obj, put together over the files after the link (FileWriteImage $2000)
 DEF MODULE_ABI     EQU 17;newest ABI the host provides, modules built for older ones still load
 DEF MODULE_TABLE   EQU $7F00;ABI jump table in resident bank 1, 3 bytes per entry
-DEF MODULE_SLOTS   EQU 41;entries reserved for it
+DEF MODULE_SLOTS   EQU 43;entries reserved for it
 DEF MODULE_FORMAT  EQU 1;one page, BSS after the code
 DEF MODULE_FORMAT_WIDE EQU 2;pages MODULE_PAGE and MODULE_PAGE2, BSS at MODULE_BSS
 DEF MODULE_HEADER  EQU 32;bytes before the payload

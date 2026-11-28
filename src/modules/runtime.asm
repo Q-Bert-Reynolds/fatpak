@@ -319,6 +319,11 @@ _ModuleEnter::
 .enter
   jp hl
 
+; ModWait (ABI 17): ModKey without its EditorDraw (MenuKey alone): a module draws once, then waits on it. In
+; SGB fullscreen every EditorDraw compares the whole screen (the client's snapshot), a frame's worth of work
+_ModuleAPIWait::
+  jp _MenuKey__far
+
 ; a = the module's result: back out of it to ModuleEnter's caller, from anywhere inside it
 ; (a host function it called, however deep), as if it had returned. Also ModAbort (ABI 14):
 ; CC's passes end on an error this way, their state saved in PSRAM

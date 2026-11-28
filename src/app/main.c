@@ -66,9 +66,8 @@ void AppMain(void) {
   // kernel reads the mouse there, no BIOS bridge to upload (at 160x144 it's uploaded now)
   if (sys_info & SYS_INFO_SGB) KeyboardSetup(2);
   if (session_open) Refresh();
-  else { // replace the loading view with the browser
+  else { // replace the loading view with the browser (which draws it: no empty screen first, half a second on SGB)
     ClearScreen();
-    EditorDraw();
     dirty = 1;
     OpenFile();
   }

@@ -1940,7 +1940,12 @@ FsUI:
   ldh a, [fs_osk_key]
   call FsByte
 .busyState
-  ld a, [_module_busy]
+  ld a, [_module_busy] ; BUSY while a module works (1), not the browser's list (2, BROWSER.MOD)
+  cp 1
+  ld a, 0
+  jr nz, .notBusy
+  inc a
+.notBusy
   ld b, a
   ldh a, [fs_busy]
   cp b
@@ -2228,9 +2233,9 @@ FsLogFlush:
   ldh a, [fs_log_dirty]
   and a
   ret z
-  ld a, [_module_busy]
-  and a
-  ret nz
+  ld a, [_module_busy] ; not while a module may be in FatFs (1); the browser's list (2) is between its calls
+  dec a
+  ret z
   ldh a, [fs_pending]
   and a
   jr z, .idle

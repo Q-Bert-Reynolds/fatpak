@@ -17,8 +17,9 @@ static unsigned char bridge; // Load uploaded the BIOS bridge
 
 static unsigned char Load(unsigned char type) {
   ModuleLoad load;
-  unsigned int crc = 0xFFFF, expected, n, i;
-  unsigned char block, bit, header[17], count;
+  unsigned int expected, n, i;
+  unsigned char block, header[17], count, hi = 0xFF, lo = 0xFF, x;
+  const unsigned char* at;
   load.block = STAGE; load.blocks = 8;
   if (ModLoad(type == 1 ? ps2 : type == 4 || type == 5 ? snes : type == 6 ? sgb_igkb : igkb, &load)) return 1;
   Window(STAGE);
@@ -34,12 +35,14 @@ static unsigned char Load(unsigned char type) {
     Window(STAGE + 1 + block);
     n = load.size - 512 - (unsigned int)block * 512;
     if (n > 512) n = 512;
-    for (i = 0; i < n; ++i) {
-      crc ^= (unsigned int)WINDOW[i] << 8;
-      for (bit = 0; bit < 8; ++bit) crc = crc & 0x8000 ? (crc << 1) ^ 0x1021 : crc << 1;
+    for (at = WINDOW; n; --n) { // CRC-16/CCITT a byte at a time, in 8-bit steps: a bit at a time took 3 s of boot
+      x = hi ^ *at++;
+      x ^= x >> 4;
+      hi = lo ^ (unsigned char)(x << 4) ^ (x >> 3);
+      lo = (unsigned char)(x << 5) ^ x;
     }
   }
-  if (crc != expected) return 1; // reject before replacing any active driver byte
+  if (((unsigned int)hi << 8 | lo) != expected) return 1; // reject before replacing any active driver byte
   ModDriver(0x80); // stop the current keyboard before its code is replaced
   for (block = 0; block < DRIVER_BLOCKS; ++block) {
     Window(STAGE + 1 + block);

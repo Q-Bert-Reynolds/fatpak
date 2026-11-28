@@ -19,6 +19,7 @@ INCLUDE "src/fatpak.inc"
 
 SECTION FRAGMENT "FatFs Stubs", ROM0
 _FileSession::   BANKED_C _fs_Session
+_ModuleAPISession:: BANKED_C _fs_SessionSave;ModSession (ABI 17, BROWSER.MOD): the browser's folder, before each listing
 _FileMount::     BANKED_C _fs_Mount
 FIXED "Browser File Stubs"
 _FileRename::    BANKED_C _fs_Rename

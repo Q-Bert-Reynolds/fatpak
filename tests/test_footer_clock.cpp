@@ -154,6 +154,7 @@ static void Pixels(GearboyCore& core,const std::map<std::string,unsigned>& syms,
 static void UI(const char* image,const char* symbols,const char* data,bool color) {
     char folder[]="/tmp/fatpak-footer-XXXXXX";Check(mkdtemp(folder),"temporary SD");
     std::string root(folder);mkdir((root+"/GBCSYS").c_str(),0700);
+mkdir((root+"/GBCSYS/MODULES").c_str(),0700);Write(root+"/GBCSYS/MODULES/BROWSER.MOD",Read("bin/MODULES/BROWSER.MOD")); // (the browser is a module)
     Write(root+"/GBCSYS/EDITOR.DAT",Read(data));Write(root+"/Document.txt",{'h','i','\n'});
     GearboyCore core;core.Init();core.SetEverdriveFolder(folder);Check(core.LoadROM(image,!color),"footer UI OS");
     auto memory=core.GetMemory();auto syms=Symbols(symbols);Frames(core,500);

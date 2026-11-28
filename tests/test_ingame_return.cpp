@@ -47,10 +47,11 @@ static void Frames(GearboyCore& core, unsigned count)
     s16 audio[AUDIO_BUFFER_SIZE];
     while (count--) { int n = 0; core.RunToVBlank(frame.data(), audio, &n); }
 }
+static unsigned call_sp = 0xDFFE; // the OS's own stack once known (stack_bottom - 2): frames from WRAMX's top ran over its variables
 static unsigned Call(GearboyCore& core, unsigned address, unsigned argument = 0, u8 a = 0)
 {
     auto cpu = core.GetProcessor()->GetState(); auto memory = core.GetMemory();
-    cpu->SP->SetValue(0xDFFE); memory->Write(0xDFFE, 0xFF); memory->Write(0xDFFF, 0x7F);
+    cpu->SP->SetValue(call_sp); memory->Write(call_sp, 0xFF); memory->Write(call_sp + 1, 0x7F);
     cpu->DE->SetValue(argument); cpu->AF->SetValue(a << 8); cpu->PC->SetValue(address);
     for (unsigned i = 0; i < 80000000 && cpu->PC->GetValue() != 0x7FFF; ++i)
     {
@@ -128,7 +129,7 @@ static void MenuClock(GearboyCore& core, const std::map<std::string,unsigned>& s
 static void CancelledHDMATest(const char* image, const char* symbols)
 {
     GearboyCore core; core.Init(); Check(core.LoadROM(image, false), "HDMA test OS");
-    auto syms = Symbols(symbols); auto memory = core.GetMemory();
+    auto syms = Symbols(symbols); auto memory = core.GetMemory(); call_sp = syms.at("stack_bottom") - 2;
     auto cpu = core.GetProcessor()->GetState();
     memory->Write(0xBD0A, 0xA5); memory->Write(0xBD06, 4);
     memory->Write(0xFFFF, 0); memory->Write(0xFF40, 0);
@@ -183,13 +184,20 @@ static void Run(const char* image, const char* symbols, const char* data, bool c
     }
     Write(root + "/StateTest.gbc", game);
     Write(sys + "/EDITOR.DAT", Read(data));
+    mkdir((sys + "/MODULES").c_str(), 0700); Write(sys + "/MODULES/BROWSER.MOD", Read("bin/MODULES/BROWSER.MOD")); // (the browser is a module)
     std::string bin = std::string(data).substr(0, std::string(data).find_last_of('/'));
     mkdir((sys + "/LANG").c_str(), 0700); Write(sys + "/LANG/ES.DAT", Read(bin + "/LANG/ES.DAT"));
     Write(sys + "/SAVE/StateTest.srm", std::vector<u8>(32768, 0xA7));
     GearboyCore core; core.Init(); core.SetForceSGB(sgb); core.SetEverdriveFolder(folder);
     Check(core.LoadROM(image, false), "load OS");
     if (sgb) Frames(core, 500); // initialize the live SGB renderer before direct file API calls
-    auto syms = Symbols(symbols); auto memory = core.GetMemory();
+    auto syms = Symbols(symbols); auto memory = core.GetMemory(); call_sp = syms.at("stack_bottom") - 2;
+    // the browser's rows with a name (BROWSER.MOD's list: the screen is its only copy), 0 before it's drawn
+    auto listed = [&]() {
+        unsigned n = 0, at = syms.at("tile_buffer");
+        for (unsigned r = 0; r < 16; ++r) { bool any = false; for (unsigned i = 1; i < 20; ++i) { unsigned c = memory->Read(at + r * 40 + i); if (c > ' ' && c < 128) any = true; } n += any; }
+        return memory->Read(syms.at("_render_text")) ? 0u : n;
+    };
     auto word = [&](const char* name) {
         unsigned a = syms.at(name); return memory->Read(a) | memory->Read(a+1) << 8;
     };
@@ -198,6 +206,11 @@ static void Run(const char* image, const char* symbols, const char* data, bool c
         core.KeyReleased(button); Frames(core, wait);
     };
     for (unsigned launch = 0; launch < 2; ++launch) {
+        // the browser's Start menu first: the host's code, with the OS's page 13 back (BROWSER.MOD has it while
+        // it runs, and the direct calls below reach page 13: f_mkdir)
+        for (unsigned tries = 0; tries < 6 && memory->Read(syms.at("_render_box_top")) == 255; ++tries) key(Start_Key, 150); // (after boot)
+        if (memory->Read(syms.at("_render_box_top")) == 255) fprintf(stderr, "launch %u: busy %u text %u box %u pc %04x\n", launch, memory->Read(syms.at("_module_busy")), memory->Read(syms.at("_render_text")), memory->Read(syms.at("_render_box_top")), core.GetProcessor()->GetState()->PC->GetValue());
+        Check(memory->Read(syms.at("_module_busy")) == 0 && memory->Read(syms.at("_render_box_top")) != 255, "the browser's menu: no module running");
         memory->Write(0xBD0A, 0xA5); memory->Write(0xBD06, 4);
         memory->Write(0xBD08, 4); memory->Write(syms.at("loaded_bank"), 4);
         SetText(memory, "/StateTest.gbc");
@@ -262,7 +275,7 @@ static void Run(const char* image, const char* symbols, const char* data, bool c
         if (color) memory->SetHDMARegister(5, 0x80);
         for (unsigned wait = 0; wait < 2000; ++wait) {
             Frames(core, 1);
-            if (word("_src_browser_browser_c_list_count") == 2) break;
+            if (listed() == 2) break;
         }
         Check(!core.CanPressEverdriveButton(), "leave game mapping");
         if (sgb) Check(core.IsSGB() && memory->Read(syms.at("sys_info")) == 1,
@@ -270,11 +283,9 @@ static void Run(const char* image, const char* symbols, const char* data, bool c
         Check(memory->Read(syms.at("_render_cpu_copy")) == 1,
               "warm return keeps the renderer on CPU tile copies");
         Check(memory->Read(syms.at("_data_loaded")) == 1, "OS startup loads editor data");
-        Check(memory->Read(syms.at("_src_browser_browser_c_list_result")) == 0,
-              "browser lists SD folder after reboot");
-        if (word("_src_browser_browser_c_list_count") != 2)
+        if (listed() != 2)
             fprintf(stderr, "return PC=%04x session=%u render=%u\n", core.GetProcessor()->GetState()->PC->GetValue(), memory->Read(syms.at("_session_open")), memory->Read(syms.at("_render_text")));
-        Check(word("_src_browser_browser_c_list_count") == 2, "browser shows game and GBCSYS");
+        Check(listed() == 2, "the browser lists the SD folder after the reboot: the game and GBCSYS");
         auto save = Read(sys + "/SAVE/StateTest.srm");
         Check(save.size() == 32768 && save[0] == 0x5A + launch, "OS backs up the game's save");
         // B at root must stay in the browser after the restart too.

@@ -72,6 +72,7 @@ static void Sessions(const char* image,const char* symbols,const char* data,bool
     char folder[]="/tmp/fatpak-session-XXXXXX";Check(mkdtemp(folder),"session SD");
     std::string root(folder);mkdir((root+"/GBCSYS").c_str(),0700);mkdir((root+"/Work").c_str(),0700);
     mkdir((root+"/Work/Nested").c_str(),0700);
+mkdir((root+"/GBCSYS/MODULES").c_str(),0700);Write(root+"/GBCSYS/MODULES/BROWSER.MOD",Read("bin/MODULES/BROWSER.MOD")); // (the browser is a module)
     Write(root+"/GBCSYS/EDITOR.DAT",Read(data));Write(root+"/Work/Clean.txt",{'h','i','\n'});
     std::vector<u8> large(70000,'z');for(unsigned i=63;i<large.size();i+=64)large[i]='\n';
     Write(root+"/Work/Large.txt",large);
@@ -106,7 +107,9 @@ static void Sessions(const char* image,const char* symbols,const char* data,bool
     // The direct buffer call above bypasses the frame loop, so boot again before input.
     power();close(true);
     Check(byte("_render_text")==0 && text("_file_name").empty() && !byte("_modified"),"Close clears the document and enters browser");
+    Frames(*core,90); // (BROWSER.MOD loads: about a second)
     pad(Down_Key);pad(A_Key); // Nested
+    Frames(*core,60);
     power();Check(byte("_render_text")==0 && header().find("/Work/Nested")!=std::string::npos && text("_file_name").empty(),"closed file stays closed; cold boot restores last browser folder");
     delete core;Check(rmdir((root+"/Work/Nested").c_str())==0,"remove remembered directory");core=boot();
     Check(byte("_render_text")==0 && text("_file_dir").empty() && header().substr(0,2)==" /","missing remembered directory falls back to root");
@@ -132,6 +135,7 @@ static void Sessions(const char* image,const char* symbols,const char* data,bool
 static void Utf8(const char* image,const char* symbols,const char* data) {
     char folder[]="/tmp/fatpak-utf8-XXXXXX";Check(mkdtemp(folder),"UTF-8 SD");
     std::string root(folder);mkdir((root+"/GBCSYS").c_str(),0700);Write(root+"/GBCSYS/EDITOR.DAT",Read(data));
+    mkdir((root+"/GBCSYS/MODULES").c_str(),0700);Write(root+"/GBCSYS/MODULES/BROWSER.MOD",Read("bin/MODULES/BROWSER.MOD")); // (the browser is a module)
     auto bytes=[](const std::string& s){return std::vector<u8>(s.begin(),s.end());};
     std::string split(511,'x');split+="\xC3\xA9 end\n";
     const struct {const char* name;std::string text;unsigned at;u8 want,flags;} cases[]={

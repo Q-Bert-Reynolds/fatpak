@@ -64,7 +64,7 @@ static void Fallback(const char* image,const std::map<std::string,unsigned>& sym
                      const std::vector<u8>& file,unsigned mode) {
     char dir[]="/tmp/fatpak-client-fallback-XXXXXX";Check(mkdtemp(dir),"fallback SD");
     std::string root(dir);mkdir((root+"/GBCSYS").c_str(),0700);mkdir((root+"/GBCSYS/MODULES").c_str(),0700);
-    Write(root+"/GBCSYS/EDITOR.DAT",Read(data));Write(root+"/GBCSYS/MODULES/SGBBOOT.MOD",Read(module));
+    Write(root+"/GBCSYS/EDITOR.DAT",Read(data));Write(root+"/GBCSYS/MODULES/SGBBOOT.MOD",Read(module));Write(root+"/GBCSYS/MODULES/BROWSER.MOD",Read("bin/MODULES/BROWSER.MOD"));
     if(mode) {
         auto b=file;
         if(mode==1)b.back()^=1;
@@ -89,7 +89,7 @@ int main(int n,char** v){
     setvbuf(stdout,nullptr,_IOLBF,0);
     Check(n==6,"arguments: OS symbols EDITOR.DAT SGB.DAT SGBBOOT.MOD");
     char dir[]="/tmp/fatpak-client-XXXXXX";Check(mkdtemp(dir),"SD");std::string root(dir);mkdir((root+"/GBCSYS").c_str(),0700);mkdir((root+"/GBCSYS/MODULES").c_str(),0700);
-    Write(root+"/GBCSYS/EDITOR.DAT",Read(v[3]));Write(root+"/GBCSYS/SGB.DAT",Read(v[4]));Write(root+"/GBCSYS/MODULES/SGBBOOT.MOD",Read(v[5]));Write(root+"/GBCSYS/MODULES/HELP.MOD",Read("bin/MODULES/HELP.MOD"));Write(root+"/GBCSYS/MODULES/KEYTEST.MOD",Read("bin/MODULES/KEYTEST.MOD"));
+    Write(root+"/GBCSYS/EDITOR.DAT",Read(v[3]));Write(root+"/GBCSYS/SGB.DAT",Read(v[4]));Write(root+"/GBCSYS/MODULES/SGBBOOT.MOD",Read(v[5]));Write(root+"/GBCSYS/MODULES/BROWSER.MOD",Read("bin/MODULES/BROWSER.MOD"));Write(root+"/GBCSYS/MODULES/HELP.MOD",Read("bin/MODULES/HELP.MOD"));Write(root+"/GBCSYS/MODULES/KEYTEST.MOD",Read("bin/MODULES/KEYTEST.MOD"));
     std::string text="int counter = 1;\n// a comment\n";for(unsigned i=2;i<82;++i)text+="int line"+std::to_string(i)+" = 1;\n";Write(root+"/sample.c",std::vector<u8>(text.begin(),text.end()));
     auto syms=Symbols(v[2]);GearboyCore core;core.Init();core.SetForceSGB(true);core.SetEverdriveFolder(dir);
     core.GetSGB()->GetFatPakHost()->Configure(FatPakSGBHost::TerminalV1);Check(core.LoadROM(v[1],false),"load OS");

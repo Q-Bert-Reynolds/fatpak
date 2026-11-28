@@ -69,6 +69,7 @@
 
 # Super Game Boy
 
+- Boot time (Gearboy, to the browser reading keys): DMG 4.6 s, CGB 2.3 s, SGB 14.2 s (was 17.8: the keyboard driver's CRC was a bit at a time, 3 s; the boot's empty-screen draw). SGB's biggest left: fullscreen startup (SGB.DAT upload, kernel start) 6.3 s; 2.8 s before EDITOR.DAT; EDITOR.DAT 1.1 s; each module's load and page swaps about 1.2 s (SGBBOOT, KEYTEST, BROWSER at boot). Measured with a boot timing harness (frames at each step's first call).
 - Retest on hardware: left Shift and Shift + arrows; OSK/menu opening at 160x144; the mouse with NONE and iGKB; the pointer over 256x224 menus; the scroll bar at all resolutions (watch for torn lines at 160x144 and flicker in fullscreen); Shift + click; RUN from fullscreen; SGB colours at 160x144; dropped PS/2 keys with the mouse.
 - Fullscreen input latency: try fewer `FsSettle` reads; speed up the snapshot compare and the page CRC read-back; the first edit on a long file moves the text gap (~6 frames). Profile with `bin/SGB.DAT`.
 - Mouse: the double click is hard to hit (its timing is probably measured late; check SGB.LOG); offer mouse speed in fullscreen; flicker at 160x144.

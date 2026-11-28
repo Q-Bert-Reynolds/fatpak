@@ -174,9 +174,9 @@ IGKBMouseAction:
   jr nz, .menu
   call ScrollBarHit ; the scroll bar's press or drag, not the text's (src/ui/scrollbar.asm)
   ret c
-  ld a, [_module_busy]
-  and a
-  ret nz
+  ld a, [_module_busy] ; a module's own screen (2 is BROWSER.MOD's list: clicks are the browser's)
+  dec a
+  ret z
   ld a, [_render_text]
   and a
   jp z, .browser
@@ -354,9 +354,9 @@ IGKBMouseNavigate:
   ld a, [_render_text]
   and a
   jr nz, .cancel
-  ld a, [_module_busy]
-  and a
-  jr nz, .cancel
+  ld a, [_module_busy] ; (2: BROWSER.MOD, the browser)
+  dec a
+  jr z, .cancel
   ld b, 1
   ld hl, _render_sel+3
 .find

@@ -93,6 +93,7 @@ static void ScrollJumps(Doc& d) {
     call_sp = d.sym("stack_bottom") - 2; // a window load goes deep: not over WRAMX's top, where scroll_range is
     auto jump = [&](unsigned fraction) {
         m->Write(d.sym("_tb_rows"), 16);
+        m->Write(d.sym("_tb_nowrap"), 1); m->Write(d.sym("_tb_left"), 0); // rows are whole lines (not whatever WRAM held)
         m->Write(d.sym("_tb_row_starts") + 32, 1000 & 255); m->Write(d.sym("_tb_row_starts") + 33, 1000 >> 8); // 1000 bytes on screen
         m->Write(d.sym("_top"), 0); m->Write(d.sym("_top") + 1, 0);
         m->Write(d.sym("scroll_target"), fraction);

@@ -12,6 +12,7 @@ typedef struct {
   char find[FS_NAME_SIZE]; // the folder to select once listed (back from it), "" for none
   FileEntry* entry; // the host's: the selection (BrowserMenu's), ModEntry's
   unsigned int* counts; // the host's fs_count, then fs_found (FileList's)
+  char* dir; // the host's file_dir without a file open (a new text's folder: each listing's), else 0
   unsigned int selected, first; // the selection's entry and the top row's
   unsigned char rows, stride; // the list's rows (tb_rows) and their characters (screen_stride)
   unsigned char length; // the folder's length in path

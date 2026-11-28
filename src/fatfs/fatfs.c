@@ -2864,29 +2864,37 @@ static unsigned char SameName(const char* a, const char* b) {
 }
 #define SESSION_SIZE (1 + PATH_SIZE + FS_NAME_SIZE)
 static const char session_path[] = "/GBCSYS/SESSION.DAT";
+// the session's place: the browser's folder (mode 0) or the editor's file in it (1). Its own function, apart
+// from the restore, for BROWSER.MOD (ModSession: nothing it reaches may be on the module's page). Writes through
+// buffer: the browser's directory marks go, so it comes before a listing
+unsigned char fs_SessionSave(const char* folder, unsigned char mode) {
+  FIL session;
+  UINT done;
+  FRESULT result, closed;
+  session_open = mode;
+  if ((result = f_open(&session, session_path, FA_WRITE | FA_CREATE_ALWAYS))) return result;
+  memset(buffer, 0, SESSION_SIZE);
+  buffer[0] = 0xA0 | mode;
+  CopyName((char*)buffer + 1, folder);
+  if (mode) CopyName((char*)buffer + 1 + PATH_SIZE, file_name);
+  result = f_write(&session, buffer, SESSION_SIZE, &done);
+  if (!result && done != SESSION_SIZE) result = FR_DISK_ERR;
+  closed = f_close(&session);
+  return result ? result : closed;
+}
+// mode 255: restores the session at startup (else fs_SessionSave)
 unsigned char fs_Session(const char* folder, unsigned char mode) {
   FIL session;
   UINT done;
   FRESULT result, closed;
   BYTE resume;
-  if (mode != 255) session_open = mode;
-  result = f_open(&session, session_path, mode == 255 ? FA_READ : FA_WRITE | FA_CREATE_ALWAYS);
-  if (result) return result;
-  if (mode == 255) {
-    result = f_read(&session, buffer, SESSION_SIZE, &done);
-    if (!result && (done != SESSION_SIZE || (buffer[0] ^ 0xA0) > 1 ||
-        buffer[PATH_SIZE] || buffer[SESSION_SIZE - 1])) result = FR_INVALID_OBJECT;
-  }
-  else {
-    memset(buffer, 0, SESSION_SIZE);
-    buffer[0] = 0xA0 | mode;
-    CopyName((char*)buffer + 1, folder);
-    if (mode) CopyName((char*)buffer + 1 + PATH_SIZE, file_name);
-    result = f_write(&session, buffer, SESSION_SIZE, &done);
-    if (!result && done != SESSION_SIZE) result = FR_DISK_ERR;
-  }
+  if (mode != 255) return fs_SessionSave(folder, mode);
+  if ((result = f_open(&session, session_path, FA_READ))) return result;
+  result = f_read(&session, buffer, SESSION_SIZE, &done);
+  if (!result && (done != SESSION_SIZE || (buffer[0] ^ 0xA0) > 1 ||
+      buffer[PATH_SIZE] || buffer[SESSION_SIZE - 1])) result = FR_INVALID_OBJECT;
   closed = f_close(&session);
-  if (result || closed || mode != 255) return result ? result : closed;
+  if (result || closed) return result ? result : closed;
   resume = buffer[0] & 1;
   // Restore unsaved small-file text only when it belongs to this session.
   if (!resume || !SameName(file_dir, (char*)buffer + 1) ||
