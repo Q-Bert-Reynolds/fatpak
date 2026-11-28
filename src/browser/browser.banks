@@ -1,16 +1,7 @@
-# Code placement; feature ownership follows the source files.
+# Code placement; feature ownership follows the source files. The list is BROWSER.MOD's (modules/browser.c)
 *: 5
 4: Browse
-11: ListLoading
-11: ListRows
-6: ListEntry RenameSelected
-11: ListFolder
-11: ScrollList
-FIXED: BrowserMenu
+11: ListLayout RunBrowser
+4: BrowserMenu
 6: DeleteSelected BrowserError
-
-11: ListBars
-
 ROM0: ListMessage
-11: RowKind
-7: ListScrollBar ListScrollTo

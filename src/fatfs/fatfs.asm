@@ -27,7 +27,9 @@ _FileCopy::      BANKED_C _fs_Copy
 _FileDelete::    BANKED_C _fs_Delete
 _FileInspect::   BANKED_C _fs_Inspect
 SECTION FRAGMENT "FatFs Stubs", ROM0
+_ModuleAPIList::;ModList and ModEntry (ABI 17, BROWSER.MOD): their arguments are FileList's, host memory
 _FileList::      BANKED_C _fs_List
+_ModuleAPIEntry::
 _FileListEntry:: BANKED_C _fs_ListEntry
 _FileLoad::      BANKED_C _fs_Load
 _FileSave::      BANKED_C _fs_Save

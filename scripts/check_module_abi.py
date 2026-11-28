@@ -130,6 +130,8 @@ ASM = {
     'TBStoreRowStart': ['TBRowStateAddress'], '_FileCommitWindow': ['_fs_CommitWindow'],
     '_FileLoadWindow': ['_fs_LoadWindow'], '_tb_Empty': [], '_UndoClear': ['_undo_Clear'],
     '_DocLineStart': ['_fs_DocLineStart'], '_tb_Delete': ['TBEdited', 'TBLength', 'TBMoveGap', 'TBPhysAddr'],
+    # BROWSER.MOD's ModList and ModEntry: FileList's banked stubs (fatfs.asm)
+    '_ModuleAPIList': ['_fs_List'], '_ModuleAPIEntry': ['_fs_ListEntry'],
     # interrupt handlers
     'VBLInterrupt': ['gbdk_DMATransfer', 'LatchPad'],
     'LCDInterrupt': ['RenderLCDInterrupt'],  # via rLCDInterrupt; the editor's handler

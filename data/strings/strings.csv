@@ -277,3 +277,4 @@ REPLACE_THIS,item,"REPLACE's choices at each match: these 3 in order",REPLACE,RE
 REPLACE_SKIP,item,,SKIP,OMITIR
 REPLACE_ALL,item,,ALL,TODOS
 FIND_PATH,row,"FIND.MOD's path (src/editor/find.c: Str's buffer is resident), the same in every language",/GBCSYS/MODULES/FIND.MOD,/GBCSYS/MODULES/FIND.MOD
+BROWSER_PATH,row,"BROWSER.MOD's path (src/browser/browser.c: Str's buffer is resident), the same in every language",/GBCSYS/MODULES/BROWSER.MOD,/GBCSYS/MODULES/BROWSER.MOD

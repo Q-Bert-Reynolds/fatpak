@@ -211,12 +211,17 @@ unsigned char ModuleAPIClock(ModuleClock* clock) {
 }
 
 // ABI 2
+// (copied to the stack, not buffer: the file browser's directory marks are there, BROWSER.MOD draws between
+// its ModEntry reads)
 void ModuleAPIText(unsigned char row, unsigned char col, const char* text) {
+  char copy[MAX_ROW_STRIDE + 1];
+  unsigned char i = 0;
   if (row == TB_ROWS) row = HEADER_LINE;
   else if (row == TB_ROWS + 1) row = STATUS_LINE;
   if (row > STATUS_LINE || col >= screen_stride) return; // text rows and both bars
-  Marshal(text, screen_stride);
-  DrawRow(row, col, (char*)buffer);
+  while (i < screen_stride && text[i]) { copy[i] = text[i]; ++i; }
+  copy[i] = 0;
+  DrawRow(row, col, copy);
 }
 unsigned char ModuleAPIKey(void) {
   EditorDraw();

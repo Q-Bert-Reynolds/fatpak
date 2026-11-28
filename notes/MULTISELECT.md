@@ -1,0 +1,95 @@
+# Multiple selections: plan (2026-11-28)
+
+Goal, in three steps that each ship on their own:
+
+1. **Ctrl+D**: select the next instance of the selection.
+2. **Column selection**: Alt+Shift+arrows, and Alt+drag with the mouse.
+3. **Multiple carets**: Alt+click or Alt+drag adds a selection elsewhere; Ctrl+D adds the next instance
+   instead of moving to it.
+
+Step 1 fits now. Steps 2 and 3 need OS space first: every page is at 99% (the tightest has 4 bytes), so
+the browser moves into a module before them (below).
+
+## Where things stand
+
+- One selection: `anchor` and `cursor` (`src/editor/state.h`), `GetSelection` orders them into
+  `sel_start`/`sel_end`. Every edit (`HandleKey`, `DeleteSelection`, `Paste`, `Cut`, undo) works on it.
+- The renderer highlights one span per screen row: `render_sel` holds a first and end column for each row
+  (`src/ui/render.asm`), filled by `SetHighlight` (`src/editor/view.c`). A column block is one span per row,
+  so step 2 needs no renderer change; step 3 does when two selections share a row.
+- `HandleKey` returns at once for any key with Alt held, so Alt combinations are free. Alt+Z (line wrap) is
+  taken in `HandleFileKey` first.
+- FIND.MOD (`modules/find.c`) already searches the text buffer and selects matches (`ModGoto`).
+
+## Step 1: Ctrl+D (select next instance)
+
+- Ctrl+D runs FIND.MOD in a new mode, `FIND_NEXT_SELECTION`: the selection is the text to find, no
+  prompt, the search starts at its end and wraps, case-insensitive like FIND. The match is selected
+  (`ModGoto`), the module returns at once (no "ENTER: NEXT" loop: Ctrl+D again goes on).
+- No selection: select the word around the cursor first (as Sublime and VS Code do), then Ctrl+D finds it.
+  The word scan is FIND.MOD's (`ModSource`), so it costs the OS nothing.
+- The text found becomes the last search (F3 repeats it).
+- OS cost: the shortcut in `HandleFileKey` (page 4, 16 bytes free) and a mode constant.
+- Test: `tests/test_igkb.cpp`'s `FindUI`, Ctrl+D through three matches and the wrap.
+
+## Space: the browser as a module
+
+`Browse` is 2,387 bytes of page 4, its list helpers about 1 KB of page 11 and 6, `BrowserMenu` about 600
+bytes of FIXED (bank 1). As `BROWSER.MOD` most of that comes back. Design:
+
+- **The module runs the list**: listing (`FileList`, `FileListEntry`), drawing rows (`ModText`), the
+  selection highlight (`ModSelect`), scrolling (`ModScroll`), the scroll bar (`ModScrollBar`), keys and the
+  mouse (`ModKey`), the header and status bar, folder navigation, the Loading box (`ModBox`). It keeps
+  each row's kind in its own BSS (today `RowKind` reads it back from the screen).
+- **The host carries out requests**: modules can't nest and page 13 is the module's, so anything that runs
+  another module or uses page 13 is a request. The module returns one, with the path, and the host
+  (`src/browser/browser.c`, a small loop) does it and runs `BROWSER.MOD` again:
+  `BROWSE_CLOSE` (back to the text), `BROWSE_OPEN` (`LoadDocument`), `BROWSE_GAME` (`LaunchGame`),
+  `BROWSE_VIEW` (`ShowFileView`: HEXVIEW, TILEVIEW, MAPVIEW), `BROWSE_MENU` (`BrowserMenu`, Start),
+  `BROWSE_INFO` (Select), `BROWSE_HELP` (F1), `BROWSE_RENAME` (`AskName`, page 13).
+- **State across runs**: the folder, the selection, the top row, the file clipboard and its cut flag, kept
+  in a PSRAM block (`BROWSE_BLOCK`, next to `FIND_BLOCK` at `$3A05`) so a request's round trip comes back to
+  the same place. The host passes a context: the request's path buffer and why it's running (first entry, back
+  from a request).
+- **New ABI** (`abi.json`, ABI 17): `ModList(path, find)` (`FileList`, returns the FRESULT, the count and
+  the found index through the context), `ModEntry(index, entry)` (`FileListEntry` into host memory, then
+  copied: the pointer rule). Everything else exists. Mount and session (`FileMount`, `FileSession`) stay in
+  the host loop.
+- **Cost of a round trip**: one module load (SD, about a frame per KB) each time the browser comes back
+  from a viewer, the menu or an info page. Browsing folders stays inside the module.
+- **Order of work**: (a) the host loop and request codes with the current code still in the OS, behaviour
+  unchanged; (b) the list into `BROWSER.MOD`, the ABI entries, `BROWSE_BLOCK`; (c) `BrowserMenu`,
+  `DeleteSelected`, the clipboard's paste into the module where they don't need page 13 (DELETE's confirm box
+  and the transfers are host functions it can request); (d) remove the old code, measure what came back.
+- **Tests**: `tests/test_browser_menu.cpp` (menus, real FatFs operations), the igkb mouse and scroll bar
+  tests (the browser's clicks, double click, scroll bar), `test_sgb_text.cpp` (the browser in fullscreen,
+  512x448's 54 rows).
+
+## Step 2: column selection
+
+- State: a flag, `column_mode`, with `anchor` and `cursor` as its corners. The block's rows are the lines
+  from the anchor's to the cursor's; its columns are character columns from the smaller to the larger (in
+  the 8X8 TILES font and 512x448 they line up; in the proportional font they are characters, not pixels, as
+  in other editors' column modes on proportional text).
+- Keys: Alt+Shift+arrows grow it from the cursor; Alt+drag with the mouse (the drivers pass Alt in
+  `kb_modifiers`). Any plain movement leaves column mode.
+- Drawing: `SetHighlight` fills `render_sel` per row from the block (a short line selects up to its end).
+- Edits on the block, in a module where possible: copy (each row's piece, joined with line feeds), delete
+  (each row's piece, bottom up so positions above don't move), paste a copied block row by row.
+- Typing into the block (a character on every row) must stay in the OS, per keystroke: insert at each row's
+  column bottom up, one undo step for all of them (`undo_join` between rows).
+- OS cost estimate: 400 to 700 bytes, after the browser's move.
+
+## Step 3: multiple carets
+
+- State: a list of ranges in PSRAM (start, end), kept sorted and non-overlapping, plus the primary one in
+  `anchor`/`cursor`.
+- Alt+click adds a caret, Alt+drag adds a selection, Ctrl+D adds the next instance; Escape drops back to one.
+- Every edit applies to each range, last to first so earlier positions stay valid, as one undo step: typing,
+  backspace and delete, paste (the same text, or a line each if the clipboard has as many lines as carets),
+  cut and copy (joined with line feeds).
+- Drawing: one span per row covers carets on different rows; two on the same row need `render_sel` to take a
+  list (or a second span per row).
+- Large documents: ranges only within the loaded window; a window move drops back to one.
+- Column selection becomes a special case: one caret per row.
+- OS cost: the most of the three; the edit loop and undo grouping in the OS, everything else in modules.

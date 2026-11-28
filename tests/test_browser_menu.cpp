@@ -244,7 +244,11 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     auto row=[&](unsigned n){std::string s;for(unsigned i=0;i<40;++i) {
         unsigned c=memory->Read(syms.at("tile_buffer")+n*40+i);if(!c)break;s+=char(c);
         } while(!s.empty() && s.back()==' ')s.pop_back();return s;};
-    auto menu=[&](){pad(Start_Key);Check(byte("_render_box_rows")==7,"untitled five-item browser menu");
+    unsigned menus=0;
+    // back in the list after a request: BROWSER.MOD loads again (about a second on DMG) before it reads keys
+    auto settle=[&](){Frames(core,90);};
+    auto menu=[&](){settle();pad(Start_Key);++menus;if(byte("_render_box_rows")!=7){fprintf(stderr,"menu() %u color%u: box rows %u top %u busy %u\n",menus,color,byte("_render_box_rows"),byte("_render_box_top"),byte("_module_busy"));for(unsigned r=0;r<20;++r)fprintf(stderr,"%2u|%s\n",r,row(r).c_str());}
+        Check(byte("_render_box_rows")==7,"untitled five-item browser menu");
         Check(Text(memory,syms.at("tile_buffer")+20*40)==" FILE","first menu entry without title");};
     Frames(core,600);
     for(unsigned i=0;i<32;++i) memory->Write(syms.at("stack_top")+i,0xA5);
@@ -279,6 +283,9 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     Check(byte("_render_text")==0 && byte("_render_box_top")==255 && row(0)!=" Type: Plain Text","the info page's menu: CLOSE leaves it");
     menu();pad(A_Key);for(unsigned i=0;i<3;++i)pad(Down_Key);pad(A_Key); // rename prompt
     Check(byte("_osk_shown")==1,"rename automatically opens on-screen keyboard");
+    for(unsigned n=0;n<600 && byte("_module_busy");++n) Frames(core,1); // (the list above the keyboard: BROWSER.MOD again)
+    Frames(core,10);
+    if(row(1).find("Document.txt_")==std::string::npos){for(unsigned r=0;r<20;++r)fprintf(stderr,"%2u|%s\n",r,row(r).c_str());fprintf(stderr,"name_row %u busy %u tb_rows %u\n",byte("_name_row"),byte("_module_busy"),byte("_tb_rows"));}
     Check(row(1).find("Document.txt_")!=std::string::npos,"rename edits selected row in place");
     Check(row(18).find("Rename")==std::string::npos,"rename leaves path header intact");
     key(0x1C);ctrl(0x1A);Check(row(1).find("Document.txt_")!=std::string::npos,"keyboard undo restores filename");
@@ -293,7 +300,7 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     key(0x1C);key(0x5A); // a, enter
     struct stat st;Check(stat((root+"/a").c_str(),&st)==0,"browser rename action");
     menu();pad(Down_Key);pad(A_Key);pad(Down_Key);pad(A_Key); // Edit > Copy
-    pad(Up_Key);pad(A_Key); // enter GBCSYS
+    settle();pad(Up_Key);pad(A_Key); // enter GBCSYS
     menu();pad(Down_Key);pad(A_Key);pad(Down_Key);pad(Down_Key);pad(A_Key); // Paste
     Check(Read(root+"/GBCSYS/a")==std::vector<u8>({'h','i','\n'}),"browser clipboard pastes in another directory");
     menu();pad(Down_Key);pad(Down_Key);pad(A_Key);
@@ -311,7 +318,7 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     Check(byte("_render_box_sel")==1,"clock starts on the year");
     std::string month=field(1);pad(Down_Key);Check(byte("_render_box_sel")==2,"down selects the month");
     pad(Right_Key);Check(field(1)!=month && field(1).find(" Month ")==0,"right adjusts the selected field");
-    pad(B_Key);Check(byte("_render_box_top")==255,"B exits clock settings as advertised");
+    pad(B_Key);settle();Check(byte("_render_box_top")==255,"B exits clock settings as advertised");
     // SETTINGS > LANGUAGE: Spanish from /GBCSYS/LANG/ES.DAT, then English again
     menu();pad(Down_Key);pad(Down_Key);pad(A_Key);pad(Down_Key);pad(Down_Key);pad(A_Key);
     Check(Text(memory,syms.at("tile_buffer")+20*40)==" ENGLISH" && Text(memory,syms.at("tile_buffer")+20*40+20)==" ESPA\xD1OL","LANGUAGE lists each language in its own");
@@ -335,13 +342,13 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     HelpScroll(core,syms,color);
     pad(A_Key);Check(byte("_tb_rows")==16,"A does not dismiss help");pad(B_Key);
     Check(byte("_render_text")==0 && byte("_tb_rows")==16,"help returns to browser");
-    pad(B_Key); // root
+    settle();pad(B_Key); // root
     Check(row(18)==" /","B goes up to root");
     pad(B_Key);key(0x66);pad(Left_Key);
     Check(byte("_render_text")==0 && row(18)==" /","B, Backspace and Left stay in browser at root");
     key(0x76); // Escape: the same as Start, the browser's menu
     Check(byte("_render_box_top")!=255 && Text(memory,syms.at("tile_buffer")+20*40)==" FILE","Escape opens the browser menu like Start");
-    key(0x76);Check(byte("_render_box_top")==255 && byte("_render_text")==0,"and closes it, staying in the browser");
+    key(0x76);settle();Check(byte("_render_box_top")==255 && byte("_render_text")==0,"and closes it, staying in the browser");
     for(unsigned i=0;i<4;++i)pad(Up_Key);
     pad(Down_Key);pad(A_Key); // a: the editor
     for(unsigned waited=0;!byte("_render_text") && waited<300;++waited)Frames(core,1);
@@ -470,12 +477,14 @@ static void RenameEdges(const char* image,const char* symbols,const char* data,b
     auto pad=[&](Gameboy_Keys key){core.KeyPressed(key);Frames(core,4);core.KeyReleased(key);Frames(core,70);};
     auto extended=[&](u8 code){core.QueuePS2KeyboardScanCode(0xE0);core.QueuePS2KeyboardScanCode(code);Frames(core,4);
         core.QueuePS2KeyboardScanCode(0xE0);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(code);Frames(core,70);};
-    auto rename=[&](){pad(Start_Key);pad(A_Key);for(unsigned i=0;i<3;++i)pad(Down_Key);pad(A_Key);};
+    // (the list again above the keyboard: BROWSER.MOD runs again before AskName; then its reloads, about a second)
+    auto rename=[&](){Frames(core,90);pad(Start_Key);pad(A_Key);for(unsigned i=0;i<3;++i)pad(Down_Key);pad(A_Key);
+        for(unsigned n=0;n<600 && memory->Read(syms.at("_module_busy"));++n) Frames(core,1);Frames(core,10);};
     Frames(core,600);extended(0x69);rename(); // final entry, initially at screen bottom
     Check(memory->Read(syms.at("_name_row"))==10,"bottom entry moves above keyboard");
     Check(Text(memory,syms.at("tile_buffer")+10*40).find("Z18.txt_")!=std::string::npos,"bottom rename stays visible");
     pad(Start_Key); // cancel
-    extended(0x6C);
+    Frames(core,90);extended(0x6C);
     if(Text(memory,syms.at("tile_buffer")).substr(0,40).find("Folder/")==std::string::npos) pad(Down_Key);
     rename(); // Folder
     unsigned field=memory->Read(syms.at("_name_row"));
@@ -483,6 +492,7 @@ static void RenameEdges(const char* image,const char* symbols,const char* data,b
     for(unsigned i=0;i<6;++i)pad(B_Key);
     pad(A_Key); // default keyboard selection types 1
     for(unsigned i=0;i<4;++i)pad(Down_Key);pad(Left_Key);pad(A_Key); // return key
+    Frames(core,150); // (the list again: BROWSER.MOD)
     Check(Text(memory,syms.at("tile_buffer")).find("1/")!=std::string::npos,"folder rename accepts joypad keyboard input");
     Check(memory->Read(syms.at("tb_len"))==0,"rename history preserves document text");
     printf("%s bottom-row and folder rename with joypad keyboard passed\n",color?"CGB":"DMG");
@@ -727,6 +737,8 @@ static void HexView(const char* image,const char* symbols,const char* data,bool 
     pad(B_Key);Frames(core,120);
     Check(row(19).find(footer(128))==0 && row(15)==expected(128),"closing the menu goes on where the view was");
     pad(Start_Key);pad(Up_Key);pad(A_Key); // CLOSE: the browser lists the folder again
+    for(unsigned waited=0;byte("_render_box_top")!=255 && waited<300;++waited)Frames(core,1);
+    Frames(core,120); // (BROWSER.MOD loads again, then lists)
     for(unsigned waited=0;byte("_render_box_top")!=255 && waited<300;++waited)Frames(core,1);
     Check(byte("_render_text")==0 && row(18)==" /" && (row(0)+row(1)+row(2)).find("Data.bin")!=std::string::npos,"B returns to the browser");
     unsigned text_row=row(1).find("Text.txt")!=std::string::npos?1:2;
