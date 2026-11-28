@@ -11,6 +11,7 @@
 #include "../editor/state.h"
 #include "../editor/window.h"
 #include "../editor/view.h"
+#include "../editor/find.h"
 #include "../keyboard/test.h"
 #include "../modules/runtime.h"
 #include "../rtc/menu.h"
@@ -22,7 +23,7 @@
 
 // FILE and EDIT's items: the strings from S_SUB_OPEN (SETTINGS: the editor's 8 from S_SUB_LINE_WRAP,
 // the browser's and viewers' 7 from S_SUB_FULL_SCREEN; an SGB adds RESOLUTION to each)
-static const unsigned char submenu_starts[] = {0, 6, 12};
+static const unsigned char submenu_starts[] = {0, 6, 14};
 
 // SETTINGS > RESOLUTION (an SGB's): its BIOS's 160x144, the fullscreen 256x224 and 512x448 (maps, and the
 // text in characters whatever the font). Saved; from the BIOS's, 256x224 and 512x448 take over now; from
@@ -133,22 +134,28 @@ static void FileMenu(void) {
     case 11: Copy(); break;
     case 12: Paste(); break;
     case 13: SelectAll(); break;
+    case 14: Find(FIND_SEARCH); break;
+    case 15: Find(FIND_REPLACE); break;
   }
 }
 
-// shortcuts: escape or the keyboard's menu key, F1, F5 run, F7 build, F11, alt + Z, ctrl + O, S, N
+// shortcuts: escape or the keyboard's menu key, F1, F3 find again, F5 run, F7 build, F11, alt + Z, ctrl + O, S, N,
+// F (find), H (replace)
 unsigned char HandleFileKey(unsigned char key, unsigned char mods) {
   if (key == KEY_MENU || key == KEY_ESCAPE) FileMenu();
   else if (key == KEY_F1) ShowHelp();
+  else if (key == KEY_F3) Find(FIND_AGAIN);
   else if (key == KEY_F5) BuildFile(1);
   else if (key == KEY_F7) BuildFile(0);
   else if (key == KEY_F11) ToggleBars();
   else if (key == KEY_SCROLL) EditorScrollTo();
   else if ((mods & KB_MOD_ALT) && (key == 'z' || key == 'Z')) ToggleWrap();
   else if (!(mods & KB_MOD_CTRL)) return 0;
-  else if (key == 'o' || key == 'O') OpenFile();
-  else if (key == 's' || key == 'S') SaveFile(0);
-  else if (key == 'n' || key == 'N') NewFile();
+  else if ((key |= 0x20) == 'o') OpenFile(); // (lower case)
+  else if (key == 's') SaveFile(0);
+  else if (key == 'n') NewFile();
+  else if (key == 'f') Find(FIND_SEARCH);
+  else if (key == 'h') Find(FIND_REPLACE);
   else return 0;
   dirty = 1;
   return 1;

@@ -43,6 +43,12 @@
 #define NAME_HISTORY_BLOCK DATA_BLOCK+DATA_BLOCKS//16 scratch blocks, separate from document undo
 #define SYNTAX_BLOCK       NAME_HISTORY_BLOCK+16//the open file's syntax definition (/GBCSYS/SYNTAX, fs_LoadSyntax)
 #define SYNTAX_BLOCKS      3//up to MODULE_BSS_BACKUP
+#define FIND_SEARCH        0//FIND.MOD's modes (its context's first word): EDIT > FIND, EDIT > REPLACE, F3 (the last search again)
+#define FIND_REPLACE       1
+#define FIND_AGAIN         2
+#define FIND_TOP           1//ModGoto's flags: the match's row at the top, and selected without drawing it
+#define FIND_QUIET         2
+#define FIND_BLOCK         0x3A04u//FIND.MOD's last search (offset 0) and replacement (offset 64), NUL-terminated Latin-1
 #define THEME_LIST_BLOCK   0x3A80u//the themes in /GBCSYS/THEMES for THEME.MOD: their count, then names from offset 16, 16 bytes each
 #define THEME_LIST_MAX     31
 #define THEME_JSON_BLOCK   0x3A81u//a theme file's text, THEME.MOD's to parse or to save (src/ui/theme.c)
@@ -153,9 +159,9 @@
 #define ASM_SECTOR_BLOCK 0x3A03u//a directory sector LINK.MOD reads (ModSector)
 #define ASM_OLD_BLOCK    0x307Eu//the last build.obj, loaded at the files' end (up to ASM_FILE_END) while it's used
 #define ASM_BUILD_BLOCK  0x2130u//the new build.obj, put together over the files after the link (FileWriteImage 0x2000)
-#define MODULE_ABI     15//newest ABI the host provides, modules built for older ones still load
+#define MODULE_ABI     16//newest ABI the host provides, modules built for older ones still load
 #define MODULE_TABLE   0x7F00u//ABI jump table in resident bank 1, 3 bytes per entry
-#define MODULE_SLOTS   36//entries reserved for it
+#define MODULE_SLOTS   39//entries reserved for it
 #define MODULE_FORMAT  1//one page, BSS after the code
 #define MODULE_FORMAT_WIDE 2//pages MODULE_PAGE and MODULE_PAGE2, BSS at MODULE_BSS
 #define MODULE_HEADER  32//bytes before the payload

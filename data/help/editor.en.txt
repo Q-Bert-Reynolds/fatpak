@@ -23,8 +23,8 @@ Link Port Keyboard
  Ctrl+N new document
  Ctrl+A select all
  Ctrl+X/C/V cut/copy/paste
- Ctrl+Z undo
- Ctrl+Y / Ctrl+Shift+Z redo
+ Ctrl+F/H find/replace, F3 next
+ Ctrl+Z/Y undo/redo
  Shift + arrows select
  Ctrl+Left/Right word
  Ctrl+Up/Down scroll

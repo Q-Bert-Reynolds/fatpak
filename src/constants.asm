@@ -40,6 +40,12 @@ DEF DATA_VERSION       EQU 5;block 0 starts with "EDITOR.DAT" and this
 DEF NAME_HISTORY_BLOCK EQU DATA_BLOCK+DATA_BLOCKS;16 scratch blocks, separate from document undo
 DEF SYNTAX_BLOCK       EQU NAME_HISTORY_BLOCK+16;the open file's syntax definition (/GBCSYS/SYNTAX, fs_LoadSyntax)
 DEF SYNTAX_BLOCKS      EQU 3;up to MODULE_BSS_BACKUP
+DEF FIND_SEARCH        EQU 0;FIND.MOD's modes (its context's first word): EDIT > FIND, EDIT > REPLACE, F3 (the last search again)
+DEF FIND_REPLACE       EQU 1
+DEF FIND_AGAIN         EQU 2
+DEF FIND_TOP           EQU 1;ModGoto's flags: the match's row at the top, and selected without drawing it
+DEF FIND_QUIET         EQU 2
+DEF FIND_BLOCK         EQU $3A04;FIND.MOD's last search (offset 0) and replacement (offset 64), NUL-terminated Latin-1
 DEF THEME_LIST_BLOCK   EQU $3A80;the themes in /GBCSYS/THEMES for THEME.MOD: their count, then names from offset 16, 16 bytes each
 DEF THEME_LIST_MAX     EQU 31
 DEF THEME_JSON_BLOCK   EQU $3A81;a theme file's text, THEME.MOD's to parse or to save (src/ui/theme.c)
@@ -150,9 +156,9 @@ DEF ASM_PREP_BLOCK   EQU $3A00;LINK.MOD's check of build.obj before ASM.MOD runs
 DEF ASM_SECTOR_BLOCK EQU $3A03;a directory sector LINK.MOD reads (ModSector)
 DEF ASM_OLD_BLOCK    EQU $307E;the last build.obj, loaded at the files' end (up to ASM_FILE_END) while it's used
 DEF ASM_BUILD_BLOCK  EQU $2130;the new build.obj, put together over the files after the link (FileWriteImage $2000)
-DEF MODULE_ABI     EQU 15;newest ABI the host provides, modules built for older ones still load
+DEF MODULE_ABI     EQU 16;newest ABI the host provides, modules built for older ones still load
 DEF MODULE_TABLE   EQU $7F00;ABI jump table in resident bank 1, 3 bytes per entry
-DEF MODULE_SLOTS   EQU 36;entries reserved for it
+DEF MODULE_SLOTS   EQU 39;entries reserved for it
 DEF MODULE_FORMAT  EQU 1;one page, BSS after the code
 DEF MODULE_FORMAT_WIDE EQU 2;pages MODULE_PAGE and MODULE_PAGE2, BSS at MODULE_BSS
 DEF MODULE_HEADER  EQU 32;bytes before the payload

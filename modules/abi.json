@@ -1,5 +1,5 @@
 {
-  "comment": "Append-only. Entry n is MODULE_TABLE + 3n. The fourth field is the ABI version that added it (default 1); MODULE_ABI in src/constants.asm must equal the newest.",
+  "comment": "Append-only. Entry n is MODULE_TABLE + 3n. The fourth field is the ABI version that added it (default 1); MODULE_ABI in src/constants.asm must equal the newest. A fifth field \"far\": the function is on a page and the table jumps to its resident thunk.",
   "entries": [
     ["Version", "unsigned char", "void"],
     ["Row", "void", "unsigned char row, const char* text"],
@@ -36,6 +36,9 @@
     ["Background", "unsigned char", "unsigned char mode, unsigned int scroll", 13],
     ["Abort", "void", "unsigned char result", 14],
     ["ScrollBar", "void", "const unsigned long* range", 15],
-    ["ScrollTo", "void", "unsigned long* range", 15]
+    ["ScrollTo", "void", "unsigned long* range", 15],
+    ["Input", "unsigned int", "void", 16, "far"],
+    ["Goto", "void", "unsigned int pos, unsigned int length_flags", 16, "far"],
+    ["Type", "void", "unsigned char key", 16, "far"]
   ]
 }

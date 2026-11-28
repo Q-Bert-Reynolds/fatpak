@@ -21,6 +21,8 @@ SUB_CUT,item,,CUT,CORTAR
 SUB_COPY,item,,COPY,COPIAR
 SUB_PASTE,item,,PASTE,PEGAR
 SUB_SELECT_ALL,item,,SELECT ALL,SELECCIONAR TODO
+SUB_FIND,item,,FIND,BUSCAR
+SUB_REPLACE,item,,REPLACE,REEMPLAZAR
 SUB_LINE_WRAP,item,"editor SETTINGS: these 8, then RESOLUTION on SGB",LINE WRAP,AJUSTE DE LÍNEA
 SUB_FULL_SCREEN,item,"browser and viewer SETTINGS: these 7, then RESOLUTION on SGB",FULL SCREEN,PANTALLA COMPLETA
 SUB_THEME,item,,THEME,TEMA
@@ -266,3 +268,12 @@ THEME_HELP_NEXT,item,,<A>Next colour,<A>Siguiente color
 THEME_HELP_DONE,item,,<B>Close the box,<B>Cerrar el cuadro
 THEME_UNREADABLE,bar,a theme file that can't be read,Can't read the theme,No se puede leer el tema
 THEME_NAME_LONG,box,SAVE AS: a theme's name is its file's,Up to 12 characters,Hasta 12 caracteres
+FIND_PROMPT,bar,"FIND.MOD's prompts in the status bar, the text typed after them",FIND:,BUSCAR:
+REPLACE_PROMPT,bar,,REPLACE WITH:,REEMPLAZAR CON:
+FIND_NEXT,bar,"after a match: Enter/A finds the next one",ENTER: NEXT,ENTER: SIGUIENTE
+NOT_FOUND,bar,,NOT FOUND,NO ENCONTRADO
+REPLACED_N,bar,the number of replacements,{} REPLACED,{} REEMPLAZADOS
+REPLACE_THIS,item,"REPLACE's choices at each match: these 3 in order",REPLACE,REEMPLAZAR
+REPLACE_SKIP,item,,SKIP,OMITIR
+REPLACE_ALL,item,,ALL,TODOS
+FIND_PATH,row,"FIND.MOD's path (src/editor/find.c: Str's buffer is resident), the same in every language",/GBCSYS/MODULES/FIND.MOD,/GBCSYS/MODULES/FIND.MOD

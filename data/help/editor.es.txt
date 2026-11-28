@@ -23,8 +23,8 @@ Teclado por puerto link
  Ctrl+N documento nuevo
  Ctrl+A seleccionar todo
  Ctrl+X/C/V cortar/copiar/pegar
- Ctrl+Z deshacer
- Ctrl+Y / Ctrl+Shift+Z rehacer
+ Ctrl+F/H buscar/reemplazar, F3
+ Ctrl+Z/Y deshacer/rehacer
  Shift + flechas seleccionar
  Ctrl+Izq/Der palabra
  Ctrl+Arriba/Abajo desplazar

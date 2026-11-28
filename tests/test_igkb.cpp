@@ -409,6 +409,61 @@ static void ScrollBarUI(const char* image, const char* symbols, const char* data
     Check(s.row(19).find("$000000")!=std::string::npos,"and at its first");
     printf("%s browser and HEXVIEW scroll bars passed\n",model); fflush(stdout);
 }
+// EDIT > FIND and REPLACE (FIND.MOD, src/editor/find.c), keys put straight in the OS's event queue: the matches
+// in turn without regard to case, wrapping; F3 again; REPLACE's REPLACE, SKIP and ALL, its count, one undo step a
+// replacement, the file as saved; a search that finds nothing
+static void FindUI(const char* image, const char* symbols, const char* data, bool color) {
+    const char* text="apple Banana\napple cherry\nAPPLE pie\n";
+    Session s(image,symbols,data,color,"Fruit.txt",text);
+    const char* model=color?"CGB":"DMG";
+    auto key=[&](unsigned code,unsigned mods=0,unsigned frames=20){
+        unsigned w=Byte(s,"kb_event_write"),at=s.syms.at("kb_event_buffer")+w*2;
+        s.memory->Write(at,code); s.memory->Write(at+1,mods); s.memory->Write(s.syms.at("kb_event_write"),(w+1)&15);
+        Frames(s.core,frames);};
+    auto type=[&](const char* t){for(;*t;++t) key((unsigned char)*t);};
+    auto screen=[&](){std::string all;for(unsigned r=0;r<20;++r) all+=s.row(r)+"|";return all;};
+    auto wait=[&](const char* what,unsigned limit=600){unsigned n=0;while(n<limit && screen().find(what)==std::string::npos){Frames(s.core,1);++n;}return n<limit;};
+    auto idle=[&](){for(unsigned n=0;n<900 && Byte(s,"_module_busy");++n) Frames(s.core,1);return !Byte(s,"_module_busy");};
+    auto selected=[&](unsigned from,unsigned to){return Byte(s,"_selecting") && s.word("_anchor")==from && s.word("_cursor")==to;};
+    auto saved=[&](){key('s',0x20,200);auto b=Read(s.root+"/Fruit.txt");return std::string(b.begin(),b.end());};
+    key('f',0x20,10);
+    Check(wait("FIND: _"),"Ctrl+F asks in the status bar");
+    type("aPPle"); key(10);
+    Check(wait("ENTER: NEXT"),"a match: Enter for the next");
+    if(!selected(0,5)) fprintf(stderr,"anchor%u cursor%u sel%u\n",s.word("_anchor"),s.word("_cursor"),Byte(s,"_selecting"));
+    Check(selected(0,5),"the first match selected, whatever its case");
+    key(10); Check(selected(13,18),"Enter: the next");
+    key(10); Check(selected(26,31),"and APPLE");
+    key(10); Check(selected(0,5),"wrapping to the start");
+    key(27,0,60); Check(!Byte(s,"_module_busy") && selected(0,5),"Escape leaves the match selected");
+    key(0x92,0,60); // F3
+    Check(wait("ENTER: NEXT") && selected(13,18),"F3 finds the next one again, without asking");
+    key(27,0,60);
+    key('h',0x20,10);
+    Check(wait("FIND: apple_"),"Ctrl+H asks, the short selection to start with");
+    key(10); Check(wait("REPLACE WITH: _"),"then for the replacement");
+    type("pear"); key(10,0,40);
+    Check(s.lines().find("REPLACE|")!=std::string::npos && selected(13,18),"REPLACE, SKIP or ALL at the selected match first");
+    key(10,0,40); // REPLACE
+    Check(selected(25,30),"REPLACE: on to the next (APPLE, moved by the shorter text)");
+    key(0x83); key(10,0,40); // SKIP
+    Check(selected(0,5),"SKIP: then the first, wrapping");
+    key(0x83); key(0x83); key(10,0,40); // ALL
+    Check(wait("2 REPLACED"),"ALL: the count");
+    Check(idle(),"the module is done (its message gone after a while)");
+    std::string after=saved();
+    if(after!="pear Banana\npear cherry\nAPPLE pie\n") fprintf(stderr,"saved '%s'\n",after.c_str());
+    Check(after=="pear Banana\npear cherry\nAPPLE pie\n","the replacements, the skipped one kept");
+    key('z',0x20,60);
+    after=saved();
+    Check(after=="apple Banana\npear cherry\nAPPLE pie\n","Ctrl+Z undoes the last replacement alone");
+    key('f',0x20,10); Check(wait("FIND:"),"Ctrl+F again");
+    for(unsigned i=0;i<5;++i) key(8);
+    type("zzz"); key(10,0,10);
+    Check(wait("NOT FOUND"),"nothing found: NOT FOUND");
+    Check(idle(),"and back to the editor");
+    printf("%s find, find again, replace (one, skip, all), undo and not found passed\n",model); fflush(stdout);
+}
 static void CaptureUI(const char* image, const char* symbols, const char* data, bool color) {
     Session s(image,symbols,data,color,"Capture.txt","safe\n");
     s.core.SetIGKBMode(1); Select(s,2);
@@ -433,7 +488,11 @@ static void CaptureUI(const char* image, const char* symbols, const char* data, 
     printf("%s combined iGKB raw capture, FF, pause/resume and return passed\n",color?"CGB":"DMG"); fflush(stdout);
 }
 int main(int argc,char** argv) {
-    Check(argc==4 || (argc==5 && (!strcmp(argv[4],"mouse") || !strcmp(argv[4],"scroll"))),"usage: test ROM SYM DATA [mouse|scroll]");
+    Check(argc==4 || (argc==5 && (!strcmp(argv[4],"mouse") || !strcmp(argv[4],"scroll") || !strcmp(argv[4],"find"))),"usage: test ROM SYM DATA [mouse|scroll|find]");
+    if (argc==5 && !strcmp(argv[4],"find")) {
+        for(unsigned color=0;color<2;++color) FindUI(argv[1],argv[2],argv[3],color);
+        return 0;
+    }
     if (argc==5 && !strcmp(argv[4],"scroll")) {
         for(unsigned color=0;color<2;++color) ScrollBarUI(argv[1],argv[2],argv[3],color);
         ScrollBarUI(argv[1],argv[2],argv[3],false,true);
@@ -441,6 +500,7 @@ int main(int argc,char** argv) {
     }
     for(unsigned color=0;color<2;++color) ScrollBarUI(argv[1],argv[2],argv[3],color);
     ScrollBarUI(argv[1],argv[2],argv[3],false,true);
+    for(unsigned color=0;color<2;++color) FindUI(argv[1],argv[2],argv[3],color);
     MouseUI(argv[1],argv[2],argv[3],false,true);
     for(unsigned color=0;color<2;++color) {
         MouseUI(argv[1],argv[2],argv[3],color);

@@ -123,7 +123,8 @@ def sdk(output=OUTPUT):
     for index, (name, result, args, *_) in enumerate(entries):
         declarations.append(f'{result} Mod{name}({args}); // ABI {since[index]}')
         imports.append(f'DEF _Mod{name} EQU ${C["MODULE_TABLE"] + 3 * index:04X}')
-        table += [f'ASSERT @ == MODULE_TABLE + {3 * index}', f'  jp _ModuleAPI{name}']
+        far = '__far' if 'far' in _ else '' # on a page: its resident thunk (scripts/bank_split.py)
+        table += [f'ASSERT @ == MODULE_TABLE + {3 * index}', f'  jp _ModuleAPI{name}{far}']
     table.append(f'  DS 3 * (MODULE_SLOTS - {len(entries)}), 0;reserved for later ABI versions')
     declarations.append('#endif')
     hosts = ['/* Generated from modules/modules.json by module_build.py. */',

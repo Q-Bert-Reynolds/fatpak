@@ -186,7 +186,9 @@ def main():
                 if name in exported:
                     raise ValueError(f'Duplicate C function: {name}')
                 exported[name] = dest
-    thunks = {}
+    # A module ABI entry on a page (modules/abi.json's "far") is jumped to from the table: its thunk always
+    thunks = {name: thunk_locations[name] for name, dest in exported.items()
+              if name.startswith('_ModuleAPI') and dest not in NEAR}
     for module in modules:
         module.rewrite(exported, thunk_locations, thunks)
     calls = ['; Generated resident C call thunks. Do not edit.']

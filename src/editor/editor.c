@@ -261,6 +261,9 @@ static void HandleKey(unsigned char key, unsigned char mods) {
   }
 }
 
+// ModType (ABI 16, FIND.MOD's REPLACE, src/editor/find.c): key typed as the keyboard's are, over the selection
+void ModuleAPIType(unsigned char key) { HandleKey(key, 0); }
+
 // Alt+Z, lines wrap or each row is a whole line, scrolled sideways to keep the cursor on screen
 void ToggleWrap(void) {
   tb_nowrap = !tb_nowrap;
