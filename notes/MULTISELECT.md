@@ -135,7 +135,12 @@ bytes of FIXED (bank 1). As `BROWSER.MOD` most of that comes back. Design:
   the mouse driver at the press) keeps the selection, or the cursor, and makes the click a caret (`selecting` with
   `anchor` = `cursor`), so a drag goes on from it: Alt+drag adds a selection. Alt+click on a kept one takes it out.
   No help line (the page is full; the help has no mouse section).
-- Left: Alt+drag over a kept one doesn't merge them (overlapping entries; edits act on each); two selections on one row draw only the later
-  (one span a row); carets don't show in SGB fullscreen (the SNES side draws only the cursor) and don't blink;
+- **Two on a row (2026-12-01)**: `render_spans` (5 entries: screen row, first, end; 15 bytes taken from `str_buffer`)
+  holds the spans of rows that have one in `render_sel` already: `SetHighlight` draws the selection first, then
+  `CaretHighlight`, whose `CaretSpan` puts a span there when its row is taken. The renderer ORs the row's spans
+  into its mask (`RenderSelectionMask`, the box's mask as scratch) and keeps a hash of them in `block_sel`
+  (`$FF`, hash) so the row is drawn again only when they change. `_ColumnEdit` moved to page 4 for FIXED's room.
+  More than 5 extra spans on screen: the rest aren't drawn. SGB fullscreen sends only `render_sel`.
+- Left: Alt+drag over a kept one doesn't merge them (overlapping entries; edits act on each); carets don't show in SGB fullscreen (the SNES side draws only the cursor) and don't blink;
   Enter at the carets does nothing (as in a column); large documents' window moves aren't handled (a window
   move drops the selection: `selecting` 0).

@@ -106,6 +106,7 @@
 #define SGB_ATTR_PAIRS TB_ROWS/2//SGB at 160x144: a pair of rows an attribute packet (src/sgb/attributes.asm)
 #define TB_WIDTH  TB_COLS*8//pixels per row
 #define TB_STRIDE 40//characters per row in tile_buffer
+#define RENDER_SPANS 5//render_spans: other selections' spans on rows that have one (src/editor/carets.asm)
 #define MAX_SCREEN_ROWS 56//logical row capacity: 512x448's (SGB fullscreen)// the GB renderer remains 18 rows
 #define WIDE_ROWS 28//SGB fullscreen's rows at 256x224
 #define RESOLUTION_512 2//SETTINGS > RESOLUTION's 512x448 (src/sgb/client.h)
@@ -322,7 +323,7 @@
 #define STACK_SIZE       1024//FatFs needs a deep stack
 #define NAME_LENGTH      8
 #define NAME_BUFFER_SIZE 16
-#define STR_BUFFER_SIZE  40
+#define STR_BUFFER_SIZE  25
 #define BUFFER_SIZE      1024//32x32 tiles
 
 //notes

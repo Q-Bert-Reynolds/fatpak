@@ -136,7 +136,7 @@ ASM = {
     'ColumnHighlight': ['ColBlock', '_tb_LineStart', '_tb_GetChar', 'ColClip', 'ColIndex', 'ColPut'],
     'ColumnMove': ['_InColumn', 'ColCorners', '_tb_LineStart', 'ColLineEnd', '_tb_Length', 'ColAt', 'ColPut'],
     '_ColumnCopy': ['ColBlock', '_tb_ClipStart', 'ColRange', '_tb_ClipAppend', 'ColNextLine', 'ColTooBig'],
-    '_ColumnEdit': ['ColCheckKey', 'ColBlock', 'ColRange', 'ColAtEnd', 'ColPut', 'ColReplace', 'ColNextLine', 'ColAt'],
+    '_ColumnEdit': ['ColumnEdit'], 'ColumnEdit': ['ColCheckKey', 'ColBlock', 'ColRange', 'ColAtEnd', 'ColPut', 'ColReplace', 'ColNextLine', 'ColAt'],
     'ColBlock': ['ColCorners', '_tb_LineStart', 'ColPut', '_tb_CountLines'], 'ColCorners': ['ColColumn'],
     'ColColumn': ['_tb_LineStart'], 'ColAt': ['ColAtEnd'], 'ColAtEnd': ['_tb_Length', '_tb_GetChar'],
     'ColLineEnd': ['ColAtEnd'], 'ColRange': ['ColAt', 'ColPut', 'ColPart'], 'ColNextLine': ['ColLineEnd', 'ColPut'],

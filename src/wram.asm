@@ -67,6 +67,7 @@ tb_check_pos::      DW
 tb_check_state::    DB
 _str_buffer::
 str_buffer::        DS STR_BUFFER_SIZE;(tests' scratch)
+_render_spans::     DS RENDER_SPANS * 3;screen row ($FF: none), first, end, as render_sel's (src/ui/render.asm)
 col_lo::            DB;src/editor/column.asm's, during a call: the block's columns, col_lo <= col_hi
 col_hi::            DB
 col_down::          DB;nonzero if the anchor is above the cursor

@@ -132,7 +132,7 @@ static void Geometry(const char* image,const char* symbols,const char* data,bool
     call("_tb_Clear");call("_SetFont",0,2);
     set("_tb_rows",28);set("_tb_nowrap",0);set("_tb_lang",0);
     memory->Write(syms.at("_tb_find"),0);memory->Write(syms.at("_tb_find")+1,0);
-    unsigned temp=syms.at("str_buffer");
+    unsigned temp=syms.at("tile_buffer"); // (str_buffer is smaller)
     for(unsigned i=0;i<64;++i)memory->Write(temp+i,'a');
     for(unsigned n=0;n<32;++n)Check(call("_tb_Append",temp,0,64)==1,"append wide scan fixture");
     call("_tb_Render",0);

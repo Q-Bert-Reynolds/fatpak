@@ -133,13 +133,8 @@ static void SetHighlight(void) {
   unsigned char row, first, end, count;
   unsigned int row_start, next, base;
   NoHighlight();
-  CaretHighlight();
-  if (InColumn()) {
-    ColumnHighlight();
-    return;
-  }
-  if (!GetSelection()) return;
-  for (row = 0; row < tb_rows; ++row) {
+  if (InColumn()) ColumnHighlight();
+  else if (GetSelection()) for (row = 0; row < tb_rows; ++row) {
     row_start = tb_row_starts[row];
     next = tb_row_starts[row + 1];
     if (sel_end <= row_start) break;
@@ -156,6 +151,7 @@ static void SetHighlight(void) {
     render_sel[(row + bars) << 1] = first;
     render_sel[((row + bars) << 1) + 1] = end;
   }
+  CaretHighlight(); // the kept ones after: a row with a span already puts theirs in render_spans
 }
 
 // line feeds before pos, counting from the last position asked about

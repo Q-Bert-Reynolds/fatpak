@@ -417,7 +417,7 @@ CaretClip:
   xor a, a
   ret
 
-;de = start, bc = end (start < end): render_sel on the rows it's on (one span a row: the last one drawn there wins)
+;de = start, bc = end (start < end): render_sel on the rows it's on; a row with one already: render_spans (src/ui/render.asm)
 CaretSpan:
   ld hl, col_pos
   call ColPut
@@ -506,9 +506,30 @@ CaretSpan:
   ld a, [_bars]
   ld hl, col_key
   add a, [hl]
+  ld e, a;the screen row
   add a, a
   ld hl, _render_sel
   call ColIndex
+  ld a, [hli]
+  cp a, [hl]
+  dec hl
+  jr z, .put;the row's first span
+  ld hl, _render_spans;else one of its others, if there's room
+  ld d, RENDER_SPANS
+.free
+  ld a, [hl]
+  inc a
+  jr z, .spare
+  inc hl
+  inc hl
+  inc hl
+  dec d
+  jr nz, .free
+  jr .next
+.spare
+  ld [hl], e
+  inc hl
+.put
   ld a, b
   ld [hli], a
   ld [hl], c

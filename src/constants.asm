@@ -103,6 +103,7 @@ DEF TB_ROWS   EQU 18
 DEF SGB_ATTR_PAIRS EQU TB_ROWS/2;SGB at 160x144: a pair of rows an attribute packet (src/sgb/attributes.asm)
 DEF TB_WIDTH  EQU TB_COLS*8;pixels per row
 DEF TB_STRIDE EQU 40;characters per row in tile_buffer
+DEF RENDER_SPANS EQU 5;render_spans: other selections' spans on rows that have one (src/editor/carets.asm)
 DEF MAX_SCREEN_ROWS EQU 56;logical row capacity: 512x448's (SGB fullscreen); the GB renderer remains 18 rows
 DEF WIDE_ROWS EQU 28;SGB fullscreen's rows at 256x224
 DEF RESOLUTION_512 EQU 2;SETTINGS > RESOLUTION's 512x448 (src/sgb/client.h)
@@ -319,7 +320,7 @@ DEF KB_MOD_FUNCTION    EQU %10000000
 DEF STACK_SIZE       EQU 1024;FatFs needs a deep stack
 DEF NAME_LENGTH      EQU 8
 DEF NAME_BUFFER_SIZE EQU 16
-DEF STR_BUFFER_SIZE  EQU 40
+DEF STR_BUFFER_SIZE  EQU 25
 DEF BUFFER_SIZE      EQU 1024;32x32 tiles
 
 ;notes

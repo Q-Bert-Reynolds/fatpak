@@ -1339,6 +1339,19 @@ RenderRow:
   ld c, a
   ld hl, block_sel
   add hl, bc
+  call RenderSpanOnRow
+  jr z, .oneSpan
+  ld c, a;other spans: block_sel is $FF (no row's first column), their hash
+  ld a, [hl]
+  inc a
+  jr nz, .spans
+  inc hl
+  ld a, [hl]
+  cp a, c
+  jr z, .checkBox
+  dec hl
+  jr .spans
+.oneSpan
   ld a, [render_sel_first]
   cp a, [hl]
   jr nz, .selectionChanged
@@ -1352,6 +1365,12 @@ RenderRow:
   ld [hli], a
   ld a, [render_sel_end]
   ld [hl], a
+  jr .selectionNew
+.spans
+  ld [hl], $FF
+  inc hl
+  ld [hl], c
+.selectionNew
   ld a, [render_block]
   ld c, a
   ld hl, row_font
@@ -1803,14 +1822,98 @@ ELSE
 ENDC
 ENDR
 
-;sets render_mask to the pixels from column [render_sel_first] to [render_sel_end]
+;sets render_mask to the pixels from column [render_sel_first] to [render_sel_end], and those of the row's
+;other spans (render_spans: multiple selections, src/editor/carets.asm)
 RenderSelectionMask:
+  ld hl, render_mask
+  call RenderSpanMask
+  ld de, _render_spans
+  ld b, RENDER_SPANS
+.each
+  ld a, [render_row]
+  ld h, d
+  ld l, e
+  cp a, [hl]
+  jr nz, .next
+  inc hl
+  ld a, [hli]
+  ld [render_sel_first], a
+  ld a, [hl]
+  ld [render_sel_end], a
+  push de
+  push bc
+  ld hl, render_box_mask;(RenderBox makes its own again)
+  call RenderSpanMask
+  ld hl, render_mask
+  ld de, render_box_mask
+  ld c, TB_COLS
+.or
+  ld a, [de]
+  inc de
+  or a, [hl]
+  ld [hli], a
+  dec c
+  jr nz, .or
+  pop bc
+  pop de
+.next
+  inc de
+  inc de
+  inc de
+  dec b
+  jr nz, .each
+  ret
+
+;nz if render_spans has one on [render_row], a then a hash of the row's spans and render_sel_first, end (bc,
+;de, hl kept)
+RenderSpanOnRow:
+  push hl
+  push de
+  push bc
+  ld a, [render_sel_first]
+  rlca
+  ld hl, render_sel_end
+  xor a, [hl]
+  ld e, a;the hash
+  ld c, 0;spans on the row
+  ld hl, _render_spans
+  ld b, RENDER_SPANS
+.each
+  ld a, [render_row]
+  cp a, [hl]
+  inc hl
+  jr nz, .skip
+  inc c
+  ld a, e
+  rlca
+  xor a, [hl]
+  rlca
+  inc hl
+  xor a, [hl]
+  dec hl
+  ld e, a
+.skip
+  inc hl
+  inc hl
+  dec b
+  jr nz, .each
+  ld a, c
+  and a, a
+  ld a, e
+  pop bc
+  pop de
+  pop hl
+  ret
+
+;hl = 20 bytes: the pixels from column [render_sel_first] to [render_sel_end]
+RenderSpanMask:
+  push hl
   ld a, [render_sel_first]
   ld hl, render_sel_end
   cp a, [hl]
   jr nz, .selected
+  pop hl
   xor a
-  ld hl, render_mask
   ld bc, TB_COLS
   jp mem_Set
 .selected
@@ -1824,7 +1927,7 @@ RenderSelectionMask:
   call RenderColumnX
 .setEnd
   ld [render_sel_end_x], a
-  ld hl, render_mask
+  pop hl
   ;fall through
 
 ;hl = 20 bytes, sets the bits of each tile from [render_sel_x] to [render_sel_end_x]

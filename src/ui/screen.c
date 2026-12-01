@@ -94,6 +94,7 @@ void ScrollRows(unsigned char down) {
 void NoHighlight(void) {
   unsigned char i;
   for (i = 0; i < (unsigned char)(screen_rows * 2); ++i) render_sel[i] = 0;
+  for (i = 0; i < RENDER_SPANS * 3; ++i) render_spans[i] = 0xFF;
   if (bars) render_sel[1] = render_sel[(unsigned char)((screen_rows << 1) - 1)] = 0xFF;
 }
 

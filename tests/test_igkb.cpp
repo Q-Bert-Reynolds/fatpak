@@ -554,11 +554,22 @@ static void CaretUI(const char* image, const char* symbols, const char* data, bo
     if(Byte(s,"_carets")!=2) fprintf(stderr,"carets%u anchor%u cursor%u\n",Byte(s,"_carets"),s.word("_anchor"),s.word("_cursor"));
     Check(Byte(s,"_carets")==2 && s.word("_anchor")==12 && s.word("_cursor")==15,"the word, then each next instance, the ones before kept");
     unsigned sel=s.syms.at("_render_sel")+2*Byte(s,"_bars");
-    Check(s.memory->Read(sel)==8 && s.memory->Read(sel+1)==11,"a kept selection is drawn (two on a row: the later one)");
+    unsigned spans=s.syms.at("_render_spans");
+    Check(s.memory->Read(sel)==0 && s.memory->Read(sel+1)==3,"a kept selection is drawn");
+    Check(s.memory->Read(spans)==Byte(s,"_bars") && s.memory->Read(spans+1)==8 && s.memory->Read(spans+2)==11 && s.memory->Read(spans+3)==0xFF,
+        "two on a row: the second in render_spans");
+    { // and on screen: two highlighted runs on row 0's top pixel line (blank in the font), the paper elsewhere
+        Frames(s.core,4);
+        unsigned y=8*Byte(s,"_bars"),paper=frame[(y+8*4)*160+80],runs=0;
+        for(unsigned x=0,in=0;x<150;++x){bool lit=frame[y*160+x]!=paper;if(lit&&!in)++runs;in=lit;}
+        if(runs!=2) fprintf(stderr,"highlighted runs on row 0: %u\n",runs);
+        Check(runs==2,"two selections on a row are both highlighted");
+    }
     Check(next() && Byte(s,"_carets")==2 && s.word("_anchor")==0,"round again to the first: it isn't kept twice");
     key('X');
     expect("X dog X\nX\n","typing replaces every selection");
     Check(Byte(s,"_carets")==2 && s.word("_cursor")==1 && sprite(4) && sprite(5) && !sprite(6),"then carets, each with a sprite");
+    Check(s.memory->Read(spans)==0xFF,"carets: no spans");
     key('Y');
     expect("XY dog XY\nXY\n","typing goes on at each caret");
     key(8);

@@ -20,6 +20,7 @@ _col_c:: DB;(after _col_a: ColBlock)
 
 DEF COLUMN_DRAW_PAGE EQU 6;ColumnHighlight
 DEF COLUMN_MOVE_PAGE EQU 11;ColumnMove
+DEF COLUMN_EDIT_PAGE EQU 4;ColumnEdit (FIXED's full)
 
 FIXED "Column"
 
@@ -410,111 +411,7 @@ ColReplace:
   call _UndoInserted
   ret
 
-;on each line: the columns replaced by the key typed, deleted (KEY_DELETE; or the character after them if there are
-;none), deleted or the character before them (KEY_BACKSPACE), or replaced by the clipboard's next line (0, Ctrl+V:
-;its lines in turn, so one line goes on every line). Then a column of no width after what was typed
-_ColumnEdit::
-  call ColCheckKey
-  ret z
-  call ColBlock
-  ld a, COLUMN_KEYS
-  ld [_column], a
-.line
-  call ColRange
-  jr nz, .delete
-  ld a, [col_key];no columns: Delete takes the character after, Backspace the one before if the line reaches
-  cp a, KEY_DELETE
-  jr nz, .back
-  call ColAtEnd
-  jr z, .delete
-  inc de
-  ld hl, col_end
-  call ColPut
-  jr .delete
-.back
-  cp a, KEY_BACKSPACE
-  jr nz, .delete
-  ld a, [col_lo]
-  and a, a
-  jr z, .delete
-  ld b, a
-  ld hl, col_start
-  ld a, e
-  sub a, [hl]
-  ld c, a
-  inc hl
-  ld a, d
-  sbc a, [hl]
-  jr nz, .delete
-  ld a, c
-  cp a, b
-  jr nz, .delete
-  dec de
-  ld hl, col_pos
-  call ColPut
-.delete
-  call ColReplace
-  call ColNextLine
-  jr nz, .line
-  ld hl, col_lo;the new column: after what was typed or pasted on the last line, or one back for a Backspace
-  ld a, [col_key]
-  cp a, KEY_BACKSPACE
-  ld a, [hli]
-  jr nz, .grow
-  cp a, [hl]
-  jr nz, .grow
-  and a, a
-  jr z, .grow
-  dec a
-  jr .set
-.grow
-  ld b, a
-  ld hl, col_pos
-  ld a, [col_end]
-  sub a, [hl]
-  add a, b
-.set
-  ld hl, _col_a
-  ld [hli], a
-  ld [hl], a
-  ld b, a
-  ld hl, col_first
-  ld a, [hli]
-  ld d, [hl]
-  ld e, a
-  call ColAt
-  push de
-  ld a, [_col_a]
-  ld b, a
-  ld hl, col_start
-  ld a, [hli]
-  ld d, [hl]
-  ld e, a
-  call ColAt
-  pop hl;hl = the top corner, de = the bottom one
-  ld a, [col_down]
-  and a, a
-  jr nz, .corners
-  push hl
-  push de
-  pop hl
-  pop de
-.corners
-  ld a, l
-  ld [_anchor], a
-  ld a, h
-  ld [_anchor+1], a
-  ld hl, _cursor
-  call ColPut
-  xor a, a;the line count is found again (Uncount)
-  ld [_counted_pos], a
-  ld [_counted_pos+1], a
-  ld [_counted_lines], a
-  ld [_counted_lines+1], a
-  inc a
-  ld [_modified], a
-  ld [_dirty], a
-  ret
+_ColumnEdit:: FAR_THUNK ColumnEdit
 
   PAGE COLUMN_DRAW_PAGE
 
@@ -696,6 +593,114 @@ ColumnMove:
   ld a, 1
   ld [_moved], a
   ld [_redraw], a
+  ret
+
+  PAGE COLUMN_EDIT_PAGE
+
+;on each line: the columns replaced by the key typed, deleted (KEY_DELETE; or the character after them if there are
+;none), deleted or the character before them (KEY_BACKSPACE), or replaced by the clipboard's next line (0, Ctrl+V:
+;its lines in turn, so one line goes on every line). Then a column of no width after what was typed
+ColumnEdit:
+  call ColCheckKey
+  ret z
+  call ColBlock
+  ld a, COLUMN_KEYS
+  ld [_column], a
+.line
+  call ColRange
+  jr nz, .delete
+  ld a, [col_key];no columns: Delete takes the character after, Backspace the one before if the line reaches
+  cp a, KEY_DELETE
+  jr nz, .back
+  call ColAtEnd
+  jr z, .delete
+  inc de
+  ld hl, col_end
+  call ColPut
+  jr .delete
+.back
+  cp a, KEY_BACKSPACE
+  jr nz, .delete
+  ld a, [col_lo]
+  and a, a
+  jr z, .delete
+  ld b, a
+  ld hl, col_start
+  ld a, e
+  sub a, [hl]
+  ld c, a
+  inc hl
+  ld a, d
+  sbc a, [hl]
+  jr nz, .delete
+  ld a, c
+  cp a, b
+  jr nz, .delete
+  dec de
+  ld hl, col_pos
+  call ColPut
+.delete
+  call ColReplace
+  call ColNextLine
+  jr nz, .line
+  ld hl, col_lo;the new column: after what was typed or pasted on the last line, or one back for a Backspace
+  ld a, [col_key]
+  cp a, KEY_BACKSPACE
+  ld a, [hli]
+  jr nz, .grow
+  cp a, [hl]
+  jr nz, .grow
+  and a, a
+  jr z, .grow
+  dec a
+  jr .set
+.grow
+  ld b, a
+  ld hl, col_pos
+  ld a, [col_end]
+  sub a, [hl]
+  add a, b
+.set
+  ld hl, _col_a
+  ld [hli], a
+  ld [hl], a
+  ld b, a
+  ld hl, col_first
+  ld a, [hli]
+  ld d, [hl]
+  ld e, a
+  call ColAt
+  push de
+  ld a, [_col_a]
+  ld b, a
+  ld hl, col_start
+  ld a, [hli]
+  ld d, [hl]
+  ld e, a
+  call ColAt
+  pop hl;hl = the top corner, de = the bottom one
+  ld a, [col_down]
+  and a, a
+  jr nz, .corners
+  push hl
+  push de
+  pop hl
+  pop de
+.corners
+  ld a, l
+  ld [_anchor], a
+  ld a, h
+  ld [_anchor+1], a
+  ld hl, _cursor
+  call ColPut
+  xor a, a;the line count is found again (Uncount)
+  ld [_counted_pos], a
+  ld [_counted_pos+1], a
+  ld [_counted_lines], a
+  ld [_counted_lines+1], a
+  inc a
+  ld [_modified], a
+  ld [_dirty], a
   ret
 
   END_PAGE
