@@ -20,7 +20,7 @@ static FileDetails details;
 
 // Start on the page: BrowserMenu (MENU_INFO), then the page again; returns 0 or ACTION_OPEN + a mode
 // (A: VIEW_AUTO, or the menu's OPEN AS)
-unsigned char ShowFileInfo(char* path, const FileEntry* entry, char* clipboard) {
+unsigned char ShowFileInfo(char* path, const FileEntry* entry, BrowseContext* c) {
   InfoContext context;
   unsigned char result, i;
   char* slash = path;
@@ -46,7 +46,7 @@ unsigned char ShowFileInfo(char* path, const FileEntry* entry, char* clipboard) 
     }
     if (module_status != VIEW_MENU) return context.open ? ACTION_OPEN : 0;
     *slash = 0;
-    result = BrowserMenu(path, clipboard, MENU_INFO);
+    result = BrowserMenu(c, MENU_INFO);
     *slash = '/';
     PadPressed(); // (Escape latched a Start too: not the page's)
     if (result) return result == ACTION_CLOSE ? 0 : result;

@@ -3,8 +3,10 @@
 
 // The file browser: BROWSER.MOD (modules/browser.c) runs the list (folders, the selection, scrolling, keys
 // and the mouse); its host, src/browser/browser.c's Browse, carries out what it asks for, whatever runs another
-// module or needs page 13 (the module's): opening a file, a game, a viewer, the menu, help, renaming. Then it
-// runs the module again, which lists the folder again and comes back to the same place (notes/MULTISELECT.md).
+// module or needs page 13 (the module's): opening a file, a game, a viewer, help, renaming, and what Start's
+// menu chose that needs the host (pasting, deleting, settings). Then it runs the module again, which lists the
+// folder again and comes back to the same place (notes/MULTISELECT.md). A viewer's Start runs the module for its
+// menu alone (BROWSE_START_MENU), over the view.
 #include "../fatfs/file_api.h"
 
 typedef struct {
@@ -19,17 +21,22 @@ typedef struct {
   unsigned char start; // BROWSE_LIST, BROWSE_ACT or BROWSE_RENAME: how the module starts
   unsigned char view; // BROWSE_OPEN's VIEW_* (src/browser/viewer.h); BROWSE_ACT's
   unsigned char row; // the selection's row (name_row: the menu's and the rename's)
-  unsigned char result; // BROWSE_ERROR's FRESULT
+  unsigned char result; // BROWSE_ERROR's FRESULT; BROWSE_MENU's choice (0, ACTION_*, MENU_*: src/browser/viewer.h)
+  char* clipboard; // the host's file clipboard (EDIT's CUT and COPY): a path, "" none
+  unsigned char cut; // the clipboard is a CUT's: PASTE moves it
+  unsigned char mode; // the menu's MENU_* (src/browser/viewer.h)
+  unsigned char menu; // the line of Start's box it opens on (SETTINGS after its B)
 } BrowseContext;
 
 #define BROWSE_LIST   0 // start: list the folder, back on the selection
 #define BROWSE_ACT    1 // and open the selection at once with view (a menu's or a viewer's OPEN, OPEN AS)
 #define BROWSE_RENAME 2 // and draw it above the on-screen keyboard for AskName, then BROWSE_RENAME
+#define BROWSE_START_MENU 3 // Start's menu (mode): MENU_BROWSER's after the list, a viewer's alone (no list)
 
 #define BROWSE_CLOSE  0 // the module's requests (its result): back to the text
 #define BROWSE_OPEN   1 // path is the selection's file (entry read), view how: a game, a viewer, the text
-#define BROWSE_MENU   2 // Start (entry: the selection, or no name)
-#define BROWSE_INFO   3 // Select
+#define BROWSE_MENU   2 // Start's menu chose result (path: the file it acts on, after length)
+#define BROWSE_INFO   3 // Select (path: the selection's file)
 #define BROWSE_HELP   4 // F1
 #define BROWSE_ERROR  5 // the card can't be read: result
 // BROWSE_RENAME: path is the selection's file, row its row, entry its name

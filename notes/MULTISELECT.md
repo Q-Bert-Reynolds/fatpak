@@ -63,7 +63,16 @@ bytes of FIXED (bank 1). As `BROWSER.MOD` most of that comes back. Design:
 - **Done (2026-11-28)**: steps (a), (b) and most of (d): `BROWSER.MOD` runs the list, the host loop the
   requests; the context lives on the host's stack (`Browse` stays there), not in PSRAM. Pages 4, 6 and 11 went
   from 99% to 91-95%, bank 1 from 61 to about 1 KB free (`BrowserMenu` moved to page 4). A round trip (back from
-  the menu, a viewer, INFO) costs about a second on DMG; boot about half a second more. Left: (c).
+  the menu, a viewer, INFO) costs about a second on DMG; boot about half a second more.
+- **(c) done (2026-12-01)**: Start's menu runs in `BROWSER.MOD` (`Menu`, `Pick` with `ModMenu`): in the list at once
+  (no round trip: OPEN and OPEN AS act there, CUT and COPY fill the host's clipboard through the context); a
+  viewer's or the info page's Start runs the module for the menu alone (`BROWSE_START_MENU`: no listing, nothing
+  drawn but the boxes, so the view stays behind them). What needs the host comes back as `BROWSE_MENU` with a
+  `MENU_*` (`src/browser/viewer.h`), carried out by `MenuAction` (`src/browser/browser.c`): SETTINGS, HELP, the
+  browser's CLOSE (restart), INFO, DELETE (its confirm box), PASTE; RENAME as before. Select (INFO) goes
+  straight to `ShowFileInfo`. Page 4: 98% to 93% (`BrowserMenu` 1,081 bytes, `MenuAction` and the new
+  `BrowserMenu` 594); `BROWSER.MOD` 3.9 to 5.8 KB. The browser's Start is quicker (no round trip); a viewer's
+  and the info page's slower: the menu shows about 90 frames after Start in the tests (BROWSER.MOD loads).
 - **Order of work**: (a) the host loop and request codes with the current code still in the OS, behaviour
   unchanged; (b) the list into `BROWSER.MOD`, the ABI entries, `BROWSE_BLOCK`; (c) `BrowserMenu`,
   `DeleteSelected`, the clipboard's paste into the module where they don't need page 13 (DELETE's confirm box

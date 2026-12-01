@@ -1,7 +1,8 @@
 // BROWSER.MOD: the file browser's list (src/browser/browse.h). Up, down, page up/down, home, end and the
 // mouse move; Enter, Right or A opens (a folder here, a file through the host); Left, Backspace or B goes up a
-// folder; Start (and Escape), Select and F1 are the host's: the menu, INFO, help. Paths start with / ("" is the
-// root). Each row's kind is kept here: the screen's rows are the list's only copy of the names.
+// folder; Start (and Escape) is the menu (here: what needs the host goes back to it), Select and F1 are the
+// host's: INFO, help. Paths start with / ("" is the root). Each row's kind is kept here: the screen's rows are
+// the list's only copy of the names. A viewer's Start runs it for the menu alone (BROWSE_START_MENU).
 #include "../build/modules/sdk.h"
 #include "../src/browser/browse.h"
 #include "../src/browser/viewer.h"
@@ -12,6 +13,8 @@
 #define KIND_FILE   2
 #define KIND_NONE   3
 #define PATH_SHOWN  30 // the header's path: its last characters
+#define PICK_BACK   0xFE // Pick's B or Backspace
+#define PICK_CANCEL 0xFF // its Start or Escape
 
 static BrowseContext* c;
 static unsigned int count; // entries, with .. below the root
@@ -19,6 +22,7 @@ static unsigned char result; // FRESULT of listing the folder or reading an entr
 static unsigned char kinds[MAX_SCREEN_ROWS];
 static char line[MAX_ROW_STRIDE + 1];
 static unsigned long range[2]; // the scroll bar's
+static char lines[BOX_STRIDE * 5]; // the menu's
 
 // code page 850's $80-$FF in Latin-1 (src/browser/charset.c's, ? where it has none)
 static const unsigned char cp850[128] = {
@@ -140,18 +144,104 @@ static void Message(unsigned int id) {
   while (!ModWait());
 }
 
-// the selection's path: the folder, /, its name (the entry read); 0 if it doesn't fit in size
-static unsigned char Join(unsigned char size) {
+// path's folder, /, name: the file a request acts on; 0 if it doesn't fit in size (the folder alone again)
+static unsigned char Join(const char* name, unsigned char size) {
   char* dest = c->path + c->length;
-  const char* name = c->entry->name;
-  if (!--size) return 0;
   *dest++ = '/';
-  while (*name) {
-    if (!--size) return 0;
-    *dest++ = *name++;
+  while (--size && (*dest++ = *name++));
+  if (size) return 1;
+  c->path[c->length] = 0;
+  return 0;
+}
+
+// the strings from first as a menu, on line sel; returns the line chosen, PICK_BACK or PICK_CANCEL
+static unsigned char Pick(unsigned int first, unsigned char count, unsigned char sel) {
+  unsigned char key, i;
+  for (i = 0; i < count; ++i) {
+    char* d = lines + i * BOX_STRIDE;
+    *d = ' ';
+    ModString(d + 1, first + i);
   }
-  *dest = 0;
-  return 1;
+  while (1) {
+    ModMenu(lines, count, sel);
+    do key = ModKey(); while (!key);
+    if (key == KEY_UP) sel = sel ? sel - 1 : count - 1;
+    else if (key == KEY_DOWN) sel = sel == count - 1 ? 0 : sel + 1;
+    else if (key == KEY_ENTER) break;
+    else if (key == KEY_ESCAPE || key == KEY_MENU) {
+      sel = PICK_CANCEL;
+      break;
+    }
+    else if (key == KEY_BACKSPACE) {
+      sel = PICK_BACK;
+      break;
+    }
+  }
+  ModHideBox();
+  return sel;
+}
+
+// Start's menu (c->mode, src/browser/viewer.h), the selection in entry (no name: none): EDIT's CUT and COPY
+// here, returns 0, an ACTION_* or a MENU_* for the host, path the file it acts on (src/browser/browser.c)
+static unsigned char Menu(void) {
+  unsigned char menu = c->menu, item, view = 0, viewer = c->mode >= MENU_VIEWER, count, off, i;
+  unsigned int first;
+  const char* name;
+  c->menu = 0;
+  while (1) {
+    menu = Pick(viewer ? S_MENU_FILE : S_BMENU_FILE, 5, menu);
+    if (menu >= PICK_BACK) return 0;
+    if (menu == 4) return viewer ? ACTION_CLOSE : MENU_RESTART;
+    if (menu == 3) return MENU_HELP;
+    if (menu == 2) return MENU_SETTINGS;
+    // FILE: OPEN, OPEN AS, INFO, RENAME, DELETE; a viewer's OPEN AS, INFO (the map's REBUILD first, at
+    // OPEN's index). EDIT: CUT, COPY, PASTE; a viewer's COPY
+    first = menu ? S_BEDIT_CUT : S_FILE_OPEN;
+    count = menu ? 3 : 5;
+    off = 0;
+    if (viewer) {
+      off = 1;
+      first = menu ? S_BEDIT_COPY : S_VFILE_OPEN_AS;
+      count = menu ? 1 : 2;
+      if (!menu && c->mode == MENU_MAP) {
+        off = 0;
+        first = S_VFILE_REBUILD;
+        count = 3;
+      }
+    }
+    item = 0;
+    while (((item = Pick(first, count, item)) < PICK_BACK ? (item += off) : item) == 1 && !menu &&
+           (view = Pick(S_VIEW_TEXT, 3, 0)) == PICK_BACK) item -= off; // OPEN AS's B goes back to FILE
+    if (item == PICK_BACK) continue;
+    if (item == PICK_CANCEL || view == PICK_CANCEL) return 0;
+    break;
+  }
+  if (menu && item == 2) { // PASTE: into this folder, the clipboard's name
+    if (!c->clipboard[0]) {
+      Message(S_CLIPBOARD_EMPTY);
+      return 0;
+    }
+    name = c->clipboard;
+    for (i = 0; c->clipboard[i]; ++i) if (c->clipboard[i] == '/') name = c->clipboard + i + 1;
+    return Join(name, FS_NAME_SIZE + 1) ? MENU_PASTE : 0;
+  }
+  if (!c->entry->name[0]) {
+    Message(S_SELECT_FILE);
+    return 0;
+  }
+  if (!menu) {
+    if (c->mode == MENU_MAP && !item) return ACTION_REBUILD;
+    if (item < 2) return ACTION_OPEN + (item ? view + 1 : VIEW_AUTO);
+    if (item == 3) return ACTION_RENAME;
+    if (c->mode == MENU_INFO) return 0; // (its own page)
+    if (!Join(c->entry->name, FS_NAME_SIZE + 1)) return 0;
+    return item == 2 ? MENU_INFO_PAGE : MENU_DELETE;
+  }
+  Join(c->entry->name, FS_NAME_SIZE + 1); // CUT, COPY
+  for (i = 0; (c->clipboard[i] = c->path[i]); ++i);
+  c->cut = !item;
+  c->path[c->length] = 0;
+  return 0;
 }
 
 unsigned char ModuleMain(BrowseContext* context) {
@@ -160,6 +250,10 @@ unsigned char ModuleMain(BrowseContext* context) {
   c = context;
   start = c->start;
   c->length = Length(c->path);
+  if (start == BROWSE_START_MENU && c->mode != MENU_BROWSER) { // a viewer's, over it
+    c->result = Menu();
+    return BROWSE_MENU;
+  }
   Loading(0xFF);
   ListFolder(0);
   selected = c->selected; // (back from a request: the same place)
@@ -194,13 +288,14 @@ unsigned char ModuleMain(BrowseContext* context) {
     ModSelect(count ? row : 0xFF, 0, 0xFF);
     if (start == BROWSE_RENAME) { // AskName's turn, on this row
       if (ListEntry(selected) == 0xFF) continue;
-      Join(FS_NAME_SIZE + 1);
+      Join(c->entry->name, FS_NAME_SIZE + 1);
       return BROWSE_RENAME;
     }
     if (start == BROWSE_ACT) {
       key = KEY_ENTER;
       view = c->view;
     }
+    else if (start == BROWSE_START_MENU) key = KEY_MENU; // (again on SETTINGS after its B)
     else {
       view = VIEW_AUTO;
       ModDraw(); // once: ModWait doesn't (in SGB fullscreen each draw compares the whole screen)
@@ -229,18 +324,15 @@ unsigned char ModuleMain(BrowseContext* context) {
       if (ListEntry(selected) == 0xFF) continue; // its full name
       if (kind == KIND_FOLDER) Loading(row);
       if (c->entry->dir) {
-        if (Join(PATH_SIZE - c->length)) {
+        if (Join(c->entry->name, PATH_SIZE - c->length)) {
           c->length = Length(c->path);
           selected = ListFolder(1);
           drawn = LIST_ALL;
         }
-        else {
-          c->path[c->length] = 0;
-          Message(S_PATH_TOO_LONG);
-        }
+        else Message(S_PATH_TOO_LONG);
       }
       else {
-        Join(FS_NAME_SIZE + 1);
+        Join(c->entry->name, FS_NAME_SIZE + 1);
         c->view = view;
         return BROWSE_OPEN;
       }
@@ -258,8 +350,19 @@ unsigned char ModuleMain(BrowseContext* context) {
     else if (key == KEY_MENU || key == KEY_F1 || key == KEY_INFO) {
       c->entry->name[0] = 0;
       if (count && kind != KIND_UP && ListEntry(selected) == 0xFF) continue;
-      if (key == KEY_INFO && !c->entry->name[0]) continue;
-      return key == KEY_F1 ? BROWSE_HELP : key == KEY_INFO ? BROWSE_INFO : BROWSE_MENU;
+      if (key == KEY_F1) return BROWSE_HELP;
+      if (key == KEY_INFO) {
+        if (c->entry->name[0] && Join(c->entry->name, FS_NAME_SIZE + 1)) return BROWSE_INFO;
+        continue;
+      }
+      c->mode = MENU_BROWSER;
+      if (!(c->result = Menu())) continue;
+      if (c->result >= ACTION_OPEN && c->result < ACTION_CLOSE) { // OPEN, OPEN AS: here
+        start = BROWSE_ACT;
+        c->view = c->result - ACTION_OPEN;
+        continue;
+      }
+      return BROWSE_MENU;
     }
   }
 }

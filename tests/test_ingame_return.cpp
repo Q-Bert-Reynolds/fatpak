@@ -206,11 +206,12 @@ static void Run(const char* image, const char* symbols, const char* data, bool c
         core.KeyReleased(button); Frames(core, wait);
     };
     for (unsigned launch = 0; launch < 2; ++launch) {
-        // the browser's Start menu first: the host's code, with the OS's page 13 back (BROWSER.MOD has it while
-        // it runs, and the direct calls below reach page 13: f_mkdir)
+        // the browser's SETTINGS first: the host's menu, with the OS's page 13 back (BROWSER.MOD has it while
+        // it runs, its Start menu too, and the direct calls below reach page 13: f_mkdir)
         for (unsigned tries = 0; tries < 6 && memory->Read(syms.at("_render_box_top")) == 255; ++tries) key(Start_Key, 150); // (after boot)
+        key(Down_Key, 60); key(Down_Key, 60); key(A_Key, 150);
         if (memory->Read(syms.at("_render_box_top")) == 255) fprintf(stderr, "launch %u: busy %u text %u box %u pc %04x\n", launch, memory->Read(syms.at("_module_busy")), memory->Read(syms.at("_render_text")), memory->Read(syms.at("_render_box_top")), core.GetProcessor()->GetState()->PC->GetValue());
-        Check(memory->Read(syms.at("_module_busy")) == 0 && memory->Read(syms.at("_render_box_top")) != 255, "the browser's menu: no module running");
+        Check(memory->Read(syms.at("_module_busy")) == 0 && memory->Read(syms.at("_render_box_top")) != 255, "the browser's SETTINGS: no module running");
         memory->Write(0xBD0A, 0xA5); memory->Write(0xBD06, 4);
         memory->Write(0xBD08, 4); memory->Write(syms.at("loaded_bank"), 4);
         SetText(memory, "/StateTest.gbc");

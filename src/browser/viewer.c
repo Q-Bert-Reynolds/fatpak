@@ -169,7 +169,7 @@ static unsigned char ViewMap(MapContext* m) {
 
 // Start in a viewer (VIEW_MENU): BrowserMenu (MENU_VIEWER, MENU_MAP), and the view again where it was;
 // a map still on screen (only the menu's boxes covered it) isn't drawn again, the map's REBUILD builds it
-unsigned char ShowFileView(char* path, const FileEntry* entry, unsigned char mode, char* clipboard) {
+unsigned char ShowFileView(char* path, const FileEntry* entry, unsigned char mode, BrowseContext* c) {
   char line[FS_NAME_SIZE];
   ViewContext v;
   MapContext m;
@@ -214,7 +214,7 @@ unsigned char ShowFileView(char* path, const FileEntry* entry, unsigned char mod
       if (result || module_status != VIEW_MENU) break;
       FileViewClose(); // (INFO reads it)
       *slash = 0;
-      action = BrowserMenu(path, clipboard, kind == KIND_MAP ? MENU_MAP : MENU_VIEWER);
+      action = BrowserMenu(c, kind == KIND_MAP ? MENU_MAP : MENU_VIEWER);
       *slash = '/';
       PadPressed(); // (Escape latched a Start too: not the view's)
       m.state = MAP_RESUME;

@@ -283,7 +283,8 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     Check(byte("_render_text")==0 && byte("_render_box_top")==255 && row(0)!=" Type: Plain Text","the info page's menu: CLOSE leaves it");
     menu();pad(A_Key);for(unsigned i=0;i<3;++i)pad(Down_Key);pad(A_Key); // rename prompt
     Check(byte("_osk_shown")==1,"rename automatically opens on-screen keyboard");
-    for(unsigned n=0;n<600 && byte("_module_busy");++n) Frames(core,1); // (the list above the keyboard: BROWSER.MOD again)
+    // (the list above the keyboard: BROWSER.MOD again, then NAME.MOD)
+    for(unsigned n=0;n<900 && row(1).find("Document.txt_")==std::string::npos;++n) Frames(core,1);
     Frames(core,10);
     if(row(1).find("Document.txt_")==std::string::npos){for(unsigned r=0;r<20;++r)fprintf(stderr,"%2u|%s\n",r,row(r).c_str());fprintf(stderr,"name_row %u busy %u tb_rows %u\n",byte("_name_row"),byte("_module_busy"),byte("_tb_rows"));}
     Check(row(1).find("Document.txt_")!=std::string::npos,"rename edits selected row in place");
@@ -479,7 +480,9 @@ static void RenameEdges(const char* image,const char* symbols,const char* data,b
         core.QueuePS2KeyboardScanCode(0xE0);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(code);Frames(core,70);};
     // (the list again above the keyboard: BROWSER.MOD runs again before AskName; then its reloads, about a second)
     auto rename=[&](){Frames(core,90);pad(Start_Key);pad(A_Key);for(unsigned i=0;i<3;++i)pad(Down_Key);pad(A_Key);
-        for(unsigned n=0;n<600 && memory->Read(syms.at("_module_busy"));++n) Frames(core,1);Frames(core,10);};
+        // (until NAME.MOD draws the name with its caret, on name_row)
+        for(unsigned n=0;n<900 && Text(memory,syms.at("tile_buffer")+memory->Read(syms.at("_name_row"))*40).substr(0,40).find('_')==std::string::npos;++n) Frames(core,1);
+        Frames(core,10);};
     Frames(core,600);extended(0x69);rename(); // final entry, initially at screen bottom
     Check(memory->Read(syms.at("_name_row"))==10,"bottom entry moves above keyboard");
     Check(Text(memory,syms.at("tile_buffer")+10*40).find("Z18.txt_")!=std::string::npos,"bottom rename stays visible");
@@ -522,7 +525,8 @@ static void OSKShift(const char* image,const char* symbols,const char* data,bool
             return drawn(memory->Read(syms.at("_osk_blocks")+osk_row)).substr(0,19);};
         auto at=[&](unsigned x,unsigned y){memory->Write(syms.at("_osk_x"),x);memory->Write(syms.at("_osk_y"),y);};
         Frames(core,600);pad(Down_Key); // Document.txt
-        if(rename){pad(Start_Key);pad(A_Key);for(unsigned i=0;i<3;++i)pad(Down_Key);pad(A_Key);} else {pad(A_Key);pad(Select_Key);}
+        if(rename){pad(Start_Key);pad(A_Key);for(unsigned i=0;i<3;++i)pad(Down_Key);pad(A_Key);
+            for(unsigned n=0;n<900 && Text(memory,syms.at("tile_buffer")+byte("_name_row")*40).substr(0,40).find('_')==std::string::npos;++n) Frames(core,1);} else {pad(A_Key);pad(Select_Key);}
         Check(byte("_osk_shown")==1,"keyboard open");
         auto typed=[&](){return rename?Text(memory,syms.at("tile_buffer")+byte("_name_row")*40):Text(memory,syms.at("tile_buffer"));};
         Check(shown(1)=="q w e r t y u i o p","lower case keys");
@@ -674,7 +678,7 @@ static void HexView(const char* image,const char* symbols,const char* data,bool 
     GearboyCore core;core.Init();core.SetEverdriveFolder(folder);core.SetPS2KeyboardEnabled(true);
     Check(core.LoadROM(image,!color),"hex OS");auto memory=core.GetMemory();auto syms=Symbols(symbols);
     auto byte=[&](const char* name){return memory->Read(syms.at(name));};
-    auto pad=[&](Gameboy_Keys key){core.KeyPressed(key);Frames(core,4);core.KeyReleased(key);Frames(core,30);};
+    auto pad=[&](Gameboy_Keys key){bool menu=key==Start_Key && memory->Read(syms.at("_render_box_top"))==255;core.KeyPressed(key);Frames(core,4);core.KeyReleased(key);Frames(core,30);for(unsigned n=0;menu && n<150 && memory->Read(syms.at("_render_box_top"))==255;++n)Frames(core,1);};
     auto extended=[&](u8 code){core.QueuePS2KeyboardScanCode(0xE0);core.QueuePS2KeyboardScanCode(code);Frames(core,4);
         core.QueuePS2KeyboardScanCode(0xE0);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(code);Frames(core,60);};
     auto row=[&](unsigned n){std::string s;for(unsigned i=0;i<40;++i)s+=char(memory->Read(syms.at("tile_buffer")+n*40+i));
@@ -733,7 +737,8 @@ static void HexView(const char* image,const char* symbols,const char* data,bool 
     extended(0x7A); // Page down
     Check(row(19).find(footer(128))==0 && row(15)==expected(128),"Page down moves 16 rows");
     pad(B_Key);Check(row(19).find(footer(128))==0,"B stays in the viewer");
-    pad(Start_Key);Check(byte("_render_box_rows")==7,"Start: the viewer's menu");
+    pad(Start_Key);
+    Check(byte("_render_box_rows")==7,"Start: the viewer's menu");
     pad(B_Key);Frames(core,120);
     Check(row(19).find(footer(128))==0 && row(15)==expected(128),"closing the menu goes on where the view was");
     pad(Start_Key);pad(Up_Key);pad(A_Key); // CLOSE: the browser lists the folder again
@@ -761,7 +766,7 @@ static void TileView(const char* image,const char* symbols,const char* data,bool
     GearboyCore core;core.Init();core.SetEverdriveFolder(folder);core.SetPS2KeyboardEnabled(true);
     Check(core.LoadROM(image,!color),"tiles OS");auto memory=core.GetMemory();auto syms=Symbols(symbols);
     auto byte=[&](const char* name){return memory->Read(syms.at(name));};
-    auto pad=[&](Gameboy_Keys key){core.KeyPressed(key);Frames(core,4);core.KeyReleased(key);Frames(core,60);};
+    auto pad=[&](Gameboy_Keys key){bool menu=key==Start_Key && memory->Read(syms.at("_render_box_top"))==255;core.KeyPressed(key);Frames(core,4);core.KeyReleased(key);Frames(core,60);for(unsigned n=0;menu && n<150 && memory->Read(syms.at("_render_box_top"))==255;++n)Frames(core,1);};
     auto extended=[&](u8 code){core.QueuePS2KeyboardScanCode(0xE0);core.QueuePS2KeyboardScanCode(code);Frames(core,4);
         core.QueuePS2KeyboardScanCode(0xE0);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(code);Frames(core,90);};
     auto row=[&](unsigned n){std::string s;for(unsigned i=0;i<40;++i)s+=char(memory->Read(syms.at("tile_buffer")+n*40+i));
@@ -871,7 +876,7 @@ static void MapView(const char* image,const char* symbols,const char* data,bool 
     GearboyCore core;core.Init();core.SetEverdriveFolder(folder);core.SetPS2KeyboardEnabled(true);
     Check(core.LoadROM(image,!color),"map OS");auto memory=core.GetMemory();auto syms=Symbols(symbols);
     auto byte=[&](const char* name){return memory->Read(syms.at(name));};
-    auto pad=[&](Gameboy_Keys key){core.KeyPressed(key);Frames(core,4);core.KeyReleased(key);Frames(core,60);};
+    auto pad=[&](Gameboy_Keys key){bool menu=key==Start_Key && memory->Read(syms.at("_render_box_top"))==255;core.KeyPressed(key);Frames(core,4);core.KeyReleased(key);Frames(core,60);for(unsigned n=0;menu && n<150 && memory->Read(syms.at("_render_box_top"))==255;++n)Frames(core,1);};
     auto hold=[&](Gameboy_Keys key,unsigned frames){core.KeyPressed(key);Frames(core,frames);core.KeyReleased(key);Frames(core,10);};
     auto row=[&](unsigned n){std::string s;for(unsigned i=0;i<40;++i)s+=char(memory->Read(syms.at("tile_buffer")+n*40+i));
         while(!s.empty() && s.back()==' ')s.pop_back();return s;};
@@ -941,7 +946,7 @@ static void MapView(const char* image,const char* symbols,const char* data,bool 
     pad(B_Key);pad(Down_Key);pad(A_Key);Check(boxText().find(" COPY|")==0,"EDIT: COPY");
     pad(B_Key);pad(B_Key);viewing(3000); // B back to the menu, B again closes it
     Check(byte("_render_background") && scx()==ran && same(8,136),"and back to the map where it was, as it was");
-    pad(Start_Key);pad(Start_Key);Frames(core,60);
+    pad(Start_Key);pad(Start_Key);viewing(3000);
     Check(byte("_render_background") && scx()==ran && barsShown(),"Start closes it too, the bars still over the map");
     auto fullScreen=[&](){pad(Start_Key);pad(Down_Key);pad(Down_Key);pad(A_Key); // SETTINGS
         Check(Text(memory,syms.at("tile_buffer")+20*40)==" FULL SCREEN","SETTINGS starts with FULL SCREEN");
@@ -997,7 +1002,7 @@ static void FileMenu(const char* image,const char* symbols,const char* data,bool
     GearboyCore core;core.Init();core.SetEverdriveFolder(folder);
     Check(core.LoadROM(image,!color),"file menu OS");auto memory=core.GetMemory();auto syms=Symbols(symbols);
     auto byte=[&](const char* name){return memory->Read(syms.at(name));};
-    auto pad=[&](Gameboy_Keys key){core.KeyPressed(key);Frames(core,4);core.KeyReleased(key);Frames(core,70);};
+    auto pad=[&](Gameboy_Keys key){bool menu=key==Start_Key && memory->Read(syms.at("_render_box_top"))==255;core.KeyPressed(key);Frames(core,4);core.KeyReleased(key);Frames(core,70);for(unsigned n=0;menu && n<150 && memory->Read(syms.at("_render_box_top"))==255;++n)Frames(core,1);};
     auto row=[&](unsigned n){std::string s;for(unsigned i=0;i<40;++i){unsigned c=memory->Read(syms.at("tile_buffer")+n*40+i);if(!c)break;s+=char(c);}
         while(!s.empty() && s.back()==' ')s.pop_back();return s;};
     auto listed=[&](const std::string& name){for(unsigned r=0;r<16;++r)if(row(r)==" "+name)return int(r);return -1;};
@@ -1045,7 +1050,7 @@ static void HiddenFiles(const char* image,const char* symbols,const char* data,b
     GearboyCore core;core.Init();core.SetEverdriveFolder(folder);
     Check(core.LoadROM(image,!color),"hidden files OS");auto memory=core.GetMemory();auto syms=Symbols(symbols);
     auto byte=[&](const char* name){return memory->Read(syms.at(name));};
-    auto pad=[&](Gameboy_Keys key){core.KeyPressed(key);Frames(core,4);core.KeyReleased(key);Frames(core,70);};
+    auto pad=[&](Gameboy_Keys key){bool menu=key==Start_Key && memory->Read(syms.at("_render_box_top"))==255;core.KeyPressed(key);Frames(core,4);core.KeyReleased(key);Frames(core,70);for(unsigned n=0;menu && n<150 && memory->Read(syms.at("_render_box_top"))==255;++n)Frames(core,1);};
     auto row=[&](unsigned n){std::string s;for(unsigned i=0;i<40;++i){unsigned c=memory->Read(syms.at("tile_buffer")+n*40+i);if(!c)break;s+=char(c);}
         while(!s.empty() && s.back()==' ')s.pop_back();return s;};
     auto listed=[&](const std::string& name){for(unsigned r=0;r<16;++r)if(row(r)==" "+name)return int(r);return -1;};

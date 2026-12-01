@@ -32,7 +32,7 @@
 #define FR_LOCKED      16
 
 static FileEntry entry; // the selection's (BROWSER.MOD reads it here through its context)
-static unsigned char clipboard_cut;
+static unsigned char RunBrowser(BrowseContext* c);
 
 // shows a string in the status bar until a key is pressed
 static void ListMessage(unsigned int text) {
@@ -64,102 +64,68 @@ static void DeleteSelected(const char* path) {
 }
 
 // Paths in the file clipboard are independent of the editor's text clipboard.
-// The caller reloads the directory after this, because transfers borrow its marks.
-// Returns 0, ACTION_RENAME, or ACTION_OPEN + a VIEW_* mode for the selection; a viewer's (mode, viewer.h)
-// 0 to go on, ACTION_CLOSE, ACTION_REBUILD or ACTION_OPEN + a mode. A viewer's map stays under its boxes
-// (GBC, SGB fullscreen; DMG has no tiles for them) until a whole screen of text: HELP, INFO, a setting's
-unsigned char BrowserMenu(char* path, char* clipboard, unsigned char mode) {
-  unsigned char menu = 0, item = 2, view = 0, length = 0, result, viewer = mode >= MENU_VIEWER, first, count, off;
-  const char* name;
-  while (path[length]) ++length;
-  if (viewer && !render_gbc && !(sys_info & SYS_INFO_SGBFS)) ModuleAPIBackground(0, 0);
-  if (mode != MENU_INFO_KEY) while (1) {
-    menu = Choose(0, viewer ? S_MENU_FILE : S_BMENU_FILE, 5, menu);
-    if (menu >= BACK) return 0;
-    if (menu == 4) {
-      if (viewer) return ACTION_CLOSE;
-      if (doc_large) {
-        FileCloseLarge();
-        tb_Clear();
-        file_name[0] = 0;
-        modified = 0;
-      }
-      SettingsSave();
-      ShowBusy(Str(S_RESTARTING));
-      result = FileSaveSwap();
-      if (!result) RestartDevice();
-      BrowserError(result);
-      return 0;
-    }
-    if (menu == 3) {
-      ModuleAPIBackground(0, 0);
-      ShowBrowserHelp();
-      return 0;
-    }
-    if (menu == 2) {
-      if (PreferencesMenu(mode == MENU_MAP ? 2 : 1) == BACK) continue;
-      // the swap file keeps the settings over a power cycle (the editor writes it when idle, the browser
-      // never did); the browser lists its folder again after, its reads used the FatFs buffer
-      if (!viewer) SettingsSaveSwap();
-      return 0;
-    }
-    // FILE: OPEN, OPEN AS, INFO, RENAME, DELETE; a viewer's OPEN AS, INFO (the map's REBUILD first, at
-    // OPEN's index). EDIT: CUT, COPY, PASTE; a viewer's COPY
-    first = menu ? S_BEDIT_CUT : S_FILE_OPEN;
-    count = menu ? 3 : 5;
-    off = 0;
-    if (viewer) {
-      off = 1;
-      first = menu ? S_BEDIT_COPY : S_VFILE_OPEN_AS;
-      count = menu ? 1 : 2;
-      if (!menu && mode == MENU_MAP) {
-        off = 0;
-        first = S_VFILE_REBUILD;
-        count = 3;
-      }
-    }
-    item = 0;
-    while (((item = Choose(0, first, count, item)) < BACK ? (item += off) : item) == 1 && !menu &&
-           (view = Choose(0, S_VIEW_TEXT, 3, 0)) == BACK) item -= off; // OPEN AS's B goes back to FILE
-    if (item == BACK) continue;
-    if (item == CANCEL || view == CANCEL) return 0;
-    break;
+// What Start's menu (BROWSER.MOD's, modules/browser.c) chose that needs the host (path the file it acts on):
+// returns 0, an ACTION_* (INFO's), or MENU_SETTINGS for its B (the menu again, on SETTINGS). The caller lists the
+// folder again after, transfers borrow its marks
+static unsigned char MenuAction(BrowseContext* c, unsigned char result) {
+  if (result == MENU_SETTINGS) {
+    if (PreferencesMenu(c->mode == MENU_MAP ? 2 : 1) == BACK) return MENU_SETTINGS;
+    // the swap file keeps the settings over a power cycle (the editor writes it when idle, the browser
+    // never did); the browser lists its folder again after, its reads used the FatFs buffer
+    if (c->mode < MENU_VIEWER) SettingsSaveSwap();
+    result = 0;
   }
-  if (menu && item == 2) {
-    if (!clipboard[0]) { ListMessage(S_CLIPBOARD_EMPTY); return 0; }
-    name = clipboard;
-    for (item = 0; clipboard[item]; ++item) if (clipboard[item] == '/') name = clipboard + item + 1;
-    if (!JoinPath(path + length, "", name, FS_NAME_SIZE + 1)) return 0;
-    ShowBusy(Str(clipboard_cut ? S_MOVING : S_COPYING));
-    result = clipboard_cut ? FileRename(clipboard, path) : FileCopy(clipboard, path);
-    if (!result && clipboard_cut) clipboard[0] = 0;
+  else if (result == MENU_HELP) {
+    ModuleAPIBackground(0, 0);
+    ShowBrowserHelp();
+    result = 0;
   }
-  else {
-    if (!entry.name[0]) { ListMessage(S_SELECT_FILE); return 0; }
-    if (!menu) {
-      if (mode == MENU_MAP && !item) return ACTION_REBUILD;
-      if (item < 2) return ACTION_OPEN + (item ? view + 1 : VIEW_AUTO);
-      if (item == 3) return ACTION_RENAME;
-      if (mode == MENU_INFO) return 0; // (its own page)
-      result = JoinPath(path + length, "", entry.name, FS_NAME_SIZE + 1);
-      if (item == 2) {
-        if (result) result = ShowFileInfo(path, &entry, clipboard);
-        path[length] = 0;
-        return result;
-      }
-      if (result) DeleteSelected(path);
-      path[length] = 0;
-      return 0;
+  else if (result == MENU_RESTART) {
+    if (doc_large) {
+      FileCloseLarge();
+      tb_Clear();
+      file_name[0] = 0;
+      modified = 0;
     }
-    JoinPath(path + length, "", entry.name, FS_NAME_SIZE + 1);
-    CopyName(clipboard, path);
-    clipboard_cut = !item;
-    path[length] = 0;
-    return 0;
+    SettingsSave();
+    ShowBusy(Str(S_RESTARTING));
+    result = FileSaveSwap();
+    if (!result) RestartDevice();
+    BrowserError(result);
+    result = 0;
   }
-  path[length] = 0;
-  BrowserError(result);
-  return 0;
+  else if (result == MENU_INFO_PAGE) result = ShowFileInfo(c->path, c->entry, c);
+  else if (result == MENU_DELETE) {
+    DeleteSelected(c->path);
+    result = 0;
+  }
+  else if (result == MENU_PASTE) {
+    ShowBusy(Str(c->cut ? S_MOVING : S_COPYING));
+    result = c->cut ? FileRename(c->clipboard, c->path) : FileCopy(c->clipboard, c->path);
+    if (!result && c->cut) c->clipboard[0] = 0;
+    BrowserError(result);
+    result = 0;
+  }
+  c->path[c->length] = 0;
+  return result;
+}
+
+// A viewer's or the info page's Start: returns 0 (a viewer's: go on), or an ACTION_*. A viewer's map stays under
+// its boxes (GBC, SGB fullscreen; DMG has no tiles for them) until a whole screen of text: HELP, INFO, a setting's
+unsigned char BrowserMenu(BrowseContext* c, unsigned char mode) {
+  unsigned char result;
+  if (!render_gbc && !(sys_info & SYS_INFO_SGBFS)) ModuleAPIBackground(0, 0);
+  c->mode = mode;
+  c->menu = 0;
+  while (1) {
+    c->start = BROWSE_START_MENU;
+    c->result = 0;
+    RunBrowser(c);
+    if ((result = MenuAction(c, c->result)) != MENU_SETTINGS) break;
+    c->menu = 2; // SETTINGS' B: the menu again on it
+  }
+  c->start = BROWSE_LIST;
+  return result;
 }
 
 // the list's layout: the browser's font, its bars, no cursor or on-screen keyboard
@@ -197,6 +163,8 @@ unsigned char Browse(void) {
   char clipboard[PATH_SIZE + FS_NAME_SIZE];
   unsigned char result, request, old_bars, opened = 0, editor_font = font, editor_osk = osk_shown;
   clipboard[0] = 0;
+  c.clipboard = clipboard;
+  c.menu = 0;
   CopyName(c.path, file_dir);
   c.find[0] = 0;
   c.entry = &entry;
@@ -211,7 +179,7 @@ unsigned char Browse(void) {
     c.start = BROWSE_LIST;
     if (request == BROWSE_OPEN) {
       if (!c.view && IsGame(entry.name)) LaunchGame(c.path); // returns if it doesn't launch
-      else if ((result = ShowFileView(c.path, &entry, c.view, clipboard))) { // a viewer: back to the list after
+      else if ((result = ShowFileView(c.path, &entry, c.view, &c))) { // a viewer: back to the list after
         if (result >= ACTION_OPEN) { // its OPEN AS or INFO's: open it again
           c.start = BROWSE_ACT;
           c.view = result - ACTION_OPEN;
@@ -225,9 +193,12 @@ unsigned char Browse(void) {
     }
     else if (request == BROWSE_HELP) ShowBrowserHelp();
     else if (request == BROWSE_MENU || request == BROWSE_INFO) {
-      name_row = c.row;
-      result = BrowserMenu(c.path, clipboard, request == BROWSE_INFO ? MENU_INFO_KEY : MENU_BROWSER);
-      if (result == ACTION_RENAME) { // the list again above the keyboard, then the name edited on its row
+      result = request == BROWSE_INFO ? ShowFileInfo(c.path, &entry, &c) : MenuAction(&c, c.result);
+      if (result == MENU_SETTINGS) { // its B: the menu again, on SETTINGS
+        c.start = BROWSE_START_MENU;
+        c.menu = 2;
+      }
+      else if (result == ACTION_RENAME) { // the list again above the keyboard, then the name edited on its row
         old_bars = bars_on;
         bars_on = 1;
         OpenKeyboard();
