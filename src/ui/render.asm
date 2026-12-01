@@ -1522,6 +1522,8 @@ RenderRow:
   ld a, 1;glyphs end with their gap, so the cursor (at x) sits in the gap before a character
 .startX
   ld [render_x], a
+  call RenderRowBlank
+  jp z, .toVRAM;nothing to draw: the bitmap stays paper (a cleared screen's rows: a frame's glyphs each on DMG)
   ld b, TB_STRIDE
 .char
     ld a, [render_x]
@@ -2631,6 +2633,32 @@ RenderEncode:
   ld a, [hl]
   pop hl
   ld b, a
+  ret
+
+;z if render_src's row is blank: TB_STRIDE spaces or 0s with no styles (attributes 0), whose glyphs would draw
+;nothing, affects a, bc, hl
+RenderRowBlank:
+  LD_HL_VAR render_src
+  ld b, TB_STRIDE
+.char
+    ld a, [hli]
+    cp a, " "
+    jr z, .next
+    and a
+    ret nz
+.next
+    dec b
+    jr nz, .char
+  LD_HL_VAR render_src
+  ld bc, tile_attrs - tile_buffer
+  add hl, bc
+  ld b, TB_STRIDE
+.attr
+    ld a, [hli]
+    and a
+    ret nz
+    dec b
+    jr nz, .attr
   ret
 
 ;nz if a look's accent ink has a plane of its own (color 1): on GBC, and on SGB if its palette is one of the

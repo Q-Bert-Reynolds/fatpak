@@ -89,6 +89,7 @@ static void Startup(const char* image, const char* symbols, const char* data) {
     char folder[]="/tmp/fatpak-sgb-XXXXXX"; Check(mkdtemp(folder),"temporary SD");
     std::string root(folder); mkdir((root+"/GBCSYS").c_str(),0700);
     auto bytes=Read(data); Write(root+"/GBCSYS/EDITOR.DAT",bytes);
+    mkdir((root+"/GBCSYS/MODULES").c_str(),0700); Write(root+"/GBCSYS/MODULES/BROWSER.MOD",Read("bin/MODULES/BROWSER.MOD")); // (the browser is a module)
     for(unsigned i=0;i<24;++i) Write(root+"/Document "+std::to_string(i)+".txt",{'h','i','\n'});
     GearboyCore core; core.Init(); core.SetForceSGB(true); core.SetEverdriveFolder(folder);
     Check(core.LoadROM(image,false),"SGB OS startup");

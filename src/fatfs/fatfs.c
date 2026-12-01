@@ -455,6 +455,30 @@ again:
 #define WINDOW ((BYTE*)0xBE00) // EDX_WINDOW
 extern void SetWindowBlock(unsigned int block); // src/fatfs/fatfs.asm
 
+extern unsigned char sd_ReadBlocks(unsigned int block, unsigned int count); // src/fatfs/sd.asm, from LBA sd_sector
+extern unsigned char sd_ReadBlocksFar(unsigned int block, unsigned int count); // its resident thunk (it's on page 12)
+extern unsigned char sys_info;
+// the open file's first blocks into PSRAM from block, each run of consecutive clusters in one multi-block read
+// (CMD18, as a game's copy: fs_GameCopy), not a command and a busy wait per byte a sector
+static FRESULT StreamBlocks(unsigned int block, unsigned int blocks) {
+  FATFS* fs = file.obj.fs;
+  unsigned long clst = file.obj.sclust, next, last;
+  unsigned int done = 0, count;
+  while (done < blocks) {
+    next = clst;
+    count = fs->csize;
+    while (count < 256 && done + count < blocks && (last = get_fat(&file.obj, next)) == next + 1) {
+      next = last;
+      count += fs->csize;
+    }
+    if (count > blocks - done) count = blocks - done;
+    if (!(sd_sector = clst2sect(fs, clst)) || sd_ReadBlocksFar(block + done, count)) return FR_DISK_ERR;
+    done += count;
+    if (done < blocks && (clst = get_fat(&file.obj, next)) < 2) return FR_INT_ERR;
+  }
+  return FR_OK;
+}
+
 // copies the data file (data_file.py) to PSRAM from DATA_BLOCK, returns an FRESULT
 // (FR_INVALID_OBJECT if it's too short or the wrong version). English follows it (fs_LoadLanguage)
 unsigned char fs_LoadData(const char* path) {
@@ -464,6 +488,10 @@ unsigned char fs_LoadData(const char* path) {
   if (!result) result = Open(path, FA_READ);
   if (result) return result;
   if (f_size(&file) < DATA_BLOCKS * 512UL) result = FR_INVALID_OBJECT;
+  else if (!(sys_info & 1)) { // streamed, but not on an SGB yet: its game launch, the same reads, fails (TODO.md)
+    result = StreamBlocks(DATA_BLOCK, DATA_BLOCKS);
+    block = DATA_BLOCK + DATA_BLOCKS;
+  }
   while (!result && block != DATA_BLOCK + DATA_BLOCKS) {
     SetWindowBlock(block++);
     result = f_read(&file, WINDOW, 512, &count);
@@ -2169,7 +2197,6 @@ unsigned char fs_BackupSave(void) {
 extern unsigned int game_block, game_blocks; // src/fatfs/fatfs.asm
 extern unsigned long game_clst;
 extern unsigned char game_banks;
-extern unsigned char sd_ReadBlocks(unsigned int block, unsigned int count); // src/fatfs/sd.asm, from LBA sd_sector
 unsigned char fs_GameOpen(const char* path) {
   UINT done, i;
   BYTE type, size;

@@ -432,6 +432,10 @@ ENDR
   jr nz, .write8
   ret
 
+FIXED "SD block reads far";resident: fatfs.c's StreamBlocks (EDITOR.DAT) calls it from another page
+_sd_ReadBlocksFar::
+  FAR_THUNK _sd_ReadBlocks
+
 PAGE GAME_PAGE
 ;de = first PSRAM sector, bc = sector count (> 0), [_sd_sector] = LBA.
 ;CMD18 auto-read streams bytes directly into the window. Keep every transfer
