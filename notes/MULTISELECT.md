@@ -31,6 +31,9 @@ the browser moves into a module before them (below).
 - The text found becomes the last search (F3 repeats it).
 - OS cost: the shortcut in `HandleFileKey` (page 4, 16 bytes free) and a mode constant.
 - Test: `tests/test_igkb.cpp`'s `FindUI`, Ctrl+D through three matches and the wrap.
+- **Done (2026-12-01)**: as above; Ctrl+D with no selection only selects the word (letters, digits, Latin-1
+  letters and `_`), the next press finds. A selection over 40 characters or with control characters does nothing.
+  FIND.MOD grew 518 bytes; the OS one shortcut line. Help: "Ctrl+A all, D next match" (the page is full).
 
 ## Space: the browser as a module
 

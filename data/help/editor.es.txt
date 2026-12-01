@@ -21,7 +21,7 @@ Teclado por puerto link
  Ctrl+O explorador de archivos
  Ctrl+S guardar
  Ctrl+N documento nuevo
- Ctrl+A seleccionar todo
+ Ctrl+A todo, D la siguiente
  Ctrl+X/C/V cortar/copiar/pegar
  Ctrl+F/H buscar/reemplazar, F3
  Ctrl+Z/Y deshacer/rehacer

@@ -43,9 +43,10 @@
 #define NAME_HISTORY_BLOCK DATA_BLOCK+DATA_BLOCKS//16 scratch blocks, separate from document undo
 #define SYNTAX_BLOCK       NAME_HISTORY_BLOCK+16//the open file's syntax definition (/GBCSYS/SYNTAX, fs_LoadSyntax)
 #define SYNTAX_BLOCKS      3//up to MODULE_BSS_BACKUP
-#define FIND_SEARCH        0//FIND.MOD's modes (its context's first word): EDIT > FIND, EDIT > REPLACE, F3 (the last search again)
+#define FIND_SEARCH        0//FIND.MOD's modes (its context's first word): EDIT > FIND, EDIT > REPLACE, F3 (the last search again), Ctrl+D
 #define FIND_REPLACE       1
 #define FIND_AGAIN         2
+#define FIND_NEXT          3//Ctrl+D: the next instance of the selection (none: the word at the cursor selected)
 #define FIND_TOP           1//ModGoto's flags: the match's row at the top, and selected without drawing it
 #define FIND_QUIET         2
 #define FIND_BLOCK         0x3A04u//FIND.MOD's last search (offset 0) and replacement (offset 64), NUL-terminated Latin-1

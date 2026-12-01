@@ -12,7 +12,7 @@
 
 # Text Editor
 
-- Find and replace: test on hardware; a large document's search covers only its loaded window; no whole-word or match-case option; REPLACE ALL is an undo step per replacement; a pad needs the on-screen keyboard (Select) to type and confirm the text.
+- Find and replace, Ctrl+D: test on hardware (Ctrl+D loads FIND.MOD each press: check it feels quick enough); a large document's search covers only its loaded window; no whole-word or match-case option; REPLACE ALL is an undo step per replacement; a pad needs the on-screen keyboard (Select) to type and confirm the text.
 - Save As into another folder.
 - Closing a document briefly shows its rows unstyled.
 - A shared JSON reader/writer for modules (THEME.MOD has its own).

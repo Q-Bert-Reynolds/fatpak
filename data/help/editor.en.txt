@@ -21,7 +21,7 @@ Link Port Keyboard
  Ctrl+O open file browser
  Ctrl+S save
  Ctrl+N new document
- Ctrl+A select all
+ Ctrl+A all, D next match
  Ctrl+X/C/V cut/copy/paste
  Ctrl+F/H find/replace, F3 next
  Ctrl+Z/Y undo/redo

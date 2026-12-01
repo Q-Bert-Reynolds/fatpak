@@ -140,7 +140,7 @@ static void FileMenu(void) {
 }
 
 // shortcuts: escape or the keyboard's menu key, F1, F3 find again, F5 run, F7 build, F11, alt + Z, ctrl + O, S, N,
-// F (find), H (replace)
+// F (find), H (replace), D (the next instance of the selection)
 unsigned char HandleFileKey(unsigned char key, unsigned char mods) {
   if (key == KEY_MENU || key == KEY_ESCAPE) FileMenu();
   else if (key == KEY_F1) ShowHelp();
@@ -156,6 +156,7 @@ unsigned char HandleFileKey(unsigned char key, unsigned char mods) {
   else if (key == 'n') NewFile();
   else if (key == 'f') Find(FIND_SEARCH);
   else if (key == 'h') Find(FIND_REPLACE);
+  else if (key == 'd') Find(FIND_NEXT);
   else return 0;
   dirty = 1;
   return 1;

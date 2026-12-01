@@ -463,7 +463,15 @@ static void FindUI(const char* image, const char* symbols, const char* data, boo
     type("zzz"); key(10,0,10);
     Check(wait("NOT FOUND"),"nothing found: NOT FOUND");
     Check(idle(),"and back to the editor");
-    printf("%s find, find again, replace (one, skip, all), undo and not found passed\n",model); fflush(stdout);
+    // Ctrl+D on "apple Banana\npear cherry\nAPPLE pie\n", the cursor inside the first word, nothing selected
+    s.memory->Write(s.syms.at("_cursor"),2); s.memory->Write(s.syms.at("_cursor")+1,0); s.memory->Write(s.syms.at("_selecting"),0);
+    auto next=[&](){key('d',0x20,10);return idle();};
+    Check(next() && selected(0,5),"Ctrl+D without a selection selects the word at the cursor");
+    Check(next() && selected(25,30),"Ctrl+D: its next instance, whatever its case");
+    Check(next() && selected(0,5),"Ctrl+D wraps to the start");
+    key(0x92,0,60); Check(wait("ENTER: NEXT") && selected(25,30),"F3 repeats Ctrl+D's text");
+    key(27,0,60); Check(idle(),"Escape: back to the editor");
+    printf("%s find, find again, replace (one, skip, all), undo, not found and Ctrl+D passed\n",model); fflush(stdout);
 }
 static void CaptureUI(const char* image, const char* symbols, const char* data, bool color) {
     Session s(image,symbols,data,color,"Capture.txt","safe\n");

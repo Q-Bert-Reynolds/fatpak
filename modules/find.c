@@ -2,7 +2,8 @@
 // the status bar (the selection, if short, to start with; else the last ones, kept in PSRAM at FIND_BLOCK) and
 // looked for in the text buffer from the cursor on, wrapping at its end, without regard to case (ASCII and
 // Latin-1 letters). A match is selected (ModGoto): FIND goes on to the next on Enter or A, REPLACE asks REPLACE,
-// SKIP or ALL at each one and types the replacement over it (ModType: an undo step each). A large document's
+// SKIP or ALL at each one and types the replacement over it (ModType: an undo step each). Ctrl+D selects the next
+// instance of the selection, without asking (none: the word at the cursor is selected first). A large document's
 // text is its window's.
 #include "../build/modules/sdk.h"
 #include "lib/psram.h"
@@ -23,6 +24,10 @@ static char lines[3 * BOX_STRIDE];
 
 static unsigned char Fold(unsigned char c) {
   return (c >= 'A' && c <= 'Z') || (c >= 0xC0 && c <= 0xDE && c != 0xD7) ? c + 32 : c;
+}
+// letters, digits, Latin-1 letters and _ (Ctrl+D's word at the cursor)
+static unsigned char IsWord(unsigned char c) {
+  return c == '_' || (unsigned char)(c - '0') < 10 || (unsigned char)((c | 0x20) - 'a') < 26 || c >= 0xC0;
 }
 static unsigned char Length(const char* text) {
   unsigned char n = 0;
@@ -196,7 +201,41 @@ static void ReplaceLoop(unsigned int pos) {
   Message(count ? S_REPLACED_N : S_NOT_FOUND, count ? count : NONE);
 }
 
-// context: the mode (FIND_SEARCH, FIND_REPLACE, FIND_AGAIN), the cursor, the selection's other end (the cursor if none)
+// a short selection without control characters becomes the text to find: 1 if it did
+static unsigned char Take(unsigned int start, unsigned int end) {
+  unsigned char i, n = end - start;
+  if (end == start || end - start > FIND_MAX || ModSource(start, chunk) < n) return 0;
+  for (i = 0; i < n; ++i) if ((unsigned char)chunk[i] < ' ') return 0;
+  for (i = 0; i < n; ++i) find[i] = chunk[i];
+  find[i] = 0;
+  return 1;
+}
+
+// Ctrl+D: the next instance of the selection selected, wrapping (only itself: it stays). No selection: the word at
+// the cursor is selected instead, as in other editors. Either becomes the last search (F3)
+static void Next(unsigned int start, unsigned int end) {
+  unsigned char back, n, i, j, word = start == end;
+  if (word) {
+    back = start < FIND_MAX ? start : FIND_MAX;
+    n = ModSource(start - back, chunk);
+    for (i = back; i && IsWord(chunk[i - 1]); --i);
+    for (j = back; j < n && j - i < FIND_MAX && IsWord(chunk[j]); ++j);
+    if (i == j) return; // (not at a word)
+    start -= back - i;
+    end = start + (j - i);
+  }
+  if (!Take(start, end)) return;
+  Store();
+  find_length = Length(find);
+  if (word) {
+    ModGoto(start, find_length);
+    return;
+  }
+  for (i = 0; i < find_length; ++i) folded[i] = Fold(find[i]);
+  ModGoto(SearchAround(end), find_length);
+}
+
+// context: the mode (FIND_SEARCH, FIND_REPLACE, FIND_AGAIN, FIND_NEXT), the cursor, the selection's other end (the cursor if none)
 unsigned char ModuleMain(const unsigned int* context) {
   unsigned int cursor = context[1], other = context[2], start, end;
   unsigned char mode = (unsigned char)context[0], i;
@@ -207,15 +246,13 @@ unsigned char ModuleMain(const unsigned int* context) {
   Load(find, 1);
   Load(with, 65);
   Window(window);
+  if (mode == FIND_NEXT) {
+    Next(start, end);
+    return 0;
+  }
   if (mode == FIND_AGAIN && !find[0]) mode = FIND_SEARCH;
   if (mode != FIND_AGAIN) {
-    if (end != start && end - start <= FIND_MAX && ModSource(start, chunk) >= end - start) { // a short selection
-      for (i = 0; i < end - start && (unsigned char)chunk[i] >= ' '; ++i) line[i] = chunk[i];
-      if (i == end - start) {
-        for (i = 0; i < end - start; ++i) find[i] = line[i];
-        find[i] = 0;
-      }
-    }
+    Take(start, end);
     if (!Ask(S_FIND_PROMPT, find) || !find[0]) return 0;
     if (mode == FIND_REPLACE && !Ask(S_REPLACE_PROMPT, with)) return 0; // (empty: the matches deleted)
     Store();

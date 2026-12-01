@@ -5,7 +5,7 @@
 #include "state.h"
 #include "../modules/runtime.h"
 
-// A = FIND_SEARCH, FIND_REPLACE or FIND_AGAIN. The module's context: the mode, the cursor, the selection's
+// A = FIND_SEARCH, FIND_REPLACE, FIND_AGAIN or FIND_NEXT. The module's context: the mode, the cursor, the selection's
 // other end (the cursor without one). The path is a string (S_FIND_PATH): Str's buffer is resident, as RunModule's
 // loader needs (it runs with other pages), and the pages had no room for it
 void Find(unsigned char mode) __naked {
