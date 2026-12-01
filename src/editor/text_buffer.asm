@@ -1098,7 +1098,7 @@ _tb_ClipStart::;empties the clipboard for tb_ClipAppend
   ST_HL_VAR tb_clip_ptr
   ret
 
-_tb_ClipAppend::;de = pos, bc = count, adds the text there to the clipboard's end, returns a = 0 if it doesn't fit
+ClipGrow:;bc = bytes to add at the clipboard's end: z if they don't fit, else its length counts them; keeps bc, de
   LD_HL_VAR tb_clip_ptr
   add hl, bc
   ld a, LOW(sram_clip + TB_CLIP_SIZE)
@@ -1106,7 +1106,7 @@ _tb_ClipAppend::;de = pos, bc = count, adds the text there to the clipboard's en
   ld a, HIGH(sram_clip + TB_CLIP_SIZE)
   sbc a, h
   jr nc, .fits
-  xor a
+  xor a, a
   ret
 .fits
   push bc
@@ -1132,12 +1132,36 @@ _tb_ClipAppend::;de = pos, bc = count, adds the text there to the clipboard's en
   pop bc
   ld a, 1
   ld [_swap_dirty], a
+  and a, a
+  ret
+
+_tb_ClipAppend::;de = pos, bc = count, adds the text there to the clipboard's end, returns a = 0 if it doesn't fit
+  call ClipGrow
+  ret z
   ST_DE_VAR _tb_read_pos
   ld a, c
   ld [tb_clip_left], a
   ld a, b
   ld [tb_clip_left+1], a
   jp _tb_Copy.loop
+
+_tb_ClipChar::;a = a character added at the clipboard's end, returns a = 0 if it doesn't fit
+  push af
+  ld bc, 1
+  call ClipGrow
+  jr z, .full
+  call TBClipAddr
+  pop af
+  ld [hl], a
+  LD_HL_VAR tb_clip_ptr
+  inc hl
+  ST_HL_VAR tb_clip_ptr
+  ld a, 1
+  ret
+.full
+  pop af
+  xor a, a
+  ret
 
 _tb_ClipGet::;de = offset, returns the clipboard's char there in a
   ld hl, sram_clip

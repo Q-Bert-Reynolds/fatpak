@@ -135,15 +135,28 @@ ASM = {
     '_InColumn': [], '_ColumnHighlight': ['ColumnHighlight'], '_ColumnMove': ['ColumnMove'],
     'ColumnHighlight': ['ColBlock', '_tb_LineStart', '_tb_GetChar', 'ColClip', 'ColIndex', 'ColPut'],
     'ColumnMove': ['_InColumn', 'ColCorners', '_tb_LineStart', 'ColLineEnd', '_tb_Length', 'ColAt', 'ColPut'],
-    '_ColumnCopy': ['ColBlock', '_tb_ClipStart', 'ColRange', '_tb_ClipAppend', 'ColNextLine', '_Str', '_ShowMessage'],
-    '_ColumnEdit': ['_tb_ClipLength', 'ColBlock', 'ColRange', 'ColAtEnd', 'ColPut', 'ColPart', 'ColJoin', '_UndoDeleting',
-                    '_tb_DeleteRange', 'ColClipLeft', '_tb_ClipGet', 'ColInsert', '_UndoInserted', 'ColNextLine', 'ColAt'],
+    '_ColumnCopy': ['ColBlock', '_tb_ClipStart', 'ColRange', '_tb_ClipAppend', 'ColNextLine', 'ColTooBig'],
+    '_ColumnEdit': ['ColCheckKey', 'ColBlock', 'ColRange', 'ColAtEnd', 'ColPut', 'ColReplace', 'ColNextLine', 'ColAt'],
     'ColBlock': ['ColCorners', '_tb_LineStart', 'ColPut', '_tb_CountLines'], 'ColCorners': ['ColColumn'],
     'ColColumn': ['_tb_LineStart'], 'ColAt': ['ColAtEnd'], 'ColAtEnd': ['_tb_Length', '_tb_GetChar'],
     'ColLineEnd': ['ColAtEnd'], 'ColRange': ['ColAt', 'ColPut', 'ColPart'], 'ColNextLine': ['ColLineEnd', 'ColPut'],
     'ColInsert': ['_tb_Insert'], 'ColPut': [], 'ColPart': [], 'ColClip': [], 'ColIndex': [], 'ColJoin': [],
     'ColClipLeft': [], '_tb_ClipStart': [], '_tb_ClipGet': ['TBClipAddr'],
-    '_tb_ClipAppend': ['TBClipAddr', 'TBClipAdvance', 'TBClipChunk', '_tb_Read', 'mem_Copy'],  # (_tb_Copy's loop)
+    '_tb_ClipAppend': ['ClipGrow', 'TBClipAddr', 'TBClipAdvance', 'TBClipChunk', '_tb_Read', 'mem_Copy'],  # (_tb_Copy's loop)
+    'ClipGrow': [], '_tb_ClipChar': ['ClipGrow', 'TBClipAddr'],
+    # Multiple selections (src/editor/carets.asm): page 4 behind resident thunks
+    '_InCarets': [], '_CaretHighlight': ['CaretHighlight'], '_CaretEdit': ['CaretEdit'], '_CaretCopy': ['CaretCopy'],
+    '_CaretPush': ['CaretPush'], '_CaretFound': ['CaretFound'],
+    'CaretHighlight': ['gbdk_MoveSprite', '_InCarets', 'CaretAt', 'CaretSprite', 'CaretSpan', 'CaretNext'],
+    'CaretSprite': ['ColIndex', 'RenderCursorX', 'gbdk_SetSpriteTile', 'gbdk_MoveSprite'], 'gbdk_SetSpriteTile': [],
+    'CaretSpan': ['ColPut', 'ColIndex', 'CaretClip'], 'CaretClip': [], 'CaretNext': [], 'CaretAt': ['ColIndex'],
+    'CaretEdit': ['ColCheckKey', 'CaretAll', 'CaretLoad', '_tb_Length', 'ColPut', 'ColReplace', 'CaretAt', 'CaretNext', 'CaretRemove'],
+    'CaretCopy': ['CaretAll', '_tb_ClipStart', 'CaretLoad', '_tb_ClipAppend', 'CaretNext', '_tb_ClipChar', 'ColTooBig', 'CaretRemove'],
+    'CaretPush': ['_InColumn', 'CaretSelection', 'CaretInsert'], 'CaretFound': ['CaretSelection', 'CaretAt', 'CaretRemove'],
+    'CaretAll': ['CaretSelection', 'CaretInsert'], 'CaretSelection': [], 'CaretInsert': ['CaretAt', 'ColIndex', 'ColPut'],
+    'CaretRemove': ['CaretAt'], 'CaretLoad': ['CaretAt', 'ColPut', 'ColPart'],
+    'ColCheckKey': ['_tb_ClipLength'], 'ColTooBig': ['_Str', '_ShowMessage'],
+    'ColReplace': ['ColPart', 'ColJoin', '_UndoDeleting', '_tb_DeleteRange', 'ColPut', 'ColClipLeft', '_tb_ClipGet', 'ColInsert', '_UndoInserted'],
     # BROWSER.MOD's ModList and ModEntry: FileList's banked stubs (fatfs.asm)
     '_ModuleAPIList': ['_fs_List'], '_ModuleAPIEntry': ['_fs_ListEntry'], '_ModuleAPISession': ['_fs_SessionSave'], '_ModuleAPIWait': ['_MenuKey'],
     # interrupt handlers

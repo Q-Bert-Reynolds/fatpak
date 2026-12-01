@@ -12,7 +12,7 @@ unsigned char ModuleMain(void) {
   unsigned char selected = 0, i, key, error = 0, *value = (unsigned char*)&date;
   char lines[6 * BOX_STRIDE], *end;
   if (ModClock(&date)) { date.year = 26; date.month = date.day = 1; date.hour = date.minute = date.second = 0; }
-  ModText(STATUS_LINE, 1, Str(S_CLOCK_HINT));
+  ModText(MOD_STATUS, 1, Str(S_CLOCK_HINT));
   while (1) {
     for (i = 0; i < 6; ++i) {
       end = PutText(lines + i * BOX_STRIDE, " ");
@@ -23,7 +23,7 @@ unsigned char ModuleMain(void) {
     }
     ModMenu(lines, 6, selected);
     while (!(key = ModKey()));
-    if (error) { ModText(STATUS_LINE, 1, Str(S_CLOCK_HINT)); error = 0; }
+    if (error) { ModText(MOD_STATUS, 1, Str(S_CLOCK_HINT)); error = 0; }
     if (key == KEY_ESCAPE || key == KEY_MENU || key == KEY_BACKSPACE) break;
     if (key == KEY_UP) selected = selected ? selected - 1 : 5;
     else if (key == KEY_DOWN) selected = selected == 5 ? 0 : selected + 1;
@@ -31,7 +31,7 @@ unsigned char ModuleMain(void) {
     else if (key == KEY_RIGHT) value[selected] = value[selected] == highs[selected] ? lows[selected] : value[selected] + 1;
     else if (key == KEY_ENTER) {
       if (!ModClockSet(&date)) break;
-      ModText(STATUS_LINE, 1, Str(S_CLOCK_INVALID));
+      ModText(MOD_STATUS, 1, Str(S_CLOCK_INVALID));
       error = 1;
     }
   }

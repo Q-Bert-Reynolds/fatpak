@@ -12,6 +12,16 @@ void Find(unsigned char mode) __naked {
   (void)mode;
   __asm
     ld c, a
+    cp a, FIND_NEXT
+    jr z, .keep
+    xor a, a
+    ld [_carets], a         ;// another search drops the kept selections (src/editor/carets.asm)
+    jr .kept
+.keep:
+    push bc
+    call _CaretPush         ;// Ctrl+D keeps the selection
+    pop bc
+.kept:
     ld hl, _cursor
     ld a, [_selecting]
     or a, a
@@ -43,6 +53,7 @@ void Find(unsigned char mode) __naked {
     add sp, 6
     or a, a
     call nz, _ShowModuleError ;// a = the result
+    call _CaretFound        ;// (none kept: nothing)
     ld a, 1
     ld [_dirty], a
     ret

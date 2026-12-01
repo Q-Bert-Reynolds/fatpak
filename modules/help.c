@@ -20,9 +20,9 @@ unsigned char ModuleMain(const unsigned char* browser) {
   unsigned char row, first = 0, next, down, key;
   base = *browser ? HELP_LINES : 0;
   ModHideBox(); // the host's loading box
-  Record(HEADER_LINE, 0);
+  Record(MOD_HEADER, 0);
   ModString(line, S_HELP_HINT);
-  ModText(STATUS_LINE, 1, line);
+  ModText(MOD_STATUS, 1, line);
   for (row = 0; row < HELP_ROWS; ++row) Record(row, row + 1);
   while (1) {
     key = ModKey();

@@ -115,18 +115,18 @@ static void Header(unsigned char row) {
     end += length - PATH_SHOWN - 3;
     end[0] = end[1] = end[2] = '.';
   }
-  ModText(TB_ROWS, 1, end);
+  ModText(MOD_HEADER, 1, end);
 }
 static void Bars(void) {
   Header(0xFF);
   ModString(line, S_BROWSER_HINT);
-  ModText(TB_ROWS + 1, 1, line);
+  ModText(MOD_STATUS, 1, line);
 }
 // the header, an empty status bar and the Loading box, before the folder is read
 static void Loading(unsigned char row) {
   Header(row);
   line[0] = 0;
-  ModText(TB_ROWS + 1, 1, line);
+  ModText(MOD_STATUS, 1, line);
   ModString(line, S_LOADING);
   ModBox(line);
 }
@@ -135,7 +135,7 @@ static void Loading(unsigned char row) {
 static void Message(unsigned int id) {
   ModHideBox();
   ModString(line, id);
-  ModText(TB_ROWS + 1, 1, line);
+  ModText(MOD_STATUS, 1, line);
   ModDraw();
   while (!ModWait());
 }

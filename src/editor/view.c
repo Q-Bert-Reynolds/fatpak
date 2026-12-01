@@ -2,6 +2,7 @@
 #include "view.h"
 #include "../browser/paths.h"
 #include "editor.h"
+#include "carets.h"
 #include "column.h"
 #include "osk.h"
 #include "settings.h"
@@ -132,6 +133,7 @@ static void SetHighlight(void) {
   unsigned char row, first, end, count;
   unsigned int row_start, next, base;
   NoHighlight();
+  CaretHighlight();
   if (InColumn()) {
     ColumnHighlight();
     return;

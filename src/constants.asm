@@ -109,6 +109,8 @@ DEF RESOLUTION_512 EQU 2;SETTINGS > RESOLUTION's 512x448 (src/sgb/client.h)
 DEF GB_MAX_ROWS EQU 28;the GB renderer's tables (render_row_blocks, ring_blocks), filled only in its layout
 DEF MAX_ROW_STRIDE EQU 64
 DEF BOX_STRIDE EQU 20;characters per line of the menu box's text, 0 ends a line
+DEF MOD_HEADER EQU $FE;ModText's rows for the file name and status bars (a list row can be TB_ROWS at 256x224)
+DEF MOD_STATUS EQU $FF
 DEF HEADER_LINE EQU TB_ROWS;tile_buffer rows of the file name and status bars
 DEF STATUS_LINE EQU (TB_ROWS + 1)
 

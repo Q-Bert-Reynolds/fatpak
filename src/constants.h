@@ -112,6 +112,8 @@
 #define GB_MAX_ROWS 28//the GB renderer's tables (render_row_blocks, ring_blocks), filled only in its layout
 #define MAX_ROW_STRIDE 64
 #define BOX_STRIDE 20//characters per line of the menu box's text, 0 ends a line
+#define MOD_HEADER 0xFE//ModText's rows for the file name and status bars (a list row can be TB_ROWS at 256x224)
+#define MOD_STATUS 0xFF
 #define HEADER_LINE TB_ROWS//tile_buffer rows of the file name and status bars
 #define STATUS_LINE (TB_ROWS + 1)
 

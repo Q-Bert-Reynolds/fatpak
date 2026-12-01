@@ -117,7 +117,7 @@ static void Show(void) {
   end = PutHex(end, at[1]);
   end = PutHex(end, at[0]);
   *end = 0;
-  ModText(STATUS_LINE, 1, text);
+  ModText(MOD_STATUS, 1, text);
 }
 
 // Start (or Escape): the host's menu (VIEW_MENU), where the view is kept in context; B stays

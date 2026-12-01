@@ -212,14 +212,14 @@ unsigned char ModuleAPIClock(ModuleClock* clock) {
   return result;
 }
 
-// ABI 2
+// ABI 2: row MOD_HEADER or MOD_STATUS draws on the bars
 // (copied to the stack, not buffer: the file browser's directory marks are there, BROWSER.MOD draws between
 // its ModEntry reads)
 void ModuleAPIText(unsigned char row, unsigned char col, const char* text) {
   char copy[MAX_ROW_STRIDE + 1];
   unsigned char i = 0;
-  if (row == TB_ROWS) row = HEADER_LINE;
-  else if (row == TB_ROWS + 1) row = STATUS_LINE;
+  if (row == MOD_HEADER) row = HEADER_LINE;
+  else if (row == MOD_STATUS) row = STATUS_LINE;
   if (row > STATUS_LINE || col >= screen_stride) return; // text rows and both bars
   while (i < screen_stride && text[i]) { copy[i] = text[i]; ++i; }
   copy[i] = 0;

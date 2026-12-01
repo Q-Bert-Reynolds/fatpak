@@ -18,6 +18,7 @@
     {"name": "CCC", "id": 15, "sources": ["cc/cc_gen_main.c", "cc/cc_dev_gen.c", "cc/cc_core.c", "cc/cc_types.c"], "sources2": ["cc/cc_gen_code.c"], "sources3": ["cc/cc_gen_emit.c"], "sources4": ["cc/cc_gen_call.c"]},
     {"name": "CCERR", "id": 16, "sources": ["cc/cc_err.c", "lib/text.c"]},
     {"name": "FIND", "id": 17, "sources": ["find.c", "lib/text.c"]},
-    {"name": "BROWSER", "id": 18, "sources": ["browser.c"]}
+    {"name": "BROWSER", "id": 18, "sources": ["browser.c"]},
+    {"name": "NAME", "id": 19, "sources": ["name.c"]}
   ]
 }

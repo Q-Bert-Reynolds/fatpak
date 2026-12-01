@@ -675,12 +675,12 @@ static unsigned char Background(void) { return ModBackground(Mode(1 + full), SCR
 // has its line and column
 static void Bars(void) {
   char* end;
-  ModText(HEADER_LINE, 1, m->name);
+  ModText(MOD_HEADER, 1, m->name);
   end = PutNumber(ModString(text, S_MAP_CHUNK), chunk);
   end = PutNumber(PutText(end, "  "), tx);
   end = PutNumber(PutText(end, ","), ty);
   *end = 0;
-  ModText(STATUS_LINE, 1, text);
+  ModText(MOD_STATUS, 1, text);
 }
 
 // the map over the screen: tiles 128-255 at $8800 (bank 0), 0-127 at $9000 (bank 1 on GBC), in

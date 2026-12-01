@@ -262,7 +262,7 @@ _ColumnCopy::
   call ColRange
   call _tb_ClipAppend
   and a, a
-  jr z, .full
+  jr z, ColTooBig
   call ColNextLine
   ld a, 1
   ret z
@@ -270,7 +270,7 @@ _ColumnCopy::
   call _tb_ClipAppend;the line feed
   and a, a
   jr nz, .line
-.full
+ColTooBig:;the message, returns a = 0
   ld de, S_TOO_BIG_TO_COPY
   call _Str
   ld d, b
@@ -319,25 +319,27 @@ ColClipLeft:
   sbc a, [hl]
   ret
 
-;on each line: the columns replaced by the key typed, deleted (KEY_DELETE; or the character after them if there are
-;none), deleted or the character before them (KEY_BACKSPACE), or replaced by the clipboard's next line (0, Ctrl+V:
-;its lines in turn, so one line goes on every line). Then a column of no width after what was typed
-_ColumnEdit::
+;a = a key: col_key, col_clip and col_clip_length (Ctrl+V's: the clipboard), col_join and undo_merge for a new
+;undo step; z if it does nothing: a line feed or a key that isn't typed, or a paste with the clipboard empty
+ColCheckKey:
   ld [col_key], a
   and a, a
   jr z, .ok
   cp a, ASCII_LF
-  ret z
+  jr z, .no
   cp a, KEY_BACKSPACE
   jr z, .ok
   cp a, ASCII_TAB
   jr z, .ok
   cp a, $20;a space
-  ret c
+  jr c, .no
   cp a, KEY_LEFT
   jr c, .ok;(and KEY_DELETE)
   cp a, $A0
-  ret c
+  jr nc, .ok
+.no
+  xor a, a
+  ret
 .ok
   call _tb_ClipLength
   ld hl, col_clip
@@ -347,50 +349,17 @@ _ColumnEdit::
   ld [hl], c;col_clip_length
   inc hl
   ld [hl], b
-  ld a, [col_key]
-  or a, b
-  or a, c
-  ret z;paste with nothing to paste
   xor a, a
   ld [col_join], a
   ld [_undo_merge], a
-  call ColBlock
-  ld a, COLUMN_KEYS
-  ld [_column], a
-.line
-  call ColRange
-  jr nz, .delete
-  ld a, [col_key];no columns: Delete takes the character after, Backspace the one before if the line reaches
-  cp a, KEY_DELETE
-  jr nz, .back
-  call ColAtEnd
-  jr z, .delete
-  inc de
-  ld hl, col_end
-  call ColPut
-  jr .delete
-.back
-  cp a, KEY_BACKSPACE
-  jr nz, .delete
-  ld a, [col_lo]
-  and a, a
-  jr z, .delete
-  ld b, a
-  ld hl, col_start
-  ld a, e
-  sub a, [hl]
-  ld c, a
-  inc hl
-  ld a, d
-  sbc a, [hl]
-  jr nz, .delete
-  ld a, c
-  cp a, b
-  jr nz, .delete
-  dec de
-  ld hl, col_pos
-  call ColPut
-.delete
+  ld a, [col_key]
+  or a, b
+  or a, c
+  ret;(z: paste with nothing to paste)
+
+;[col_pos, col_end) replaced by col_key's character, or by nothing (KEY_BACKSPACE, KEY_DELETE), or by the clipboard's
+;next line (0), each change an undo record joined to the block's first (ColJoin); col_end after what was put there
+ColReplace:
   call ColPart
   jr z, .insert
   call ColJoin
@@ -436,12 +405,57 @@ _ColumnEdit::
   call nz, ColInsert
 .inserted
   call ColPart
-  jr z, .next
+  ret z
   call ColJoin
   call _UndoInserted
-.next
+  ret
+
+;on each line: the columns replaced by the key typed, deleted (KEY_DELETE; or the character after them if there are
+;none), deleted or the character before them (KEY_BACKSPACE), or replaced by the clipboard's next line (0, Ctrl+V:
+;its lines in turn, so one line goes on every line). Then a column of no width after what was typed
+_ColumnEdit::
+  call ColCheckKey
+  ret z
+  call ColBlock
+  ld a, COLUMN_KEYS
+  ld [_column], a
+.line
+  call ColRange
+  jr nz, .delete
+  ld a, [col_key];no columns: Delete takes the character after, Backspace the one before if the line reaches
+  cp a, KEY_DELETE
+  jr nz, .back
+  call ColAtEnd
+  jr z, .delete
+  inc de
+  ld hl, col_end
+  call ColPut
+  jr .delete
+.back
+  cp a, KEY_BACKSPACE
+  jr nz, .delete
+  ld a, [col_lo]
+  and a, a
+  jr z, .delete
+  ld b, a
+  ld hl, col_start
+  ld a, e
+  sub a, [hl]
+  ld c, a
+  inc hl
+  ld a, d
+  sbc a, [hl]
+  jr nz, .delete
+  ld a, c
+  cp a, b
+  jr nz, .delete
+  dec de
+  ld hl, col_pos
+  call ColPut
+.delete
+  call ColReplace
   call ColNextLine
-  jp nz, .line
+  jr nz, .line
   ld hl, col_lo;the new column: after what was typed or pasted on the last line, or one back for a Backspace
   ld a, [col_key]
   cp a, KEY_BACKSPACE
@@ -613,6 +627,7 @@ ColumnMove:
   call _InColumn
   and a, a
   jr nz, .on
+  ld [_carets], a;(no kept selections in a column)
   inc a
   ld [_selecting], a
   ld hl, _cursor

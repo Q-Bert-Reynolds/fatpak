@@ -113,3 +113,15 @@ bytes of FIXED (bank 1). As `BROWSER.MOD` most of that comes back. Design:
 - Large documents: ranges only within the loaded window; a window move drops back to one.
 - Column selection becomes a special case: one caret per row.
 - OS cost: the most of the three; the edit loop and undo grouping in the OS, everything else in modules.
+- **Done, Ctrl+D (2026-12-01)**, in `src/editor/carets.asm` (page 4, made room for by NAME.MOD: `AskName` moved
+  out, about 1.2 KB): Ctrl+D keeps the selection and selects the next instance too (`Find` calls `CaretPush` before
+  FIND.MOD and `CaretFound` after: coming round to a kept one doesn't keep it twice). Up to 8 kept selections in
+  `caret_table` (page 4's RAM, in order), valid while `selecting`; typing, Backspace, Delete, Ctrl+X/C/V act on
+  each and the selection, first to last with a running shift, through column.asm's `ColReplace`, as one undo
+  step; then each is a caret with a sprite of its own (4-11). Copy joins them with line feeds; paste gives each
+  the clipboard's next line, in turn. A plain arrow, a click, Shift+arrows, SELECT ALL, a column, undo or
+  another search drops them.
+- Left: Alt+click to add a caret (Alt+drag is the column now); two selections on one row draw only the later
+  (one span a row); carets don't show in SGB fullscreen (the SNES side draws only the cursor) and don't blink;
+  Enter at the carets does nothing (as in a column); large documents' window moves aren't handled (a window
+  move drops the selection: `selecting` 0).

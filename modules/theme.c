@@ -88,11 +88,11 @@ static void Header(void) {
   d = PutText(d, (const char*)th + THEME_NAME);
   if (th[THEME_EDITED]) *d++ = '*';
   ModString(d, S_PART(S_THEME_HEADER, 1));
-  ModText(TB_ROWS, 1, line);
+  ModText(MOD_HEADER, 1, line);
 }
 static void Hint(unsigned int id) {
   ModString(line, id);
-  ModText(TB_ROWS + 1, 1, line);
+  ModText(MOD_STATUS, 1, line);
 }
 
 // a list row: its entry's label, in the entry's look (widths 0: the host's, in that look)

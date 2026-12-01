@@ -523,6 +523,46 @@ static void ColumnUI(const char* image, const char* symbols, const char* data, b
     Check(!Byte(s,"_selecting"),"a plain arrow leaves the column");
     printf("%s column selection: keys, highlight, typing, Backspace, undo, cut and paste passed\n",model); fflush(stdout);
 }
+// multiple selections (src/editor/carets.asm): Ctrl+D keeps each instance, then typing, Backspace, undo, cut and paste
+static void CaretUI(const char* image, const char* symbols, const char* data, bool color) {
+    Session s(image,symbols,data,color,"Cats.txt","cat dog cat\ncat\n");
+    const char* model=color?"CGB":"DMG";
+    auto key=[&](unsigned code,unsigned mods=0,unsigned frames=20){
+        unsigned w=Byte(s,"kb_event_write"),at=s.syms.at("kb_event_buffer")+w*2;
+        s.memory->Write(at,code); s.memory->Write(at+1,mods); s.memory->Write(s.syms.at("kb_event_write"),(w+1)&15);
+        Frames(s.core,frames);};
+    const unsigned CTRL=0x20;
+    auto idle=[&](){for(unsigned n=0;n<900 && Byte(s,"_module_busy");++n) Frames(s.core,1);return !Byte(s,"_module_busy");};
+    auto next=[&](){key('d',CTRL,10);return idle();};
+    auto text=[&](){key('s',CTRL,200);auto b=Read(s.root+"/Cats.txt");return std::string(b.begin(),b.end());};
+    auto expect=[&](const char* want,const char* what){std::string got=text();if(got!=want)fprintf(stderr,"%s: '%s'\n",what,got.c_str());Check(got==want,what);};
+    auto sprite=[&](unsigned n){return s.memory->Read(s.syms.at("oam_buffer")+4*n);}; // y, 0 hidden
+    Check(next() && next() && next(),"Ctrl+D three times");
+    if(Byte(s,"_carets")!=2) fprintf(stderr,"carets%u anchor%u cursor%u\n",Byte(s,"_carets"),s.word("_anchor"),s.word("_cursor"));
+    Check(Byte(s,"_carets")==2 && s.word("_anchor")==12 && s.word("_cursor")==15,"the word, then each next instance, the ones before kept");
+    unsigned sel=s.syms.at("_render_sel")+2*Byte(s,"_bars");
+    Check(s.memory->Read(sel)==8 && s.memory->Read(sel+1)==11,"a kept selection is drawn (two on a row: the later one)");
+    Check(next() && Byte(s,"_carets")==2 && s.word("_anchor")==0,"round again to the first: it isn't kept twice");
+    key('X');
+    expect("X dog X\nX\n","typing replaces every selection");
+    Check(Byte(s,"_carets")==2 && s.word("_cursor")==1 && sprite(4) && sprite(5) && !sprite(6),"then carets, each with a sprite");
+    key('Y');
+    expect("XY dog XY\nXY\n","typing goes on at each caret");
+    key(8);
+    expect("X dog X\nX\n","Backspace at each caret");
+    key('z',CTRL,60);
+    expect("XY dog XY\nXY\n","Ctrl+Z undoes it at once");
+    Check(!sprite(4),"undo drops the kept ones");
+    s.memory->Write(s.syms.at("_cursor"),0); s.memory->Write(s.syms.at("_cursor")+1,0); s.memory->Write(s.syms.at("_selecting"),0);
+    Check(next() && next() && Byte(s,"_carets")==1,"Ctrl+D twice: XY and the next");
+    key('x',CTRL,60);
+    expect(" dog \nXY\n","Ctrl+X cuts both");
+    key('v',CTRL,60);
+    expect("XY dog XY\nXY\n","Ctrl+V gives each the clipboard's next line");
+    key(0x81,0,20);
+    Check(!Byte(s,"_selecting") && !sprite(4),"a plain arrow drops them");
+    printf("%s multiple selections: Ctrl+D, typing, carets, Backspace, undo, cut and paste passed\n",model); fflush(stdout);
+}
 static void CaptureUI(const char* image, const char* symbols, const char* data, bool color) {
     Session s(image,symbols,data,color,"Capture.txt","safe\n");
     s.core.SetIGKBMode(1); Select(s,2);
@@ -547,7 +587,11 @@ static void CaptureUI(const char* image, const char* symbols, const char* data, 
     printf("%s combined iGKB raw capture, FF, pause/resume and return passed\n",color?"CGB":"DMG"); fflush(stdout);
 }
 int main(int argc,char** argv) {
-    Check(argc==4 || (argc==5 && (!strcmp(argv[4],"mouse") || !strcmp(argv[4],"scroll") || !strcmp(argv[4],"find") || !strcmp(argv[4],"column"))),"usage: test ROM SYM DATA [mouse|scroll|find|column]");
+    Check(argc==4 || (argc==5 && (!strcmp(argv[4],"mouse") || !strcmp(argv[4],"scroll") || !strcmp(argv[4],"find") || !strcmp(argv[4],"column") || !strcmp(argv[4],"carets"))),"usage: test ROM SYM DATA [mouse|scroll|find|column|carets]");
+    if (argc==5 && !strcmp(argv[4],"carets")) {
+        for(unsigned color=0;color<2;++color) CaretUI(argv[1],argv[2],argv[3],color);
+        return 0;
+    }
     if (argc==5 && !strcmp(argv[4],"column")) {
         for(unsigned color=0;color<2;++color) ColumnUI(argv[1],argv[2],argv[3],color);
         return 0;
@@ -565,6 +609,7 @@ int main(int argc,char** argv) {
     ScrollBarUI(argv[1],argv[2],argv[3],false,true);
     for(unsigned color=0;color<2;++color) FindUI(argv[1],argv[2],argv[3],color);
     for(unsigned color=0;color<2;++color) ColumnUI(argv[1],argv[2],argv[3],color);
+    for(unsigned color=0;color<2;++color) CaretUI(argv[1],argv[2],argv[3],color);
     MouseUI(argv[1],argv[2],argv[3],false,true);
     for(unsigned color=0;color<2;++color) {
         MouseUI(argv[1],argv[2],argv[3],color);

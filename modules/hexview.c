@@ -68,7 +68,7 @@ static void Show(void) {
   *end++ = ' ';
   if (size <= 0x1000000UL) *end++ = ' ';
   *PutNumber(end, value) = 0;
-  ModText(STATUS_LINE, 1, text);
+  ModText(MOD_STATUS, 1, text);
 }
 
 // Start (or Escape): the host's menu (VIEW_MENU), where the view is kept in context; B stays. The mouse's

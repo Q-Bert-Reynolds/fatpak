@@ -28,6 +28,7 @@ extern unsigned int tb_ClipLength(void);
 extern void tb_ClipStart(void); // empties the clipboard for tb_ClipAppend
 extern unsigned char tb_ClipAppend(unsigned int pos, unsigned int count); // the text there to its end, 0 if it's too big
 extern unsigned char tb_ClipGet(unsigned int offset); // the clipboard's char at offset
+extern unsigned char tb_ClipChar(unsigned char c); // c to its end (after tb_ClipStart), 0 if it's too big
 extern void tb_ResetChecks(void); // forgets the comment and code block checkpoints (the language changed)
 extern unsigned int tb_CountLines(unsigned int start, unsigned int end); // line feeds in [start, end)
 extern unsigned int tb_LineStart(unsigned int pos); // after the line feed before pos

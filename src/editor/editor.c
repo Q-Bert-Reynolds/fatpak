@@ -1,5 +1,6 @@
 // Text editing commands and the editor event loop.
 #include "editor.h"
+#include "carets.h"
 #include "column.h"
 #include "../app/dialogs.h"
 #include "../app/menu.h"
@@ -128,6 +129,7 @@ static void DeleteSelection(void) {
 }
 
 unsigned char Copy(void) {
+  if (InCarets()) return CaretCopy();
   if (InColumn()) return ColumnCopy();
   if (!GetSelection()) return 0;
   if (tb_Copy(sel_start, sel_end - sel_start)) return 1;
@@ -137,6 +139,10 @@ unsigned char Copy(void) {
 
 void Paste(void) {
   unsigned int length = tb_ClipLength(), room = TB_SIZE - tb_Length();
+  if (InCarets()) {
+    CaretEdit(0);
+    return;
+  }
   if (InColumn()) {
     ColumnEdit(0);
     return;
@@ -168,7 +174,7 @@ void UndoRedo(unsigned char redo) {
 }
 
 void SelectAll(void) {
-  column = 0;
+  column = carets = 0;
   anchor = 0;
   cursor = tb_Length();
   selecting = 1;
@@ -178,7 +184,8 @@ void SelectAll(void) {
 
 void Cut(void) {
   if (!Copy()) return;
-  if (column) ColumnEdit(KEY_DELETE);
+  if (InCarets()) CaretEdit(KEY_DELETE);
+  else if (column) ColumnEdit(KEY_DELETE);
   else DeleteSelection();
 }
 
@@ -212,7 +219,7 @@ static void HandleKey(unsigned char key, unsigned char mods) {
   else if (mods & KB_MOD_SHIFT) { // shift + movement selects
     if (!selecting) anchor = cursor;
     selecting = 1;
-    column = 0;
+    column = carets = 0;
     redraw = 1;
   }
   else if (!ctrl && GetSelection() && (key == KEY_LEFT || key == KEY_RIGHT)) { // to that end of the selection
@@ -245,6 +252,10 @@ static void HandleKey(unsigned char key, unsigned char mods) {
   }
   moved = 0;
   if (key == KEY_ESCAPE || key == KEY_INSERT) return;
+  if (InCarets()) {
+    CaretEdit(key);
+    return;
+  }
   if (InColumn()) {
     ColumnEdit(key);
     return;
