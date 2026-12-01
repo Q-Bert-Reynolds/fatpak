@@ -31,6 +31,7 @@ _CaretFound:: FAR_THUNK CaretFound
 _CaretHighlight:: FAR_THUNK CaretHighlight
 _CaretEdit:: FAR_THUNK CaretEdit
 _CaretCopy:: FAR_THUNK CaretCopy
+_CaretClick:: FAR_THUNK CaretClick
 
   PAGE CARET_PAGE
 
@@ -177,6 +178,41 @@ CaretPush:
   ld [_carets], a
   ret
 
+;de = where Ctrl was held and clicked (src/keyboard/driver_mouse.asm): the selection, or the cursor, kept; a caret
+;there (the selection, so a drag goes on from it). Clicking on a kept one takes it out
+CaretClick:
+  push de
+  ld a, [_selecting]
+  and a, a
+  jr nz, .selection
+  ld [_carets], a;none kept: the cursor's the selection
+  ld hl, _cursor
+  ld a, [hli]
+  ld d, [hl]
+  ld e, a
+  ld hl, _anchor
+  call ColPut
+.selection
+  call _InColumn
+  and a, a
+  jr z, .keep
+  xor a, a
+  ld [_carets], a
+  ld [_column], a
+  jr .click
+.keep
+  call CaretSelection
+  ld a, [_carets]
+  cp a, CARETS_MAX
+  call c, CaretInsert
+.click
+  pop de
+  ld hl, _anchor
+  call ColPut
+  ld hl, _cursor
+  call ColPut
+  ld a, 1
+  ld [_selecting], a
 ;after it: the new selection, if it's kept already (the search came round to it), isn't kept twice
 CaretFound:
   call CaretSelection
@@ -196,7 +232,7 @@ CaretFound:
   cp a, d
   jr nz, .each
   ld a, c
-  jr CaretRemove
+  jp CaretRemove
 
 ;the selection into the table (caret_primary), caret_count its entries, caret_index and caret_shift 0
 CaretAll:

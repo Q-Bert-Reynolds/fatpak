@@ -121,7 +121,11 @@ bytes of FIXED (bank 1). As `BROWSER.MOD` most of that comes back. Design:
   step; then each is a caret with a sprite of its own (4-11). Copy joins them with line feeds; paste gives each
   the clipboard's next line, in turn. A plain arrow, a click, Shift+arrows, SELECT ALL, a column, undo or
   another search drops them.
-- Left: Alt+click to add a caret (Alt+drag is the column now); two selections on one row draw only the later
+- **Ctrl+click (2026-12-01)**: Alt+drag is the column, so adding a caret is Ctrl+click, as in Sublime Text
+  (`CaretClick`, page 4, called by the mouse driver at the press): the selection, or the cursor, is kept and the
+  click is a caret (`selecting` with `anchor` = `cursor`), so a drag goes on from it: Ctrl+drag adds a selection.
+  Ctrl+click on a kept one takes it out. No help line (the page is full; the help has no mouse section).
+- Left: Ctrl+drag over a kept one doesn't merge them (overlapping entries; edits act on each); two selections on one row draw only the later
   (one span a row); carets don't show in SGB fullscreen (the SNES side draws only the cursor) and don't blink;
   Enter at the carets does nothing (as in a column); large documents' window moves aren't handled (a window
   move drops the selection: `selecting` 0).

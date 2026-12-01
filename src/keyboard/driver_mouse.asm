@@ -197,15 +197,17 @@ IGKBMouseAction:
   ld hl, _mouse_x
   ld e, [hl]
   call _PosAtX__far
-  ld a, c
-  ld [_cursor], a
-  ld a, b
-  ld [_cursor+1], a
   ld d, b
   ld e, c
   pop bc
   bit 0, c
   jr z, .drag
+  ld a, [kb_modifiers];Ctrl + a click adds a caret, and a drag a selection (src/editor/carets.asm)
+  and a, KB_MOD_CTRL
+  jr z, .press
+  call _CaretClick
+  jr .moved
+.press
   ld a, [kb_modifiers];Alt + a click and drag: a column selection (src/editor/column.c, COLUMN_MOUSE)
   and a, KB_MOD_ALT
   ld [_column], a
@@ -215,14 +217,19 @@ IGKBMouseAction:
   and a, KB_MOD_SHIFT
   jr nz, .drag
   ld [_selecting], a
-  ld a, e
-  ld [_anchor], a
-  ld a, d
-  ld [_anchor+1], a
-  jr .moved
+  ld hl, _anchor
+  ld [hl], e
+  inc hl
+  ld [hl], d
+  jr .cursor
 .drag
   ld a, 1
   ld [_selecting], a
+.cursor
+  ld hl, _cursor
+  ld [hl], e
+  inc hl
+  ld [hl], d
 .moved
   ld a, 1
   ld [_moved], a
