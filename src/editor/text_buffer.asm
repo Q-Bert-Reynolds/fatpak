@@ -1091,6 +1091,62 @@ syn_directive: DB
   DB
 _syn_ext:: DS SYN_KEY_MAX + 1;its key (extension or name), uppercase
 
+FIXED "Clipboard pieces";a column selection's copy and paste (src/editor/column.c), here as ROM0 is full
+
+_tb_ClipStart::;empties the clipboard for tb_ClipAppend
+  ld hl, sram_clip
+  ST_HL_VAR tb_clip_ptr
+  ret
+
+_tb_ClipAppend::;de = pos, bc = count, adds the text there to the clipboard's end, returns a = 0 if it doesn't fit
+  LD_HL_VAR tb_clip_ptr
+  add hl, bc
+  ld a, LOW(sram_clip + TB_CLIP_SIZE)
+  sub a, l
+  ld a, HIGH(sram_clip + TB_CLIP_SIZE)
+  sbc a, h
+  jr nc, .fits
+  xor a
+  ret
+.fits
+  push bc
+  ld a, l;the new length (hl - sram_clip) and its complement
+  sub a, LOW(sram_clip)
+  ld c, a
+  ld a, h
+  sbc a, HIGH(sram_clip)
+  ld b, a
+  ld a, MAIN_SRAM_BANK
+  ld [TB_BANK_REG], a
+  ld hl, sram_clip_length
+  ld a, c
+  ld [hli], a
+  ld a, b
+  ld [hli], a
+  ld a, c
+  cpl
+  ld [hli], a
+  ld a, b
+  cpl
+  ld [hl], a
+  pop bc
+  ld a, 1
+  ld [_swap_dirty], a
+  ST_DE_VAR _tb_read_pos
+  ld a, c
+  ld [tb_clip_left], a
+  ld a, b
+  ld [tb_clip_left+1], a
+  jp _tb_Copy.loop
+
+_tb_ClipGet::;de = offset, returns the clipboard's char there in a
+  ld hl, sram_clip
+  add hl, de
+  ST_HL_VAR tb_clip_ptr
+  call TBClipAddr
+  ld a, [hl]
+  ret
+
 SECTION "Text Buffer thunks", ROM0
 _tb_CountLines:: FAR_THUNK TBCountLines
 _tb_LineStart:: FAR_THUNK TBLineStartC

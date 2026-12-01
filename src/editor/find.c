@@ -90,6 +90,8 @@ void ModuleAPIGoto(unsigned int pos, unsigned int length_flags) __naked {
     ld a, 1
 .selected:
     ld [_selecting], a
+    xor a, a
+    ld [_column], a         ;// not a column selection
     bit 1, b                ;// FIND_QUIET
     ret nz
     bit 0, b                ;// FIND_TOP

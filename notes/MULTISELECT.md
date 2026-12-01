@@ -86,6 +86,19 @@ bytes of FIXED (bank 1). As `BROWSER.MOD` most of that comes back. Design:
 - Typing into the block (a character on every row) must stay in the OS, per keystroke: insert at each row's
   column bottom up, one undo step for all of them (`undo_join` between rows).
 - OS cost estimate: 400 to 700 bytes, after the browser's move.
+- **Done (2026-12-01)**, in `src/editor/column.asm`: `column` (`COLUMN_KEYS`: the corners' columns in `col_a` and
+  `col_c`, so a short line in between doesn't narrow the block; `COLUMN_MOUSE`: a drag, the columns read from
+  the anchor and cursor) with `anchor`/`cursor` as the corners. Edits go top to bottom, each line's undo
+  record joined to the first. Typing, Tab, Backspace and Delete on a block of no width act at the column
+  (Backspace and Delete skip lines too short to reach it); Ctrl+V gives each line the clipboard's next line,
+  in turn; Ctrl+C/X take each line's part, joined with line feeds. Enter does nothing in a column.
+  Plain movement or a click without Alt leaves it.
+- Its real cost was 2 KB of C, then 1,154 bytes of asm; at 960 bytes it sits in FIXED, with `ColumnHighlight`
+  on page 6 and `ColumnMove` on page 11 (both then 98%), its scratch in 24 bytes taken from `str_buffer` (only
+  the tests used it). FIXED is down to about 150 bytes free. `SetRows` moved to page 6 for page 5's hooks.
+- Help: "Alt+Shift+arrows column" (Ctrl+S and Ctrl+N share a line now).
+- Left: a block of no width draws only the cursor's caret (render_sel can't draw a 1 px span); mouse Alt+drag
+  is tested only by writing `kb_modifiers` (check a real Alt on hardware).
 
 ## Step 3: multiple carets
 

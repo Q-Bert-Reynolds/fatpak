@@ -206,6 +206,9 @@ IGKBMouseAction:
   pop bc
   bit 0, c
   jr z, .drag
+  ld a, [kb_modifiers];Alt + a click and drag: a column selection (src/editor/column.c, COLUMN_MOUSE)
+  and a, KB_MOD_ALT
+  ld [_column], a
   ld a, [kb_modifiers];Shift + a click extends the selection from the cursor (the editor keeps the anchor there)
   and a, KB_MOD_SHIFT
   jr nz, .drag

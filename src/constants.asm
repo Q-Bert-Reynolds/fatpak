@@ -40,11 +40,14 @@ DEF DATA_VERSION       EQU 5;block 0 starts with "EDITOR.DAT" and this
 DEF NAME_HISTORY_BLOCK EQU DATA_BLOCK+DATA_BLOCKS;16 scratch blocks, separate from document undo
 DEF SYNTAX_BLOCK       EQU NAME_HISTORY_BLOCK+16;the open file's syntax definition (/GBCSYS/SYNTAX, fs_LoadSyntax)
 DEF SYNTAX_BLOCKS      EQU 3;up to MODULE_BSS_BACKUP
-DEF FIND_SEARCH        EQU 0;FIND.MOD's modes (its context's first word): EDIT > FIND, EDIT > REPLACE, F3 (the last search again)
+DEF FIND_SEARCH        EQU 0;FIND.MOD's modes (its context's first word): EDIT > FIND, EDIT > REPLACE, F3 (the last search again), Ctrl+D
 DEF FIND_REPLACE       EQU 1
 DEF FIND_AGAIN         EQU 2
+DEF FIND_NEXT          EQU 3;Ctrl+D: the next instance of the selection (none: the word at the cursor selected)
 DEF FIND_TOP           EQU 1;ModGoto's flags: the match's row at the top, and selected without drawing it
 DEF FIND_QUIET         EQU 2
+DEF COLUMN_KEYS        EQU 1;column selection (src/editor/column.c): its columns in col_a and col_c
+DEF COLUMN_MOUSE       EQU %00010000;KB_MOD_ALT: a drag with Alt (src/keyboard/driver_mouse.asm): the anchor's and cursor's own columns
 DEF FIND_BLOCK         EQU $3A04;FIND.MOD's last search (offset 0) and replacement (offset 64), NUL-terminated Latin-1
 DEF THEME_LIST_BLOCK   EQU $3A80;the themes in /GBCSYS/THEMES for THEME.MOD: their count, then names from offset 16, 16 bytes each
 DEF THEME_LIST_MAX     EQU 31
@@ -314,7 +317,7 @@ DEF KB_MOD_FUNCTION    EQU %10000000
 DEF STACK_SIZE       EQU 1024;FatFs needs a deep stack
 DEF NAME_LENGTH      EQU 8
 DEF NAME_BUFFER_SIZE EQU 16
-DEF STR_BUFFER_SIZE  EQU 64
+DEF STR_BUFFER_SIZE  EQU 40
 DEF BUFFER_SIZE      EQU 1024;32x32 tiles
 
 ;notes

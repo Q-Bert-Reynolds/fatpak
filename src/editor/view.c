@@ -2,6 +2,7 @@
 #include "view.h"
 #include "../browser/paths.h"
 #include "editor.h"
+#include "column.h"
 #include "osk.h"
 #include "settings.h"
 #include "state.h"
@@ -131,6 +132,10 @@ static void SetHighlight(void) {
   unsigned char row, first, end, count;
   unsigned int row_start, next, base;
   NoHighlight();
+  if (InColumn()) {
+    ColumnHighlight();
+    return;
+  }
   if (!GetSelection()) return;
   for (row = 0; row < tb_rows; ++row) {
     row_start = tb_row_starts[row];

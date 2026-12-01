@@ -13,6 +13,7 @@
 # Text Editor
 
 - Find and replace, Ctrl+D: test on hardware (Ctrl+D loads FIND.MOD each press: check it feels quick enough); a large document's search covers only its loaded window; no whole-word or match-case option; REPLACE ALL is an undo step per replacement; a pad needs the on-screen keyboard (Select) to type and confirm the text.
+- Column selection (Alt+Shift+arrows, Alt+drag): test on hardware, a real Alt with the mouse; a block of no width shows only the cursor's caret; Enter does nothing in it.
 - Save As into another folder.
 - Closing a document briefly shows its rows unstyled.
 - A shared JSON reader/writer for modules (THEME.MOD has its own).
@@ -76,7 +77,7 @@
 - Theme looked wrong after 256x224 > 512x448 (not reproduced; suspect FsPalette giving up on a pending page).
 - Reset instead of power cycle: blank screen from fullscreen; stock colours and doubled input from 160x144.
 - SGB border is off: re-enable, or a new one showing the clock and path.
-- `tests/run_geometry.sh` fails "runtime 64-character limit" (wraps at 62).
+- `tests/run_geometry.sh` fails at "large document opens in editor" (already at a21c888; was "runtime 64-character limit").
 - Flaky: `run_sgb_kernel.sh` golden off by 8 px (cursor not presented before capture); `run_sgb_text_session.sh` failed once.
 
 # Peripherals

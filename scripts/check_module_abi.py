@@ -130,6 +130,20 @@ ASM = {
     'TBStoreRowStart': ['TBRowStateAddress'], '_FileCommitWindow': ['_fs_CommitWindow'],
     '_FileLoadWindow': ['_fs_LoadWindow'], '_tb_Empty': [], '_UndoClear': ['_undo_Clear'],
     '_DocLineStart': ['_fs_DocLineStart'], '_tb_Delete': ['TBEdited', 'TBLength', 'TBMoveGap', 'TBPhysAddr'],
+    # Column selection (src/editor/column.asm), from ModGoto's Refresh and ModType's HandleKey: resident bank 1 but
+    # for ColumnHighlight (page 6) and ColumnMove (page 11)
+    '_InColumn': [], '_ColumnHighlight': ['ColumnHighlight'], '_ColumnMove': ['ColumnMove'],
+    'ColumnHighlight': ['ColBlock', '_tb_LineStart', '_tb_GetChar', 'ColClip', 'ColIndex', 'ColPut'],
+    'ColumnMove': ['_InColumn', 'ColCorners', '_tb_LineStart', 'ColLineEnd', '_tb_Length', 'ColAt', 'ColPut'],
+    '_ColumnCopy': ['ColBlock', '_tb_ClipStart', 'ColRange', '_tb_ClipAppend', 'ColNextLine', '_Str', '_ShowMessage'],
+    '_ColumnEdit': ['_tb_ClipLength', 'ColBlock', 'ColRange', 'ColAtEnd', 'ColPut', 'ColPart', 'ColJoin', '_UndoDeleting',
+                    '_tb_DeleteRange', 'ColClipLeft', '_tb_ClipGet', 'ColInsert', '_UndoInserted', 'ColNextLine', 'ColAt'],
+    'ColBlock': ['ColCorners', '_tb_LineStart', 'ColPut', '_tb_CountLines'], 'ColCorners': ['ColColumn'],
+    'ColColumn': ['_tb_LineStart'], 'ColAt': ['ColAtEnd'], 'ColAtEnd': ['_tb_Length', '_tb_GetChar'],
+    'ColLineEnd': ['ColAtEnd'], 'ColRange': ['ColAt', 'ColPut', 'ColPart'], 'ColNextLine': ['ColLineEnd', 'ColPut'],
+    'ColInsert': ['_tb_Insert'], 'ColPut': [], 'ColPart': [], 'ColClip': [], 'ColIndex': [], 'ColJoin': [],
+    'ColClipLeft': [], '_tb_ClipStart': [], '_tb_ClipGet': ['TBClipAddr'],
+    '_tb_ClipAppend': ['TBClipAddr', 'TBClipAdvance', 'TBClipChunk', '_tb_Read', 'mem_Copy'],  # (_tb_Copy's loop)
     # BROWSER.MOD's ModList and ModEntry: FileList's banked stubs (fatfs.asm)
     '_ModuleAPIList': ['_fs_List'], '_ModuleAPIEntry': ['_fs_ListEntry'], '_ModuleAPISession': ['_fs_SessionSave'], '_ModuleAPIWait': ['_MenuKey'],
     # interrupt handlers

@@ -1,5 +1,6 @@
 // Text editing commands and the editor event loop.
 #include "editor.h"
+#include "column.h"
 #include "../app/dialogs.h"
 #include "../app/menu.h"
 #include "document.h"
@@ -127,6 +128,7 @@ static void DeleteSelection(void) {
 }
 
 unsigned char Copy(void) {
+  if (InColumn()) return ColumnCopy();
   if (!GetSelection()) return 0;
   if (tb_Copy(sel_start, sel_end - sel_start)) return 1;
   ShowMessage(Str(S_TOO_BIG_TO_COPY));
@@ -135,6 +137,10 @@ unsigned char Copy(void) {
 
 void Paste(void) {
   unsigned int length = tb_ClipLength(), room = TB_SIZE - tb_Length();
+  if (InColumn()) {
+    ColumnEdit(0);
+    return;
+  }
   if (!length) return;
   if (GetSelection()) room += sel_end - sel_start;
   if (length > room) {
@@ -162,6 +168,7 @@ void UndoRedo(unsigned char redo) {
 }
 
 void SelectAll(void) {
+  column = 0;
   anchor = 0;
   cursor = tb_Length();
   selecting = 1;
@@ -170,7 +177,9 @@ void SelectAll(void) {
 }
 
 void Cut(void) {
-  if (Copy()) DeleteSelection();
+  if (!Copy()) return;
+  if (column) ColumnEdit(KEY_DELETE);
+  else DeleteSelection();
 }
 
 // ctrl + A, X, C, V, Z, Y
@@ -184,11 +193,15 @@ static void HandleCtrlKey(unsigned char key, unsigned char mods) {
   else if (key == 'v') Paste();
 }
 
-// ctrl + left/right move by token, ctrl + up/down scroll, ctrl + home/end go to the start/end
+// ctrl + left/right move by token, ctrl + up/down scroll, ctrl + home/end go to the start/end, alt + shift +
+// arrows select a column (column.c)
 static void HandleKey(unsigned char key, unsigned char mods) {
   unsigned char ctrl = mods & KB_MOD_CTRL, join = 0;
   if (key == KEY_UNDO || key == KEY_REDO) { UndoRedo(key == KEY_REDO); return; }
-  if (mods & (KB_MOD_ALT | KB_MOD_SUPER)) return;
+  if (mods & (KB_MOD_ALT | KB_MOD_SUPER)) {
+    if ((mods & KB_MOD_SHIFT) && key >= KEY_LEFT && key <= KEY_DOWN) ColumnMove(key); // a column selection
+    return;
+  }
   if (key >= KEY_LEFT && key <= KEY_PAGE_DOWN) undo_merge = 0; // moving starts a new undo step
   if (key < KEY_LEFT || key > KEY_PAGE_DOWN) {
     if (ctrl) {
@@ -199,6 +212,7 @@ static void HandleKey(unsigned char key, unsigned char mods) {
   else if (mods & KB_MOD_SHIFT) { // shift + movement selects
     if (!selecting) anchor = cursor;
     selecting = 1;
+    column = 0;
     redraw = 1;
   }
   else if (!ctrl && GetSelection() && (key == KEY_LEFT || key == KEY_RIGHT)) { // to that end of the selection
@@ -231,6 +245,10 @@ static void HandleKey(unsigned char key, unsigned char mods) {
   }
   moved = 0;
   if (key == KEY_ESCAPE || key == KEY_INSERT) return;
+  if (InColumn()) {
+    ColumnEdit(key);
+    return;
+  }
   if (GetSelection()) { // typing replaces the selection
     DeleteSelection();
     if (key == KEY_BACKSPACE || key == KEY_DELETE) return;

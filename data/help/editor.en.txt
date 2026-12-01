@@ -19,13 +19,13 @@ Link Port Keyboard
  F7 build .asm to .gb
  F11 full screen
  Ctrl+O open file browser
- Ctrl+S save
- Ctrl+N new document
+ Ctrl+S/N save/new document
  Ctrl+A all, D next match
  Ctrl+X/C/V cut/copy/paste
  Ctrl+F/H find/replace, F3 next
  Ctrl+Z/Y undo/redo
  Shift + arrows select
+ Alt+Shift+arrows column
  Ctrl+Left/Right word
  Ctrl+Up/Down scroll
  Ctrl+Home/End start/end

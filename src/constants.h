@@ -49,6 +49,8 @@
 #define FIND_NEXT          3//Ctrl+D: the next instance of the selection (none: the word at the cursor selected)
 #define FIND_TOP           1//ModGoto's flags: the match's row at the top, and selected without drawing it
 #define FIND_QUIET         2
+#define COLUMN_KEYS        1//column selection (src/editor/column.c): its columns in col_a and col_c
+#define COLUMN_MOUSE       0b00010000//KB_MOD_ALT: a drag with Alt (src/keyboard/driver_mouse.asm): the anchor's and cursor's own columns
 #define FIND_BLOCK         0x3A04u//FIND.MOD's last search (offset 0) and replacement (offset 64), NUL-terminated Latin-1
 #define THEME_LIST_BLOCK   0x3A80u//the themes in /GBCSYS/THEMES for THEME.MOD: their count, then names from offset 16, 16 bytes each
 #define THEME_LIST_MAX     31
@@ -318,7 +320,7 @@
 #define STACK_SIZE       1024//FatFs needs a deep stack
 #define NAME_LENGTH      8
 #define NAME_BUFFER_SIZE 16
-#define STR_BUFFER_SIZE  64
+#define STR_BUFFER_SIZE  40
 #define BUFFER_SIZE      1024//32x32 tiles
 
 //notes

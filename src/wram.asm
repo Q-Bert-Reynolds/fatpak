@@ -66,7 +66,20 @@ tb_check_end::      DW
 tb_check_pos::      DW
 tb_check_state::    DB
 _str_buffer::
-str_buffer::        DS STR_BUFFER_SIZE
+str_buffer::        DS STR_BUFFER_SIZE;(tests' scratch)
+col_lo::            DB;src/editor/column.asm's, during a call: the block's columns, col_lo <= col_hi
+col_hi::            DB
+col_down::          DB;nonzero if the anchor is above the cursor
+col_key::           DB;the key, or the row
+col_join::          DB;nonzero once an edit was made: the rest are undone with it
+col_first::         DW;the first line's start
+col_start::         DW;the line's start
+col_last::          DW;the last line's start (after col_start: ColBlock, ColumnHighlight)
+col_pos::           DW;the block's part of the line, [col_pos, col_end)
+col_end::           DW
+col_lines::         DW;line feeds left to the last line
+col_clip::          DW;Ctrl+V: the clipboard's next line, and its length
+col_clip_length::   DW
 _name_buffer::
 name_buffer::       DS NAME_BUFFER_SIZE
 _module_dir::       DW;ModFile/ModLoad's folder when a host sets it, else file_dir (src/modules/runtime.c); WRAM0 is full

@@ -247,7 +247,16 @@ static void MouseUI(const char* image, const char* symbols, const char* data, bo
     Mouse(s,6,8,1); Mouse(s,24,8,1);
     Check(Byte(s,"_selecting") && s.word("_cursor")!=anchor && s.word("_anchor")==anchor,"drag keeps its click anchor and selects text");
     Mouse(s,24,8,0);
+    s.memory->Write(s.syms.at("kb_modifiers"),0x10); // Alt held: a column (src/editor/column.asm)
+    Mouse(s,6,8,1); Mouse(s,24,16,1);
+    if(Byte(s,"_column")!=0x10) fprintf(stderr,"alt drag column%u sel%u anchor%u cursor%u\n",Byte(s,"_column"),Byte(s,"_selecting"),s.word("_anchor"),s.word("_cursor"));
+    Check(Byte(s,"_column")==0x10 && Byte(s,"_selecting") && s.word("_anchor")<4 && s.word("_cursor")>4,"Alt + a drag selects a column over two lines");
+    Mouse(s,24,16,0);
+    s.memory->Write(s.syms.at("kb_modifiers"),0);
+    Click(s,6,8);
+    Check(!Byte(s,"_column"),"a click without Alt leaves it");
     Click(s,24,8,2);
+    for(unsigned n=0;n<60 && s.lines().empty();++n) Frames(s.core,1); // (after the redraw the click above started)
     Check(!s.lines().empty(),"editor right click opens the menu");
     unsigned x=Byte(s,"_render_box_x")+5, top=Byte(s,"_render_box_top");
     Mouse(s,x,(top+3)*8+2,0,100);
@@ -473,6 +482,47 @@ static void FindUI(const char* image, const char* symbols, const char* data, boo
     key(27,0,60); Check(idle(),"Escape: back to the editor");
     printf("%s find, find again, replace (one, skip, all), undo, not found and Ctrl+D passed\n",model); fflush(stdout);
 }
+// column selection (src/editor/column.asm): Alt+Shift+arrows, typing, Backspace, undo, cut and paste on each line
+static void ColumnUI(const char* image, const char* symbols, const char* data, bool color) {
+    Session s(image,symbols,data,color,"Cols.txt","abcdef\nghijkl\nmn\nopqrst\n");
+    const char* model=color?"CGB":"DMG";
+    auto key=[&](unsigned code,unsigned mods=0,unsigned frames=20){
+        unsigned w=Byte(s,"kb_event_write"),at=s.syms.at("kb_event_buffer")+w*2;
+        s.memory->Write(at,code); s.memory->Write(at+1,mods); s.memory->Write(s.syms.at("kb_event_write"),(w+1)&15);
+        Frames(s.core,frames);};
+    const unsigned ALT_SHIFT=0x50, CTRL=0x20;
+    auto text=[&](){key('s',CTRL,200);auto b=Read(s.root+"/Cols.txt");return std::string(b.begin(),b.end());};
+    auto expect=[&](const char* want,const char* what){std::string got=text();if(got!=want)fprintf(stderr,"%s: '%s'\n",what,got.c_str());Check(got==want,what);};
+    auto start=[&](unsigned pos){s.memory->Write(s.syms.at("_cursor"),pos);s.memory->Write(s.syms.at("_cursor")+1,0);s.memory->Write(s.syms.at("_selecting"),0);key(0x84,0,5);key(0x81,0,5);
+        for(unsigned i=1;i<pos;++i) key(0x81,0,5);}; // Home, then Right to pos (the editor's own movement)
+    start(1);
+    key(0x81,ALT_SHIFT); key(0x81,ALT_SHIFT); // columns 1 to 3
+    for(unsigned i=0;i<3;++i) key(0x83,ALT_SHIFT); // down to the fourth line
+    Check(Byte(s,"_column")==1 && Byte(s,"_col_a")==1 && Byte(s,"_col_c")==3 && s.word("_anchor")==1 && s.word("_cursor")==20,
+          "Alt+Shift+arrows: a column from the cursor, the cursor on the fourth line's column 3");
+    unsigned sel=s.syms.at("_render_sel")+2*Byte(s,"_bars");
+    auto span=[&](unsigned row){return std::make_pair(s.memory->Read(sel+2*row),s.memory->Read(sel+2*row+1));};
+    if(span(0)!=std::make_pair((u8)1,(u8)3) || span(2)!=std::make_pair((u8)1,(u8)2)) fprintf(stderr,"spans %u-%u %u-%u %u-%u %u-%u\n",span(0).first,span(0).second,span(1).first,span(1).second,span(2).first,span(2).second,span(3).first,span(3).second);
+    Check(span(0)==std::make_pair((u8)1,(u8)3) && span(1)==std::make_pair((u8)1,(u8)3) && span(2)==std::make_pair((u8)1,(u8)2) && span(3)==std::make_pair((u8)1,(u8)3),
+          "each row highlights its columns (a short line what it has)");
+    key('X'); key('Y');
+    expect("aXYdef\ngXYjkl\nmXY\noXYrst\n","typing replaces the columns on every line, then goes on after them");
+    Check(Byte(s,"_column")==1 && Byte(s,"_col_a")==3 && Byte(s,"_col_c")==3,"a column of no width after what was typed");
+    key(8);
+    expect("aXdef\ngXjkl\nmX\noXrst\n","Backspace deletes the character before the column on each line");
+    key('z',CTRL,60);
+    expect("aXYdef\ngXYjkl\nmXY\noXYrst\n","Ctrl+Z undoes the whole Backspace at once");
+    start(1);
+    key(0x81,ALT_SHIFT); key(0x81,ALT_SHIFT); key(0x83,ALT_SHIFT);
+    key('x',CTRL,60);
+    expect("adef\ngjkl\nmXY\noXYrst\n","Ctrl+X cuts the columns");
+    key(0x83,ALT_SHIFT); key(0x83,ALT_SHIFT); // the column (no width now) down over all four lines
+    key('v',CTRL,60);
+    expect("aXYdef\ngXYjkl\nmXYXY\noXYXYrst\n","Ctrl+V pastes the clipboard's lines one a line, in turn");
+    key(0x81,0,10);
+    Check(!Byte(s,"_selecting"),"a plain arrow leaves the column");
+    printf("%s column selection: keys, highlight, typing, Backspace, undo, cut and paste passed\n",model); fflush(stdout);
+}
 static void CaptureUI(const char* image, const char* symbols, const char* data, bool color) {
     Session s(image,symbols,data,color,"Capture.txt","safe\n");
     s.core.SetIGKBMode(1); Select(s,2);
@@ -497,7 +547,11 @@ static void CaptureUI(const char* image, const char* symbols, const char* data, 
     printf("%s combined iGKB raw capture, FF, pause/resume and return passed\n",color?"CGB":"DMG"); fflush(stdout);
 }
 int main(int argc,char** argv) {
-    Check(argc==4 || (argc==5 && (!strcmp(argv[4],"mouse") || !strcmp(argv[4],"scroll") || !strcmp(argv[4],"find"))),"usage: test ROM SYM DATA [mouse|scroll|find]");
+    Check(argc==4 || (argc==5 && (!strcmp(argv[4],"mouse") || !strcmp(argv[4],"scroll") || !strcmp(argv[4],"find") || !strcmp(argv[4],"column"))),"usage: test ROM SYM DATA [mouse|scroll|find|column]");
+    if (argc==5 && !strcmp(argv[4],"column")) {
+        for(unsigned color=0;color<2;++color) ColumnUI(argv[1],argv[2],argv[3],color);
+        return 0;
+    }
     if (argc==5 && !strcmp(argv[4],"find")) {
         for(unsigned color=0;color<2;++color) FindUI(argv[1],argv[2],argv[3],color);
         return 0;
@@ -510,6 +564,7 @@ int main(int argc,char** argv) {
     for(unsigned color=0;color<2;++color) ScrollBarUI(argv[1],argv[2],argv[3],color);
     ScrollBarUI(argv[1],argv[2],argv[3],false,true);
     for(unsigned color=0;color<2;++color) FindUI(argv[1],argv[2],argv[3],color);
+    for(unsigned color=0;color<2;++color) ColumnUI(argv[1],argv[2],argv[3],color);
     MouseUI(argv[1],argv[2],argv[3],false,true);
     for(unsigned color=0;color<2;++color) {
         MouseUI(argv[1],argv[2],argv[3],color);
