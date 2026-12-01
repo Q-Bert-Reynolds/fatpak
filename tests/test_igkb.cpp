@@ -247,27 +247,27 @@ static void MouseUI(const char* image, const char* symbols, const char* data, bo
     Mouse(s,6,8,1); Mouse(s,24,8,1);
     Check(Byte(s,"_selecting") && s.word("_cursor")!=anchor && s.word("_anchor")==anchor,"drag keeps its click anchor and selects text");
     Mouse(s,24,8,0);
-    s.memory->Write(s.syms.at("kb_modifiers"),0x10); // Alt held: a column (src/editor/column.asm)
+    s.memory->Write(s.syms.at("kb_modifiers"),0x50); // Alt and Shift held: a column (src/editor/column.asm)
     Mouse(s,6,8,1); Mouse(s,24,16,1);
     if(Byte(s,"_column")!=0x10) fprintf(stderr,"alt drag column%u sel%u anchor%u cursor%u\n",Byte(s,"_column"),Byte(s,"_selecting"),s.word("_anchor"),s.word("_cursor"));
-    Check(Byte(s,"_column")==0x10 && Byte(s,"_selecting") && s.word("_anchor")<4 && s.word("_cursor")>4,"Alt + a drag selects a column over two lines");
+    Check(Byte(s,"_column")==0x10 && Byte(s,"_selecting") && s.word("_anchor")<4 && s.word("_cursor")>4,"Alt + Shift + a drag selects a column over two lines");
     Mouse(s,24,16,0);
     s.memory->Write(s.syms.at("kb_modifiers"),0);
     Click(s,6,8);
     Check(!Byte(s,"_column"),"a click without Alt leaves it");
     unsigned first=s.word("_cursor");
-    s.memory->Write(s.syms.at("kb_modifiers"),0x20); // Ctrl held: a caret added (src/editor/carets.asm)
+    s.memory->Write(s.syms.at("kb_modifiers"),0x10); // Alt held: a caret added (src/editor/carets.asm)
     Mouse(s,24,16,1,20); Mouse(s,24,16,0,20);
     unsigned second=s.word("_cursor");
-    Check(Byte(s,"_carets")==1 && Byte(s,"_selecting") && second>4 && s.word("_anchor")==second,"Ctrl + a click keeps the cursor and adds a caret");
+    Check(Byte(s,"_carets")==1 && Byte(s,"_selecting") && second>4 && s.word("_anchor")==second,"Alt + a click keeps the cursor and adds a caret");
     Mouse(s,6,8,1,20);
     Mouse(s,6,8,0,20);
-    Check(Byte(s,"_carets")==1 && s.word("_cursor")==first,"Ctrl + a click on a kept caret takes it out");
+    Check(Byte(s,"_carets")==1 && s.word("_cursor")==first,"Alt + a click on a kept caret takes it out");
     Mouse(s,24,8,1,20); unsigned third=s.word("_cursor"); Mouse(s,12,8,1,20); Mouse(s,12,8,0,20);
-    Check(Byte(s,"_carets")==2 && s.word("_anchor")==third && s.word("_cursor")<third && s.word("_cursor")>first,"Ctrl + a drag adds a selection");
+    Check(Byte(s,"_carets")==2 && s.word("_anchor")==third && s.word("_cursor")<third && s.word("_cursor")>first,"Alt + a drag adds a selection");
     s.memory->Write(s.syms.at("kb_modifiers"),0);
     Mouse(s,6,8,1,20); Mouse(s,6,8,0,20);
-    Check(!Byte(s,"_carets") && !Byte(s,"_selecting"),"a click without Ctrl drops them");
+    Check(!Byte(s,"_carets") && !Byte(s,"_selecting"),"a click without Alt drops them");
     Click(s,24,8,2);
     for(unsigned n=0;n<60 && s.lines().empty();++n) Frames(s.core,1); // (after the redraw the click above started)
     Check(!s.lines().empty(),"editor right click opens the menu");

@@ -3,7 +3,7 @@
 Goal, in three steps that each ship on their own:
 
 1. **Ctrl+D**: select the next instance of the selection.
-2. **Column selection**: Alt+Shift+arrows, and Alt+drag with the mouse.
+2. **Column selection**: Alt+Shift+arrows, and Alt+Shift+drag with the mouse.
 3. **Multiple carets**: Alt+click or Alt+drag adds a selection elsewhere; Ctrl+D adds the next instance
    instead of moving to it.
 
@@ -78,7 +78,7 @@ bytes of FIXED (bank 1). As `BROWSER.MOD` most of that comes back. Design:
   from the anchor's to the cursor's; its columns are character columns from the smaller to the larger (in
   the 8X8 TILES font and 512x448 they line up; in the proportional font they are characters, not pixels, as
   in other editors' column modes on proportional text).
-- Keys: Alt+Shift+arrows grow it from the cursor; Alt+drag with the mouse (the drivers pass Alt in
+- Keys: Alt+Shift+arrows grow it from the cursor; Alt+Shift+drag with the mouse (the drivers pass Alt in
   `kb_modifiers`). Any plain movement leaves column mode.
 - Drawing: `SetHighlight` fills `render_sel` per row from the block (a short line selects up to its end).
 - Edits on the block, in a module where possible: copy (each row's piece, joined with line feeds), delete
@@ -97,7 +97,7 @@ bytes of FIXED (bank 1). As `BROWSER.MOD` most of that comes back. Design:
   on page 6 and `ColumnMove` on page 11 (both then 98%), its scratch in 24 bytes taken from `str_buffer` (only
   the tests used it). FIXED is down to about 150 bytes free. `SetRows` moved to page 6 for page 5's hooks.
 - Help: "Alt+Shift+arrows column" (Ctrl+S and Ctrl+N share a line now).
-- Left: a block of no width draws only the cursor's caret (render_sel can't draw a 1 px span); mouse Alt+drag
+- Left: a block of no width draws only the cursor's caret (render_sel can't draw a 1 px span); mouse Alt+Shift+drag
   is tested only by writing `kb_modifiers` (check a real Alt on hardware).
 
 ## Step 3: multiple carets
@@ -121,11 +121,12 @@ bytes of FIXED (bank 1). As `BROWSER.MOD` most of that comes back. Design:
   step; then each is a caret with a sprite of its own (4-11). Copy joins them with line feeds; paste gives each
   the clipboard's next line, in turn. A plain arrow, a click, Shift+arrows, SELECT ALL, a column, undo or
   another search drops them.
-- **Ctrl+click (2026-12-01)**: Alt+drag is the column, so adding a caret is Ctrl+click, as in Sublime Text
-  (`CaretClick`, page 4, called by the mouse driver at the press): the selection, or the cursor, is kept and the
-  click is a caret (`selecting` with `anchor` = `cursor`), so a drag goes on from it: Ctrl+drag adds a selection.
-  Ctrl+click on a kept one takes it out. No help line (the page is full; the help has no mouse section).
-- Left: Ctrl+drag over a kept one doesn't merge them (overlapping entries; edits act on each); two selections on one row draw only the later
+- **Alt+click (2026-12-01)**, VS Code's gestures (the user writes Beisbol in VS Code; the GB should edit the same):
+  Alt+click adds a caret, Alt+Shift+drag (like Alt+Shift+arrows) is the column. `CaretClick` (page 4, called by
+  the mouse driver at the press) keeps the selection, or the cursor, and makes the click a caret (`selecting` with
+  `anchor` = `cursor`), so a drag goes on from it: Alt+drag adds a selection. Alt+click on a kept one takes it out.
+  No help line (the page is full; the help has no mouse section).
+- Left: Alt+drag over a kept one doesn't merge them (overlapping entries; edits act on each); two selections on one row draw only the later
   (one span a row); carets don't show in SGB fullscreen (the SNES side draws only the cursor) and don't blink;
   Enter at the carets does nothing (as in a column); large documents' window moves aren't handled (a window
   move drops the selection: `selecting` 0).

@@ -1,4 +1,4 @@
-; Column selection (notes/MULTISELECT.md, step 2): Alt+Shift+arrows, or Alt with a click and drag
+; Column selection (notes/MULTISELECT.md, step 2): Alt+Shift+arrows, or Alt+Shift with a click and drag
 ; (src/keyboard/driver_mouse.asm), select the same columns of every line from the anchor's to the cursor's.
 ; Columns count characters from the line's start: in the proportional font they don't line up on screen, as in
 ; other editors' column modes on proportional text. A line shorter than the block has what it has. Typing,

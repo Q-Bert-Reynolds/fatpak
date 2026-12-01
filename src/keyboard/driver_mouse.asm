@@ -171,7 +171,7 @@ IGKBMouseFrame:
 IGKBMouseAction:
   ld a, [_render_box_top]
   cp $FF
-  jr nz, .menu
+  jp nz, .menu
   call ScrollBarHit ; the scroll bar's press or drag, not the text's (src/ui/scrollbar.asm)
   ret c
   ld a, [_module_busy] ; a module's own screen (2 is BROWSER.MOD's list: clicks are the browser's)
@@ -202,20 +202,29 @@ IGKBMouseAction:
   pop bc
   bit 0, c
   jr z, .drag
-  ld a, [kb_modifiers];Ctrl + a click adds a caret, and a drag a selection (src/editor/carets.asm)
-  and a, KB_MOD_CTRL
-  jr z, .press
+  ld a, [kb_modifiers];as VS Code's: Alt + a click adds a caret, and a drag a selection (src/editor/carets.asm)
+  and a, KB_MOD_ALT | KB_MOD_SHIFT
+  cp a, KB_MOD_ALT
+  jr nz, .press
   call _CaretClick
   jr .moved
 .press
-  ld a, [kb_modifiers];Alt + a click and drag: a column selection (src/editor/column.c, COLUMN_MOUSE)
-  and a, KB_MOD_ALT
-  ld [_column], a
+  cp a, KB_MOD_ALT | KB_MOD_SHIFT;Alt + Shift + a click and drag: a column selection from the click (column.asm)
+  ld a, COLUMN_MOUSE
+  jr z, .column
   xor a, a
-  ld [_carets], a;a click drops the kept selections (src/editor/carets.asm)
+.column
+  ld [_column], a
+  ld h, a
+  xor a, a
+  ld [_carets], a;a click drops the kept selections
+  or a, h
+  jr nz, .anchor
   ld a, [kb_modifiers];Shift + a click extends the selection from the cursor (the editor keeps the anchor there)
   and a, KB_MOD_SHIFT
   jr nz, .drag
+.anchor
+  xor a, a
   ld [_selecting], a
   ld hl, _anchor
   ld [hl], e

@@ -47,7 +47,7 @@ DEF FIND_NEXT          EQU 3;Ctrl+D: the next instance of the selection (none: t
 DEF FIND_TOP           EQU 1;ModGoto's flags: the match's row at the top, and selected without drawing it
 DEF FIND_QUIET         EQU 2
 DEF COLUMN_KEYS        EQU 1;column selection (src/editor/column.c): its columns in col_a and col_c
-DEF COLUMN_MOUSE       EQU %00010000;KB_MOD_ALT: a drag with Alt (src/keyboard/driver_mouse.asm): the anchor's and cursor's own columns
+DEF COLUMN_MOUSE       EQU %00010000;KB_MOD_ALT: a drag with Alt+Shift (src/keyboard/driver_mouse.asm): the anchor's and cursor's own columns
 DEF FIND_BLOCK         EQU $3A04;FIND.MOD's last search (offset 0) and replacement (offset 64), NUL-terminated Latin-1
 DEF THEME_LIST_BLOCK   EQU $3A80;the themes in /GBCSYS/THEMES for THEME.MOD: their count, then names from offset 16, 16 bytes each
 DEF THEME_LIST_MAX     EQU 31
