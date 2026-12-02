@@ -583,6 +583,12 @@ static void CaretUI(const char* image, const char* symbols, const char* data, bo
     expect(" dog \nXY\n","Ctrl+X cuts both");
     key('v',CTRL,60);
     expect("XY dog XY\nXY\n","Ctrl+V gives each the clipboard's next line");
+    key(27); // Escape closes the save's message (expect's Ctrl+S), which would take the Enter
+    key(10);
+    expect("XY\n dog XY\n\nXY\n","Enter at each caret");
+    Check(Byte(s,"_carets")==1 && s.word("_cursor")==11,"carets on the new lines (the main one the second)");
+    key('z',CTRL,60);
+    expect("XY dog XY\nXY\n","Ctrl+Z undoes the Enters at once");
     key(0x81,0,20);
     Check(!Byte(s,"_selecting") && !sprite(4),"a plain arrow drops them");
     s.memory->Write(s.syms.at("_cursor"),0); s.memory->Write(s.syms.at("_cursor")+1,0);
@@ -591,7 +597,7 @@ static void CaretUI(const char* image, const char* symbols, const char* data, bo
     key('Q');
     expect("Q\nXY\n","touching selections are merged: their text replaced once (not QQ)");
     Check(!Byte(s,"_carets") && s.word("_cursor")==1,"one caret after it");
-    printf("%s multiple selections: Ctrl+D, typing, carets, Backspace, undo, cut and paste passed\n",model); fflush(stdout);
+    printf("%s multiple selections: Ctrl+D, typing, carets, Backspace, Enter, undo, cut and paste passed\n",model); fflush(stdout);
 }
 static void CaptureUI(const char* image, const char* symbols, const char* data, bool color) {
     Session s(image,symbols,data,color,"Capture.txt","safe\n");

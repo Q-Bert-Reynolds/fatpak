@@ -321,13 +321,17 @@ ColClipLeft:
   ret
 
 ;a = a key: col_key, col_clip and col_clip_length (Ctrl+V's: the clipboard), col_join and undo_merge for a new
-;undo step; z if it does nothing: a line feed or a key that isn't typed, or a paste with the clipboard empty
+;undo step; z if it does nothing: a line feed (but at .any) or a key that isn't typed, or a paste with the clipboard
+;empty
 ColCheckKey:
+  cp a, ASCII_LF;(a column's lines stay lines)
+  jr z, .no
+.any;CaretEdit's: Enter too
   ld [col_key], a
   and a, a
   jr z, .ok
   cp a, ASCII_LF
-  jr z, .no
+  jr z, .ok
   cp a, KEY_BACKSPACE
   jr z, .ok
   cp a, ASCII_TAB

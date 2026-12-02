@@ -9,7 +9,7 @@
 ;   CaretPush                   before FIND_NEXT: the selection kept (none, or a column: none are kept)
 ;   CaretFound                  after it: the new selection isn't kept twice (the search came round)
 ;   CaretHighlight              hides the caret sprites, then render_sel and the sprites for the kept ones
-;   CaretEdit                   a = the key typed, KEY_BACKSPACE, KEY_DELETE (cut), or 0: paste
+;   CaretEdit                   a = the key typed (Enter too), KEY_BACKSPACE, KEY_DELETE (cut), or 0: paste
 ;   CaretCopy                   returns a = 0 if they don't fit (the message shown)
 
 DEF CARET_PAGE EQU 4
@@ -361,7 +361,7 @@ CaretNext:
 ;each kept selection and the selection: what the key does (ColumnEdit's keys), from the first to the last, each
 ;moved by what the ones before it changed. Then each is a caret after what was typed, the cursor at the selection's
 CaretEdit:
-  call ColCheckKey
+  call ColCheckKey.any
   ret z
   call CaretAll
 .item

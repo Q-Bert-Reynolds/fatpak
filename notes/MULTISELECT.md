@@ -144,6 +144,9 @@ bytes of FIXED (bank 1). As `BROWSER.MOD` most of that comes back. Design:
 - **Overlaps (2026-12-01)**: `CaretAll` (before each edit and copy) merges the table's entries that overlap or
   touch, the selection's included (an Alt+drag over a kept one, a caret at a selection's edge): each piece of text
   is edited once. The selection becomes its merged entry, anchor at its start (a backward one turns forward).
+- **Enter (2026-12-01)**: Enter puts a line feed at each caret, or over each selection, as VS Code does.
+  `CaretEdit` calls `ColCheckKey.any`, which takes a line feed; a column's `ColCheckKey` still turns it away
+  (its lines would stop being lines). (A message box, such as the save's, takes Enter and Escape for itself.)
 - Left: carets don't show in SGB fullscreen (the SNES side draws only the cursor) and don't blink;
-  Enter at the carets does nothing (as in a column); large documents' window moves aren't handled (a window
-  move drops the selection: `selecting` 0).
+  Enter in a column does nothing; large documents' window moves aren't handled (a window move drops the
+  selection: `selecting` 0).
