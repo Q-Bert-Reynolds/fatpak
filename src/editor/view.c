@@ -61,6 +61,7 @@ unsigned char PlaceCursor(void) {
   blink_timer = 0;
   EditorInvertCursor(GetSelection() && cursor == sel_start); // the selection starts at the cursor's x
   EditorShowCursor(1);
+  CaretBlink(1); // the carets in step with it
   bars_changed = 1;
   return 1;
 }

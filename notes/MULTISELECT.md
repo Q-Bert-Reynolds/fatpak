@@ -156,6 +156,10 @@ bytes of FIXED (bank 1). As `BROWSER.MOD` most of that comes back. Design:
   carets at OAM entries 120 on (the scroll bar uses 2 on). A third extra selection on one row isn't drawn there.
   Tests: test_sgb_text.cpp (Ctrl+D's spans, Alt+click's caret, in the model), text_replay.py (the real kernel in
   Mesen: 512x448 against its reference, 256x224 spans against rows' own selections).
-- Left: carets don't blink;
-  Enter in a column does nothing; large documents' window moves aren't handled (a window move drops the
+- **Blinking (2026-12-02)**: `CaretBlink` (carets.asm) runs with the cursor's blink (editor.c) and when
+  `PlaceCursor` shows it. Off, a caret sprite's y moves into its tile byte (always 0 while it shows), so no RAM is
+  needed; on, it moves back. `CaretHighlight` clears y, x and tile, so an unused sprite isn't brought back. SGB
+  fullscreen blinks for free: FsCursor sends only sprites with a y, and the cursor's change already sends CURSOR.
+  Tests: test_igkb.cpp (sprites 4 and 5 off and on with sprite 0), test_sgb_text.cpp (CURSOR's tail empty, then back).
+- Left: Enter in a column does nothing; large documents' window moves aren't handled (a window move drops the
   selection: `selecting` 0).

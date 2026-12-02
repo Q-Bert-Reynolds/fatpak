@@ -11,6 +11,7 @@
 ;   CaretHighlight              hides the caret sprites, then render_sel and the sprites for the kept ones
 ;   CaretEdit                   a = the key typed (Enter too), KEY_BACKSPACE, KEY_DELETE (cut), or 0: paste
 ;   CaretCopy                   returns a = 0 if they don't fit (the message shown)
+;   CaretBlink                  a = show: the caret sprites blink with the cursor
 
 DEF CARET_PAGE EQU 4
 
@@ -30,6 +31,7 @@ _CaretHighlight:: FAR_THUNK CaretHighlight
 _CaretEdit:: FAR_THUNK CaretEdit
 _CaretCopy:: FAR_THUNK CaretCopy
 _CaretClick:: FAR_THUNK CaretClick
+_CaretBlink:: FAR_THUNK CaretBlink
 
   PAGE CARET_PAGE
 
@@ -709,18 +711,57 @@ CaretSprite:
   pop bc
   jp gbdk_MoveSprite
 
-;SetHighlight: the caret sprites hidden, then the kept selections drawn (before the selection's own)
+;a = show: a caret sprite blinks off with its y kept as its tile (always the cursor's 0 while it shows), so the
+;fullscreen client's FsCursor, which sends the sprites with a y, blinks them too
+CaretBlink:
+  ld e, a
+  ld hl, oam_buffer + 4 * CARET_SPRITE
+  ld bc, CARETS_MAX << 8
+.sprite
+  ld a, [hl]
+  and a, a
+  jr z, .off
+  dec e
+  inc e
+  jr nz, .next;shows
+  ld [hl], c
+  inc l
+  inc l
+  ld [hld], a
+  dec l
+  jr .next
+.off
+  dec e
+  inc e
+  jr z, .next;(or unused)
+  inc l
+  inc l
+  ld a, [hl];the kept y: 0 if unused
+  ld [hl], c
+  dec l
+  dec l
+  ld [hl], a
+.next
+  ld a, l
+  add a, 4
+  ld l, a
+  dec b
+  jr nz, .sprite
+  ret
+
+;SetHighlight: the caret sprites hidden (CaretBlink's kept y too), then the kept selections drawn (before the
+;selection's own)
 CaretHighlight:
-  ld c, CARET_SPRITE
+  ld hl, oam_buffer + 4 * CARET_SPRITE
+  ld b, CARETS_MAX
+  xor a, a
 .hide
-  push bc
-  ld de, 0
-  call gbdk_MoveSprite
-  pop bc
-  inc c
-  ld a, c
-  cp a, CARET_SPRITE + CARETS_MAX
-  jr c, .hide
+  ld [hli], a
+  ld [hli], a
+  ld [hli], a
+  inc l
+  dec b
+  jr nz, .hide
   call _InCarets
   and a, a
   ret z

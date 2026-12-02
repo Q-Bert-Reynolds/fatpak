@@ -183,6 +183,12 @@ int main(int n,char** v){
       Check(model.cursorRow==7 && model.cursorX==20,"the cursor at the second");
       Check(model.rows[1].spans.size()==4,"the kept selections still drawn");
       Check(h->WritePPM("build/sgb/text-carets.ppm"),"carets screenshot");
+      wait(120,[&]{return model.cursorLook==0;}); // the carets blink with the cursor (CaretBlink)
+      printf("blink off: cursor look %u, CURSOR's tail %zu bytes\n",model.cursorLook,model.carets.size());
+      Check(!model.cursorLook && model.carets.empty(),"the carets blink off with the cursor");
+      wait(120,[&]{return model.cursorLook!=0;});
+      Check(model.carets==std::vector<uint8_t>({5,40}) && model.cursorRow==7 && model.cursorX==20,
+            "and back on with it, where they were");
       Check(h->Click(2,0,1),"click");Frames(core,90); // (a plain click drops them: the cursor as before)
       wait(600,[&]{return model.carets.empty() && model.rows[1].spans.empty();});
       Check(model.carets.empty() && model.rows[1].spans.empty() && !m->Read(syms.at("_carets")),"a plain click: no carets or spans");

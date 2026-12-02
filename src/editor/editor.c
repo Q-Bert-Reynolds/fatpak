@@ -372,9 +372,13 @@ void Editor(void) {
       swap_dirty = 0;
       FileSaveSwap();
     }
-    if (++blink_timer == CURSOR_BLINK) EditorShowCursor(0);
+    if (++blink_timer == CURSOR_BLINK) {
+      EditorShowCursor(0);
+      CaretBlink(0);
+    }
     else if (blink_timer == CURSOR_BLINK + CURSOR_BLINK) {
       EditorShowCursor(1);
+      CaretBlink(1);
       blink_timer = 0;
     }
   }

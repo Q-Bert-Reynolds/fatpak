@@ -567,6 +567,13 @@ static void CaretUI(const char* image, const char* symbols, const char* data, bo
     }
     Check(next() && Byte(s,"_carets")==2 && s.word("_anchor")==0,"round again to the first: it isn't kept twice");
     key('X');
+    { // the carets blink with the cursor (sprite 0): off, then on where they were (CaretBlink)
+        auto blink=[&](bool on){for(unsigned n=0;n<70 && !sprite(0)==on;++n) Frames(s.core,1);return !sprite(0)!=on;};
+        Check(blink(true) && sprite(4) && sprite(5),"carets show while the cursor does");
+        unsigned y4=sprite(4),y5=sprite(5);
+        Check(blink(false) && !sprite(4) && !sprite(5) && !sprite(6),"the carets blink off with the cursor");
+        Check(blink(true) && sprite(4)==y4 && sprite(5)==y5 && !sprite(6),"and on again where they were");
+    }
     expect("X dog X\nX\n","typing replaces every selection");
     Check(Byte(s,"_carets")==2 && s.word("_cursor")==1 && sprite(4) && sprite(5) && !sprite(6),"then carets, each with a sprite");
     Check(s.memory->Read(spans)==0xFF,"carets: no spans");

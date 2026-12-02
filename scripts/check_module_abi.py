@@ -145,9 +145,9 @@ ASM = {
     '_tb_ClipAppend': ['ClipGrow', 'TBClipAddr', 'TBClipAdvance', 'TBClipChunk', '_tb_Read', 'mem_Copy'],  # (_tb_Copy's loop)
     'ClipGrow': [], '_tb_ClipChar': ['ClipGrow', 'TBClipAddr'],
     # Multiple selections (src/editor/carets.asm): page 4 behind resident thunks
-    '_InCarets': [], '_CaretHighlight': ['CaretHighlight'], '_CaretEdit': ['CaretEdit'], '_CaretCopy': ['CaretCopy'],
+    '_InCarets': [], '_CaretHighlight': ['CaretHighlight'], '_CaretEdit': ['CaretEdit'], '_CaretCopy': ['CaretCopy'], '_CaretBlink': ['CaretBlink'], 'CaretBlink': [],
     '_CaretPush': ['CaretPush'], '_CaretFound': ['CaretFound'],
-    'CaretHighlight': ['gbdk_MoveSprite', '_InCarets', 'CaretAt', 'CaretSprite', 'CaretSpan', 'CaretNext'],
+    'CaretHighlight': ['_InCarets', 'CaretAt', 'CaretSprite', 'CaretSpan', 'CaretNext'],
     'CaretSprite': ['ColIndex', 'RenderCursorX', 'gbdk_SetSpriteTile', 'gbdk_MoveSprite'], 'gbdk_SetSpriteTile': [],
     'CaretSpan': ['ColPut', 'ColIndex', 'CaretClip'], 'CaretClip': [], 'CaretNext': [], 'CaretAt': ['ColIndex'],
     'CaretEdit': ['ColCheckKey', 'CaretAll', 'CaretLoad', '_tb_Length', 'ColPut', 'ColReplace', 'CaretAt', 'CaretNext', 'CaretRemove'],
