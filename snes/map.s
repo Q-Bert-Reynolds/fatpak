@@ -317,7 +317,7 @@ MapTiles:
  mvn #$7E, #$7E
  lda _map_mode
  and #HIRES
- bne @done
+ bne @hires
  lda #2
  sta sl
  sta sr
@@ -336,6 +336,60 @@ MapTiles:
  bcc @pair
 @done:
  jmp Done
+; 512x448: a pair made from a tile that changed (TILEVIEW's change as it moves; MAPVIEW's never do) is
+; composed again where it is if entries use it, else forgotten, so the cells that make it find it new
+@hires:
+ lda cn
+ sec
+ sbc cx
+ sta step ; the tiles sent
+ ldx #2
+@cached:
+ lda K0,x
+ bmi @skip ; (unused)
+ and #$00FF
+ sec
+ sbc cx
+ cmp step
+ bcc @changed
+ lda K1,x
+ and #$00FF
+ sec
+ sbc cx
+ cmp step
+ bcs @skip
+@changed:
+ lda REF,x
+ bne @again
+ jsr Unlink
+ bra @skip
+@again:
+ lda K0,x
+ sta k0
+ xba
+ and #$00FF
+ sta pl
+ lda K1,x
+ sta k1
+ xba
+ and #$00FF
+ sta pr
+ phx
+ lda PCG,x ; its CGRAM palette: the slots its GB palettes have there
+ xba
+ and #$00FF
+ lsr
+ lsr
+ tax
+ jsr Fit
+ plx
+ jsr Stage
+@skip:
+ inx
+ inx
+ cpx #PAIRS
+ bcc @cached
+ bra @done
 
 ; MAP_CELLS at map_src: x, y, vertical, count, then (tile, palette) cells
 MapCells:

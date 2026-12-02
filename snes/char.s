@@ -23,7 +23,7 @@
 .export FarCharLayer, FarCharRows, FarCharScroll, FarCharColors
 .import FarWaitBlank, FarCapture, FarProgress, Fonts
 .import _rows, _bars, _bar_lines, _box_lines, _box_x, _box_width, _box_top, _box_rows, _box_hi
-.import _osk_rows, _osk_layer, _osk_key, _busy, _screen_rows, _ring_offset, _scroll_pending
+.import _osk_rows, _osk_layer, _osk_key, _screen_rows, _ring_offset, _scroll_pending
 .import _dirty, _overlay_dirty, _drawn_rows, _palette, _cursor_row, _cursor_x, _cursor_look
 
 ROW = 137       ; sizeof(Row): font, flags, start, end, n, chars[64], attrs[64], spans[4]
@@ -344,7 +344,7 @@ CharRows:
  bcc @row
  jmp Flush
 
-; crow's cells: its text (or a bar), the OSK over it, a box over that, the busy and progress marks
+; crow's cells: its text (or a bar), the OSK over it, a box over that, the progress mark
 .a8
 .i16
 Compose:
@@ -405,16 +405,6 @@ Compose:
 @ui:
  jsr Osk
  jsr Box
- lda crow
- bne @progress
- lda _busy
- beq @progress
- lda #INVERSE
- sta CC + 63
- rep #$20
- lda #SPACE
- sta CG + 126
- sep #$20
 @progress:
  lda crow
  inc a

@@ -22,7 +22,7 @@ Mode 5 + interlace, no drawing:
   - BG1 (4bpp) 16.4 KiB, BG2 (2bpp) 8.2 KiB, two 32×64 maps 8 KiB, in VRAM bytes `$0000–$A7FF`.
 - **Colours:** palettes per entry, so every character has its own colour.
   - 8 classes: the six ink classes (style colours 2–7), selected (plain ink on the selection
-    colour) and inverse (progress, busy).
+    colour) and inverse (progress).
   - BG2's palette q is class q. BG1's 4bpp palettes 0 and 1 share their colours 2–3 with BG2's
     palettes 0 and 4, so BG1 gives those classes palettes 0–1 and the others 2–7: no second set.
   - The UI's CGRAM 0–15 isn't needed in TEXT 1 (no BG3); TEXT 0 restores it.
@@ -66,7 +66,7 @@ Mode 5 + interlace, no drawing:
   keeps its setting, so 256x224 has it back. Chosen in a map's menu, the map goes to 512x448 at once
   and the text when the map closes (`cells_held`):
   - `GeometryWide` gives 56 rows (54 between the bars); the width stays 248 pixels, 62 columns of 4
-    (the cursor's sprite x, 8 on, must fit a byte), so columns 62-63 are margin and 63 has BUSY;
+    (the cursor's sprite x, 8 on, must fit a byte), so columns 62-63 are margin;
   - the mono font, `RenderTextWidth` and the client's widths count 4 pixels a character, so the
     editor, browser, bars and boxes lay out in columns with no other change;
   - the client sends ROW's selection as columns, rows up to `screen_rows`, the footer at its last;

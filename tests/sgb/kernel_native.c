@@ -80,8 +80,8 @@ int main(int argc,char **argv){
  bars=osk_rows=busy=debug_enabled=0;box_width=total=0;
  n=encodes;memset(raster,255,sizeof(raster));draw_ui(10);assert(encodes==n);
  {unsigned i;for(i=0;i<sizeof(raster);++i)assert(!raster[i]);}
- busy=1;draw_ui(0);assert(encodes==n+1u);busy=0;
- total=5;loaded=1;draw_ui(27);assert(encodes==n+2u);total=loaded=0;
+ busy=1;draw_ui(0);assert(encodes==n);busy=0; /* BUSY is kept, not drawn */
+ total=5;loaded=1;draw_ui(27);assert(encodes==n+1u);total=loaded=0;
  /* Bars cover the whole row with the same highlight as GB/GBC, including X=0. */
  bars=3;draw_ui(0);assert(pixel_start==0 && pixel_end==256 && ui_left==0 && ui_right==256);
  draw_ui(27);assert(pixel_start==0 && pixel_end==256);bars=0;

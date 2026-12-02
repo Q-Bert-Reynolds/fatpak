@@ -238,7 +238,7 @@ have a one-pixel glyph inset and occupy up to 248 px.
 | BAR | `which` (0 top / 1 bottom), `font, n, chars[n]` |
 | OSK | `layer` (0–3), `key` (0–49 or `$FF` none) |
 | PALETTE | `first, count`, then `BGR555:u16[count]`; indices 0–15, bit 15 clear |
-| BUSY | 0/1 |
+| BUSY | 0/1: a module works (`module_busy` 1). The kernel keeps it but draws nothing: no busy indicator, as on the GB (266f1d7; its 4x4 mark went 2026-12-02) |
 | PROGRESS | `loaded_KiB:u32, total_KiB:u32`, loaded ≤ total |
 | LAUNCH | mode 1: `RESET_REQUIRED` (see launch policy) |
 | HELLO / RESET | `version` (1), `profile` (0) |
@@ -291,7 +291,7 @@ In TEXT 1:
 - the cursor's x and a box's x and width stay 256x224 pixels, 4 a column;
 - the bars, a box and the OSK are composed into the same cells: bars and the selection in
   the selected class, a box and the OSK framed by box-drawing tiles (a frame line fills the
-  spaces of the first and last lines), BUSY the top right cell and PROGRESS the footer's
+  spaces of the first and last lines) and PROGRESS the footer's
   first cells in the inverse class;
 - the cursor is OBJ tile 1, 4 lines tall (8 hi-res lines).
 

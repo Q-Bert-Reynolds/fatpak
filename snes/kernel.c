@@ -39,9 +39,6 @@
 #define OSK_KEY_WIDTH 8
 #define OSK_LINE_CHARS (OSK_COLS * 2)
 #define OSK_KEY_COUNT (OSK_COLS * OSK_ROWS)
-#define BUSY_LEFT 248
-#define BUSY_RIGHT 252
-#define BUSY_HEIGHT 4
 
 /* Shade values consumed by BlitGlyph/EncodeRow; see raster.s ShadeColors. */
 #define SHADE_PAPER 0
@@ -731,9 +728,8 @@ static u8 commands(const u8 *p, u16 n, u8 apply) {
         if (len != 1 || b[0] > 1) {
           return 0;
         }
-        if (apply && busy != b[0]) {
-          busy = b[0];
-          overlay_dirty[0] = 1;
+        if (apply) {
+          busy = b[0]; /* kept, not drawn: no busy indicator (the GB's went in 266f1d7) */
         }
         break;
       case SGBFS_CMD_PROGRESS:
@@ -1268,14 +1264,6 @@ static void draw_ui(u8 row) {
     }
   }
 
-  if (row == HEADER_ROW && busy) {
-    for (y = 0; y < BUSY_HEIGHT; ++y) {
-      for (i = BUSY_LEFT; i < BUSY_RIGHT; ++i) {
-        shade[(u16)y * SGBFS_WIDTH + i] = SHADE_INK;
-      }
-    }
-  }
-
   if (row == FOOTER_ROW && total) {
     width = progress_width();
     for (x = 0; x < width; ++x) {
@@ -1328,7 +1316,7 @@ static void draw_ui(u8 row) {
   }
   /* ClearRaster already supplied transparent tiles for an empty UI row.
      Still upload them and its empty mask to erase any previous overlay. */
-  if (ui_left != ui_right || (row == HEADER_ROW && busy) || (row == FOOTER_ROW && total)) {
+  if (ui_left != ui_right || (row == FOOTER_ROW && total)) {
     EncodeRow();
   }
   PresentOverlay(row);

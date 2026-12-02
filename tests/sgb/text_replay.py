@@ -206,7 +206,6 @@ def compose(m,r):
             if rel==n-1:frame_row(cg,left,right,BOTLEFT)
             if rel==m.hi:
                 for x in range(left,right+1):cc[x]=SELECTED
-    if r==0 and m.busy:cg[63],cc[63]=32,INVERSE
     if r==ROWS-1 and m.progress[1]:
         loaded,total=m.progress
         width=256 if loaded==total else _progress(loaded,total)
