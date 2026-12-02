@@ -383,9 +383,17 @@ void ModuleAPIStyle(unsigned char row, const char* styles) {
     dest[i] = s;
   }
 }
-// selects columns first to end (exclusive) of a text row and nothing else on the text rows
+// selects columns first to end (exclusive) of a text row and nothing else on the text rows (0xFF: none);
+// row | MOD_SPAN: that row's other selection too (render_spans' first, as the editor's kept ones)
 void ModuleAPISelect(unsigned char row, unsigned char first, unsigned char end) {
   unsigned char i, at;
+  if (row != 0xFF && (row & MOD_SPAN)) {
+    render_spans[0] = render_text_top + (row & (unsigned char)~MOD_SPAN);
+    render_spans[1] = first;
+    render_spans[2] = end;
+    return;
+  }
+  for (i = 0; i < RENDER_SPANS * 3; ++i) render_spans[i] = 0xFF;
   for (i = 0; i < tb_rows; ++i) {
     at = (render_text_top + i) << 1;
     render_sel[at] = i == row ? first : 0;
@@ -460,6 +468,7 @@ unsigned long ModuleAPIStat(unsigned char which) {
   if (which == MODULE_STAT_FS) return (unsigned int)&fs;
   if (which == MODULE_STAT_FILE) return (unsigned int)&save_file;
   if (which == MODULE_STAT_BOX) return (unsigned int)&render_box_top;
+  if (which == MODULE_STAT_ROWS) return tb_rows;
   return module_retries;
 }
 // ABI 10: ModSector, a card sector into PSRAM block (ASM.MOD's build.cache reads files by their

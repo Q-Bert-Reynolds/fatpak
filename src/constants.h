@@ -117,6 +117,7 @@
 #define BOX_STRIDE 20//characters per line of the menu box's text, 0 ends a line
 #define MOD_HEADER 0xFE//ModText's rows for the file name and status bars (a list row can be TB_ROWS at 256x224)
 #define MOD_STATUS 0xFF
+#define MOD_SPAN 0x80//ModSelect's row | MOD_SPAN: the row's other selection (render_spans), the first kept
 #define HEADER_LINE TB_ROWS//tile_buffer rows of the file name and status bars
 #define STATUS_LINE (TB_ROWS + 1)
 
@@ -202,6 +203,7 @@
 #define MODULE_STAT_FS 4//the address of FatFs's volume (FATFS), to read only
 #define MODULE_STAT_FILE 5//and of the file ModFile and ModLoad last opened (FIL: its directory entry's sector and place)
 #define MODULE_STAT_BOX 6//the address of the box ModMenu opened: its top screen row, rows, x and width in pixels (to read only)
+#define MODULE_STAT_ROWS 7//the text rows between the bars (TB_ROWS - 2 at 160x144, 26 at 256x224, 54 at 512x448)
 
 //fonts
 #define FONT_MONO 0

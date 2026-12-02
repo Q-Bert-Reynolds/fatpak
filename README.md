@@ -26,14 +26,14 @@ FatPak is an operating system for the Game Boy that runs on the EverDrive GB X7.
 
 Each theme sets the palettes and the look of every style (SETTINGS > THEME, which can also edit and save them). These come with it:
 
-<img src="screenshots/theme_light.png" width="320" alt="Light theme" title="Light">
-<img src="screenshots/theme_dark.png" width="320" alt="Dark theme" title="Dark">
-<img src="screenshots/theme_pink.png" width="320" alt="Pink theme" title="Pink">
-<img src="screenshots/theme_highcontrast.png" width="320" alt="High contrast theme" title="High contrast">
-<img src="screenshots/theme_pastel.png" width="320" alt="Pastel theme" title="Pastel">
-<img src="screenshots/theme_sepia.png" width="320" alt="Sepia theme" title="Sepia">
-<img src="screenshots/theme_toybox.png" width="320" alt="Toybox theme" title="Toybox">
-<img src="screenshots/theme_arcade.png" width="320" alt="Arcade theme" title="Arcade">
+<img src="screenshots/theme_light.png" alt="Light theme" title="Light">
+<img src="screenshots/theme_dark.png" alt="Dark theme" title="Dark">
+<img src="screenshots/theme_pink.png" alt="Pink theme" title="Pink">
+<img src="screenshots/theme_highcontrast.png" alt="High contrast theme" title="High contrast">
+<img src="screenshots/theme_pastel.png" alt="Pastel theme" title="Pastel">
+<img src="screenshots/theme_sepia.png" alt="Sepia theme" title="Sepia">
+<img src="screenshots/theme_toybox.png" alt="Toybox theme" title="Toybox">
+<img src="screenshots/theme_arcade.png" alt="Arcade theme" title="Arcade">
 
 # Using it
 

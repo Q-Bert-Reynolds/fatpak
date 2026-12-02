@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Retake README images from the built OS (make assemble first): 160x144 and 256x224 doubled, 512x448 as is.
+# Retake README images from the built OS (make assemble first): each at its own resolution (160x144, 256x224, 512x448).
 # Gearboy runs the frontend; SGB recordings are rendered by the real kernel in Mesen.
 set -euo pipefail
 export GEARBOY_EVERDRIVE_LATCH_BD03=1
@@ -22,7 +22,6 @@ import sys, pathlib
 from PIL import Image
 for ppm in sorted(pathlib.Path(sys.argv[1]).glob('*.ppm')):
     image = Image.open(ppm)
-    scale = 1 if image.width >= 512 else 2  # 512x448 as it is; the rest doubled
-    image.resize((image.width * scale, image.height * scale), Image.NEAREST).save(pathlib.Path(sys.argv[2]) / (ppm.stem + '.png'))
+    image.save(pathlib.Path(sys.argv[2]) / (ppm.stem + '.png'))  # as captured: 160x144, 256x224 or 512x448
     print(ppm.stem + '.png')
 PY

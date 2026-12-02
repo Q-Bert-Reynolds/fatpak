@@ -255,7 +255,8 @@ have a one-pixel glyph inset and occupy up to 248 px.
 ROW flag bit 0 means styled text; other bits are zero. An attribute contains
 width 1–15 in its low nibble and the existing `STYLE_*` 0–14 in its high nibble.
 RLE counts are 1–255 and must expand to exactly n attributes; zero runs,
-overrun/underrun and odd encodings are invalid. Sum of widths must be ≤248 px.
+overrun/underrun and odd encodings are invalid. Sum of widths must be ≤256 px: the text wraps at 248,
+a module's rows may fill the width (HEXVIEW's 16 bytes, 64 columns of 4; since 2026-12-02).
 Selection is in text-relative pixels: start 0–248, end start–248, or end `$FF`
 for the right edge. Equal start/end means no selection. The reference encoder
 coalesces adjacent identical attributes; equivalent noncanonical runs decode.

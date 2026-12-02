@@ -502,7 +502,7 @@ static u8 commands(const u8 *p, u16 n, u8 apply) {
           k += b[i];
           Capture();
         }
-        if (k != b[5] || (width > SGBFS_TEXT_WIDTH && !shadow_text)) {
+        if (k != b[5] || (width > SGBFS_WIDTH && !shadow_text)) { /* (the text wraps at TEXT_WIDTH; a module's rows may fill it: HEXVIEW's 16 bytes) */
           return 0;
         }
         if (apply) {
@@ -1101,8 +1101,7 @@ static void draw(u8 row) {
 #endif
     if (!fixed_tiles(source) && !plain_tiles(source)) {
       ClearRaster();
-      glyphs(source, source->font ? TEXT_INSET : 0,
-             source->font ? SGBFS_TEXT_WIDTH + TEXT_INSET : SGBFS_TEXT_WIDTH);
+      glyphs(source, source->font ? TEXT_INSET : 0, SGBFS_WIDTH);
       pixel_start = pixel_end = SGBFS_WIDTH;
       EncodeRow();
     }

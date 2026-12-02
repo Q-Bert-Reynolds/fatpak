@@ -126,7 +126,7 @@ def validate_command(opcode, body, text=0):
         attrs = rle_decode(body[7+count:ends], count)
         for first, last in zip(body[ends::2], body[ends+1::2]):
             require(last == 255 or first <= last <= count, 'ROW span')
-        require(text or sum(a & 15 for a in attrs) <= SGBFS_TEXT_WIDTH, 'ROW pixel width')
+        require(text or sum(a & 15 for a in attrs) <= SGBFS_WIDTH, 'ROW pixel width')
     elif name == 'ROW_SAME':
         require(n == 2 and max(body) < R, 'ROW_SAME')
     elif name == 'SCROLL':

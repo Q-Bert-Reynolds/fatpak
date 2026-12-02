@@ -114,6 +114,7 @@ DEF MAX_ROW_STRIDE EQU 64
 DEF BOX_STRIDE EQU 20;characters per line of the menu box's text, 0 ends a line
 DEF MOD_HEADER EQU $FE;ModText's rows for the file name and status bars (a list row can be TB_ROWS at 256x224)
 DEF MOD_STATUS EQU $FF
+DEF MOD_SPAN EQU $80;ModSelect's row | MOD_SPAN: the row's other selection (render_spans), the first kept
 DEF HEADER_LINE EQU TB_ROWS;tile_buffer rows of the file name and status bars
 DEF STATUS_LINE EQU (TB_ROWS + 1)
 
@@ -199,6 +200,7 @@ DEF MODULE_STAT_RETRIES EQU 3;PSRAM block copies that read back wrong and were c
 DEF MODULE_STAT_FS EQU 4;the address of FatFs's volume (FATFS), to read only
 DEF MODULE_STAT_FILE EQU 5;and of the file ModFile and ModLoad last opened (FIL: its directory entry's sector and place)
 DEF MODULE_STAT_BOX EQU 6;the address of the box ModMenu opened: its top screen row, rows, x and width in pixels (to read only)
+DEF MODULE_STAT_ROWS EQU 7;the text rows between the bars (TB_ROWS - 2 at 160x144, 26 at 256x224, 54 at 512x448)
 
 ;fonts
 DEF FONT_MONO EQU 0

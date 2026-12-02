@@ -126,8 +126,7 @@ static std::string Card(unsigned theme) {
     for (const char* dir : {"/Beisbol", "/Beisbol/maps", "/Beisbol/img", "/Beisbol/img/maps"}) mkdir((root + dir).c_str(), 0700);
     for (const char* name : {"maps/Overworld.gbmap", "maps/map_stamps.gbstamp", "img/ui_font.tiles", "img/maps/overworld.tiles"})
         Write(root + "/Beisbol/" + name, Read(beisbol + "/" + name));
-    std::vector<u8> mod = Read(std::string(modules) + "/HEXVIEW.MOD"); mod.resize(512);
-    Write(root + "/module.bin", mod);
+    Write(root + "/GBCOS.BIN", Read(image)); // the OS itself, for the hex view
     return root;
 }
 
@@ -258,7 +257,7 @@ int main(int argc, char** argv) {
           s.Pad(Select_Key, 120); s.Save("keyboard"); s.Pad(Select_Key, 60);
           s.Pad(Start_Key, 120); s.Save("menu"); }
         { Shot s(mode); s.Open("hello.asm"); s.Save("assembly"); }
-        { Shot s(mode); s.Open("module.bin", 300); s.Pad(Right_Key, 30); s.Pad(Down_Key, 60); s.Save("hex"); }
+        { Shot s(mode); s.Open("GBCOS.BIN", 300); s.Pad(Right_Key, 30); s.Pad(Down_Key, 60); s.Save("hex"); }
         { Shot s(mode); s.Open("font.tiles", 300); s.Pad(Right_Key, 120); s.Save("tiles"); }
         { Shot s(mode); s.Open("Beisbol"); s.Open("maps"); s.Map("Overworld.gbmap"); s.Hold({Right_Key, B_Key}, 50); s.Save("map"); }
     }
