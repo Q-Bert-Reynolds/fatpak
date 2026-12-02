@@ -88,6 +88,11 @@ DEF SGBFS_FEATURE_MOUSE EQU 2
 DEF SGBFS_FEATURE_PAD2 EQU 4
 DEF SGBFS_FEATURE_BIOS EQU 8 ; the BIOS was saved at JUMP: EXIT can return to it
 DEF SGBFS_ROW_STYLED EQU 1
+; ROW may end with up to SGBFS_ROW_SPANS more selections (the editor's kept ones, src/editor/carets.asm): (first, end)
+; in characters in either text mode (end 255: the right edge), after the runs; the kernel adds their widths
+DEF SGBFS_ROW_SPANS EQU 2
+; CURSOR may end with up to SGBFS_CARETS more carets (the kept selections'): (row, x) each, drawn as the cursor
+DEF SGBFS_CARETS EQU 8
 DEF SGBFS_CURSOR_HIDDEN EQU 0
 DEF SGBFS_CURSOR_NORMAL EQU 1
 DEF SGBFS_CURSOR_WHITE EQU 2

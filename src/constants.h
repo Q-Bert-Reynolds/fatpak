@@ -107,6 +107,8 @@
 #define TB_WIDTH  TB_COLS*8//pixels per row
 #define TB_STRIDE 40//characters per row in tile_buffer
 #define RENDER_SPANS 5//render_spans: other selections' spans on rows that have one (src/editor/carets.asm)
+#define CARETS_MAX 8//kept selections (src/editor/carets.asm// with the cursor's, 9 places): a sprite each
+#define CARET_SPRITE 4//after the cursor, keyboard highlight, pointer and scroll bar (src/ui/scrollbar.asm)
 #define MAX_SCREEN_ROWS 56//logical row capacity: 512x448's (SGB fullscreen)// the GB renderer remains 18 rows
 #define WIDE_ROWS 28//SGB fullscreen's rows at 256x224
 #define RESOLUTION_512 2//SETTINGS > RESOLUTION's 512x448 (src/sgb/client.h)

@@ -140,13 +140,22 @@ bytes of FIXED (bank 1). As `BROWSER.MOD` most of that comes back. Design:
   `CaretHighlight`, whose `CaretSpan` puts a span there when its row is taken. The renderer ORs the row's spans
   into its mask (`RenderSelectionMask`, the box's mask as scratch) and keeps a hash of them in `block_sel`
   (`$FF`, hash) so the row is drawn again only when they change. `_ColumnEdit` moved to page 4 for FIXED's room.
-  More than 5 extra spans on screen: the rest aren't drawn. SGB fullscreen sends only `render_sel`.
+  More than 5 extra spans on screen: the rest aren't drawn.
 - **Overlaps (2026-12-01)**: `CaretAll` (before each edit and copy) merges the table's entries that overlap or
   touch, the selection's included (an Alt+drag over a kept one, a caret at a selection's edge): each piece of text
   is edited once. The selection becomes its merged entry, anchor at its start (a backward one turns forward).
 - **Enter (2026-12-01)**: Enter puts a line feed at each caret, or over each selection, as VS Code does.
   `CaretEdit` calls `ColCheckKey.any`, which takes a line feed; a column's `ColCheckKey` still turns it away
   (its lines would stop being lines). (A message box, such as the save's, takes Enter and Escape for itself.)
-- Left: carets don't show in SGB fullscreen (the SNES side draws only the cursor) and don't blink;
+- **SGB fullscreen (2026-12-01)**: ROW ends with up to `SGBFS_ROW_SPANS` (2) more selections, (first, end) in
+  characters in both text modes, from `render_spans` (src/sgb/display.asm's `FsSpans`, in the row's CRC too).
+  CURSOR ends with the caret sprites that show (`CARET_SPRITE` on, `FsPlace`). The kernel keeps the spans in
+  its Row (137 bytes now: they move with SCROLL and ROW_SAME). In 256x224, mouse.s's `FarSpans` turns columns into
+  pixels from the row's own widths and calls `SelectRaster` (which moved to the resident part, the image full).
+  In 512x448, char.s's `Select` paints them. `FarPresentCursor` (the resident part, `CharCursor`'s job too) puts the
+  carets at OAM entries 120 on (the scroll bar uses 2 on). A third extra selection on one row isn't drawn there.
+  Tests: test_sgb_text.cpp (Ctrl+D's spans, Alt+click's caret, in the model), text_replay.py (the real kernel in
+  Mesen: 512x448 against its reference, 256x224 spans against rows' own selections).
+- Left: carets don't blink;
   Enter in a column does nothing; large documents' window moves aren't handled (a window move drops the
   selection: `selecting` 0).

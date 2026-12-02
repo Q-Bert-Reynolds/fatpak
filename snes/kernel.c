@@ -159,6 +159,8 @@ u16 palette[PALETTE_SIZE] = {
 u8 cursor_row;
 u8 cursor_x;
 u8 cursor_look;
+u8 carets[2 * SGBFS_CARETS]; /* CURSOR's tail: the kept selections' carets, (row, x) each (mouse.s draws them) */
+u8 caret_bytes;
 
 typedef struct {
   u8 font;
@@ -168,6 +170,7 @@ typedef struct {
   u8 n;
   u8 chars[SGBFS_STRIDE];
   u8 attrs[SGBFS_STRIDE];
+  u8 spans[2 * SGBFS_ROW_SPANS]; /* ROW's tail: other selections, (first, end) columns each (mouse.s's Spans) */
 } Row;
 
 /* The text's rows: 256x224's here, 512x448's (TEXT 1, char.s) in the row cache's WRAM, which it doesn't use */
@@ -444,6 +447,8 @@ static void map_enter(u8 mode) {
   ui_all();
 }
 
+static u8 spans[2 * SGBFS_ROW_SPANS]; /* a ROW's other selections, zeros after its own */
+
 /* Shadow only the state needed by validators, never the 8 KiB model. */
 static u8 commands(const u8 *p, u16 n, u8 apply) {
   u16 at = 0;
@@ -481,12 +486,17 @@ static u8 commands(const u8 *p, u16 n, u8 apply) {
         if (len < SGBFS_ROW_HEADER || b[0] >= shadow_screen || b[1] > FONT_H4 ||
             b[2] > SGBFS_ROW_STYLED || b[3] > w ||
             (b[4] != ROW_END_FULL_WIDTH && (b[4] < b[3] || b[4] > w)) ||
-            b[5] > SGBFS_STRIDE ||
-            len != SGBFS_ROW_HEADER + b[5] + SGBFS_RLE_PAIR * b[6]) {
+            b[5] > SGBFS_STRIDE) {
           return 0;
         }
+        w = SGBFS_ROW_HEADER + b[5] + SGBFS_RLE_PAIR * b[6]; /* the runs' end, then the spans */
+        if (len < w || len > w + sizeof spans || (len - w) & 1) {
+          return 0;
+        }
+        memset(spans, 0, sizeof spans);
+        memcpy(spans, b + w, len - w);
         k = width = 0;
-        for (i = SGBFS_ROW_HEADER + b[5]; i < len; i += SGBFS_RLE_PAIR) {
+        for (i = SGBFS_ROW_HEADER + b[5]; i < w; i += SGBFS_RLE_PAIR) {
           if (!b[i] || !(b[i + 1] & ATTR_WIDTH_MASK) ||
               (b[i + 1] >> ATTR_STYLE_SHIFT) > STYLE_LABEL || k + b[i] > b[5]) {
             return 0;
@@ -500,7 +510,7 @@ static u8 commands(const u8 *p, u16 n, u8 apply) {
         }
         if (apply) {
           k = 0;
-          for (i = SGBFS_ROW_HEADER + b[5]; i < len; i += SGBFS_RLE_PAIR) {
+          for (i = SGBFS_ROW_HEADER + b[5]; i < w; i += SGBFS_RLE_PAIR) {
             memset(row_attrs + k, b[i + 1], b[i]);
             k += b[i];
             Capture();
@@ -509,7 +519,7 @@ static u8 commands(const u8 *p, u16 n, u8 apply) {
           if (out->font == b[1] && out->flags == b[2] && out->n == b[5] &&
               !memcmp(out->chars, b + SGBFS_ROW_HEADER, b[5]) &&
               !memcmp(out->attrs, row_attrs, b[5])) {
-            if (out->start == b[3] && out->end == b[4]) {
+            if (out->start == b[3] && out->end == b[4] && !memcmp(out->spans, spans, sizeof spans)) {
               break;
             }
           }
@@ -523,6 +533,7 @@ static u8 commands(const u8 *p, u16 n, u8 apply) {
           }
           out->start = b[3];
           out->end = b[4];
+          memcpy(out->spans, spans, sizeof spans);
           dirty[b[0]] = 1;
         }
         break;
@@ -618,13 +629,14 @@ static u8 commands(const u8 *p, u16 n, u8 apply) {
         }
         break;
       case SGBFS_CMD_CURSOR:
-        if (len != 3 || b[0] >= shadow_screen || b[2] > SGBFS_CURSOR_WHITE) {
+        if (len < 3 || len > 3 + sizeof carets || !(len & 1) || b[0] >= shadow_screen || b[2] > SGBFS_CURSOR_WHITE) {
           return 0;
         }
         if (apply) {
           cursor_row = b[0];
           cursor_x = b[1];
           cursor_look = b[2];
+          memcpy(carets, b + 3, caret_bytes = len - 3);
           cursor_dirty = 1;
           screen_received = 1;
         }
@@ -1117,6 +1129,7 @@ static void draw(u8 row) {
 #else
   pixels(source, 0, SGBFS_WIDTH, 0);
 #endif
+  Spans(source);
   PresentRow(slot);
   dirty[row] = 0;
   ++drawn_rows;
@@ -1542,10 +1555,7 @@ void main(void) {
         palette_dirty = 0;
       }
       if (cursor_dirty) {
-        PresentCursor();
-        if (text_mode) {
-          CharCursor(); /* half its height, a row 4 lines */
-        }
+        PresentCursor(); /* (and the carets; text_mode's rows 4 lines) */
         cursor_dirty = 0;
       }
     }

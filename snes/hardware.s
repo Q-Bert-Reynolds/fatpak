@@ -7,7 +7,7 @@
 .export _PresentRasterRow, _PresentPalette, _PresentCursor, _SetScroll, _PublishMailbox
 .import _SharedInit
 .import BiosSave, BiosFlag, _bios_ok, _bios_sum
-.import MouseRead, FarPointer, FarHide, __RES_LOAD__, __RES_RUN__, __RES_SIZE__
+.import MouseRead, FarPointer, FarHide, FarPresentCursor, __RES_LOAD__, __RES_RUN__, __RES_SIZE__
 .ifdef SHARED_RENDER
 .error "the resident part (mouse.s) runs in shared.s's WRAM ($7E:A000)"
 .endif
@@ -677,34 +677,8 @@ _PresentPalette:
  rts
 .a8
 .i8
-_PresentCursor:
- lda #0
- sta f:$002102
- sta f:$002103
- jsl $7E0000+FarHide ; every OAM entry hidden and small, by DMA (mouse.s): VBlank is short
- lda #0
- sta f:$002102
- sta f:$002103
- lda _cursor_x
- sta f:$002104
- lda _cursor_row
- asl
- asl
- asl
- ldx _cursor_look
- bne @visible
- lda #$F0
-@visible:
- sta f:$002104
- lda #0
- sta f:$002104
- lda #$30
- cpx #2
- bne @normal
- ora #2
-@normal:
- sta f:$002104
- jsl $7E0000+FarPointer ; the mouse's pointer, OAM entry 1 (mouse.s)
+_PresentCursor: ; (mouse.s's: the cursor, the pointer, the carets)
+ jsl $7E0000+FarPresentCursor
  rts
 .a8
 .i8

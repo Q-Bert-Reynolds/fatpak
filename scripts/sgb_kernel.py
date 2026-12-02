@@ -46,7 +46,7 @@ def build():
     labels={name.lstrip('.'):int(at,16) for _,at,name in (line.split() for line in (WORK/'kernel.lbl').read_text().splitlines())}
     image=(WORK/'kernel.bin').read_bytes();split=labels['__FONTS_LOAD__']
     row_size=labels['_native_row_size']-labels['__RODATA_RUN__']+labels['__RODATA_LOAD__']
-    assert image[row_size]==133, 'native glyph Row ABI changed'
+    assert image[row_size]==137, 'native glyph Row ABI changed' # (char.s's ROW, mouse.s's ROW_SPANS)
     # the image to $7F:BFFF (fonts last), then the resident part (mouse.s) from $C000: SGB.DAT's "fonts" carry it
     resident=labels['__RES_SIZE__']
     assert image[split:split+len(assets)]==assets and split+len(assets)<=0xC000 and len(image)==0xC000+resident

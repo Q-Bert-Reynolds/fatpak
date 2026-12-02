@@ -8,12 +8,17 @@
 ; the view's scroll bar (SCROLLBAR, kernel.c's scroll_bar): its thumb as entry 2, its track as entries 3 on.
 .setcpu "65816"
 .include "protocol.inc"
-.export MouseRead, FarPointer, FarHide, HdmaMap
+.export MouseRead, FarPointer, FarHide, HdmaMap, FarPresentCursor, FarSelectRaster, FarSpans
 .export MouseX, MouseY ; (tests/sgb/mouse.lua)
+.import _raster, _pixel_start, _pixel_end, FarCapture, _cursor_row, _cursor_x, _cursor_look, _carets, _caret_bytes
 .import _scroll_bar, _text_mode, _cursor_dirty, _queue, _qhead, _qcount, _active_event, _hw_frames
 
 QUEUE_MASK = SGBFS_INPUT_QUEUE - 1
 RESERVE = 4 ; (kernel.c's PAD_QUEUE_RESERVE: room kept for pad releases)
+CARET_OAM = 120 ; the carets' first OAM entry (the scroll bar's track takes entries 3 on)
+ROW_N = 4 ; kernel.c's Row: n, attrs, spans
+ROW_ATTRS = 69
+ROW_SPANS = 133
 POINTER_TILE = $6020 ; VRAM word: OBJ tile 2 (the cursor's is 0, 512x448's 1)
 
 .segment "RES"
@@ -546,3 +551,256 @@ Arrow:
  .byte %10110000, %01000000
  .byte %11000000, %00000000
  .res 16, 0
+
+; From PresentCursor (kernel.c, A8 I8, DBR $7E, in VBlank): the OAM hidden, the cursor as entry 0, the pointer and the
+; scroll bar (FarPointer), then the kept selections' carets (CURSOR's tail: kernel.c's carets) from entry CARET_OAM
+.a8
+.i8
+FarPresentCursor:
+ lda #0
+ sta f:$002102
+ sta f:$002103
+ jsl $7E0000+FarHide
+ lda #0
+ sta f:$002102
+ sta f:$002103
+ lda _cursor_row
+ ldx _cursor_x
+ ldy _cursor_look
+ jsr Sprite
+ jsl $7E0000+FarPointer
+ lda #CARET_OAM * 2 ; a word address
+ sta f:$002102
+ lda #0
+ sta f:$002103
+ tax
+@caret:
+ cpx _caret_bytes
+ bcs @done
+ phx
+ lda _carets + 1,x
+ pha
+ lda _carets,x
+ plx
+ ldy #SGBFS_CURSOR_NORMAL
+ jsr Sprite
+ plx
+ inx
+ inx
+ bra @caret
+@done:
+ rtl
+
+; A8 I8: A = a row, X = x, Y = a look (SGBFS_CURSOR_*): the next OAM entry, the cursor's tile (TEXT 1's: a row 4
+; lines and tile 1, 4 lines)
+Sprite:
+ pha
+ txa
+ sta f:$002104
+ pla
+ cpy #SGBFS_CURSOR_HIDDEN
+ beq @hide
+ asl
+ asl
+ ldx _text_mode
+ bne @y
+ asl
+ bra @y
+@hide:
+ lda #$F0
+@y:
+ sta f:$002104
+ lda _text_mode
+ sta f:$002104
+ lda #$30
+ cpy #SGBFS_CURSOR_WHITE
+ bcc @look
+ ora #2 ; white: OBJ palette 1
+@look:
+ sta f:$002104
+ rts
+
+; From draw (kernel.c's Spans: A8 I8, DBR $7E, the Row in A (low) and X): its other selections (Row.spans, ROW's
+; tail: columns, end 255 the right edge) over its raster, as pixels() puts its own; a column's x is the widths of the
+; characters before it (their attributes' low nibbles), past them the row's end
+FarSpans:
+ php
+ sta $1166
+ stx $1167
+ rep #$30
+.a16
+.i16
+ lda #ROW_SPANS
+@pair:
+ sta $1168 ; the pair's offset in the row
+ clc
+ adc $1166
+ tax
+ lda a:0,x
+ sta $116A ; first, end
+ and #$00FF
+ jsr Column
+ sta _pixel_start
+ lda $116B
+ and #$00FF
+ jsr Column
+ sta _pixel_end
+ jsr SelectRaster
+ lda $1168
+ inc
+ inc
+ cmp #ROW_SPANS + 2 * SGBFS_ROW_SPANS
+ bcc @pair
+ plp
+ rtl
+
+; A16 I16: A = a column of row $1166 (255: the right edge) -> A = its x
+Column:
+ cmp #255
+ bne @chars
+ lda #SGBFS_WIDTH
+ rts
+@chars:
+ ldx $1166
+ sep #$20
+.a8
+ cmp a:ROW_N,x
+ bcc @in
+ lda a:ROW_N,x
+@in:
+ rep #$20
+.a16
+ and #$00FF
+ tay ; the characters before it
+ txa
+ clc
+ adc #ROW_ATTRS
+ tax
+ stz $116C
+@add:
+ dey
+ bmi @x
+ lda a:0,x
+ and #$000F
+ clc
+ adc $116C
+ sta $116C
+ inx
+ bra @add
+@x:
+ lda $116C
+ rts
+
+; From the image's SelectRaster (cache.s): it moved here, the image full
+.a8
+.i8
+FarSelectRaster:
+ jsr SelectRaster
+ rtl
+
+; Recolor selected pixels directly in the cached row's working bitplanes (pixel_start up to pixel_end).
+; ShadeColors maps selected paper 0->1, preserves 1/2/3, and maps accents 4..7->3.
+; For selection mask m: p0 |= m & (~p1 | p2), p1 |= m & p2, p2 &= ~m.
+; Color 2 is always dim ink (BlitGlyph never emits accent color 2).
+; This preserves dim glyphs, icons, clipping and italic overlaps exactly.
+SelectRaster:
+ php
+ rep #$30
+.a16
+.i16
+ lda _pixel_start
+ cmp _pixel_end
+ bcc @range
+ plp
+ rts
+@range:
+ and #$FFF8
+ asl
+ asl
+ sta $1160 ; first tile's byte offset
+ lda _pixel_end
+ dec
+ and #$FFF8
+ asl
+ asl
+ sta $1162 ; last tile's byte offset
+ ldx $1160
+@tile:
+ sep #$20
+.a8
+ lda #$FF
+ sta $1164
+ rep #$20
+.a16
+ cpx $1160
+ bne @right
+ lda _pixel_start
+ and #7
+ tay
+ sep #$20
+.a8
+ lda LeftMasks,y
+ sta $1164
+@right:
+ rep #$20
+.a16
+ cpx $1162
+ bne @maskReady
+ lda _pixel_end
+ and #7
+ tay
+ sep #$20
+.a8
+ lda RightMasks,y
+ and $1164
+ sta $1164
+@maskReady:
+ sep #$20
+.a8
+ ldy #8
+@scanline:
+ lda _raster+16,x
+ sta $1165 ; original plane 2
+ lda _raster+1,x
+ eor #$FF
+ ora $1165
+ and $1164
+ ora _raster,x
+ sta _raster,x
+ lda $1165
+ and $1164
+ ora _raster+1,x
+ sta _raster+1,x
+ lda $1164
+ eor #$FF
+ and $1165
+ sta _raster+16,x
+ inx
+ inx
+ dey
+ bne @scanline
+ ; X now points halfway through this tile; advance over planes 2/3.
+ rep #$20
+.a16
+ txa
+ clc
+ adc #16
+ tax
+ phx
+ sep #$30
+.a8
+.i8
+ jsl $7F0000+FarCapture
+ rep #$30
+.a16
+.i16
+ plx
+ cpx $1162
+ bcc @more
+ beq @more
+ plp
+ rts
+@more:
+ jmp @tile
+LeftMasks: .byte $FF,$7F,$3F,$1F,$0F,7,3,1
+RightMasks: .byte $FF,$80,$C0,$E0,$F0,$F8,$FC,$FE

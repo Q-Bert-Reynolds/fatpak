@@ -13,8 +13,6 @@
 ;   CaretCopy                   returns a = 0 if they don't fit (the message shown)
 
 DEF CARET_PAGE EQU 4
-DEF CARETS_MAX EQU 8;kept selections (with the cursor's, 9 places): a sprite each
-DEF CARET_SPRITE EQU 4;after the cursor, keyboard highlight, pointer and scroll bar (src/ui/scrollbar.asm)
 
 SECTION "Caret vars", WRAM0
 _carets:: DB;the kept selections in caret_table, while selecting

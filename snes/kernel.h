@@ -11,6 +11,7 @@ u8 __fastcall__ FontWidth(u16 font_char);
 void ClearRaster(void);
 void EncodeRow(void);
 void SelectRaster(void);
+void __fastcall__ Spans(const void *row); /* mouse.s: its other selections, after pixels() */
 void __fastcall__ CacheRaster(u8 slot);
 void __fastcall__ RestoreRaster(u8 slot);
 void BlitGlyph(void);
@@ -36,7 +37,6 @@ void __fastcall__ CharLayer(u8 on);
 void CharRows(void);
 void CharScroll(void);
 void CharColors(void);
-void CharCursor(void);
 u16 CRC16(void);
 u16 Clock(void);
 void BiosReturn(void); /* bios.s: EXIT, never returns */

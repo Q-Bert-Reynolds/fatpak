@@ -3,10 +3,10 @@
 ; (ext_ready: CODE's last part; the 4 px cache's rebuild over it clears it, fixed.s).
 .setcpu "65816"
 .export _MapLayer, _MapTiles, _MapCells, _MapColors, _MapScroll, _MapGlide, MapRow, FarWaitBlank, FarCapture
-.export _CharLayer, _CharRows, _CharScroll, _CharColors, _CharCursor, FarProgress
+.export _CharLayer, _CharRows, _CharScroll, _CharColors, FarProgress
 .import _WaitBlank, _Capture, _ui_right, _map_mode, ui_rows, _progress_width
 .import FarMapLayer, FarMapTiles, FarMapCells, FarMapColors, FarMapScroll, FarMapGlide, FarRegions
-.import FarCharLayer, FarCharRows, FarCharScroll, FarCharColors, FarCharCursor
+.import FarCharLayer, FarCharRows, FarCharScroll, FarCharColors
 
 HIRES = $10 ; SGBFS_MAP_HIRES
 
@@ -59,9 +59,6 @@ _CharScroll:
  rts
 _CharColors:
  jsl $7E0000+FarCharColors
- rts
-_CharCursor:
- jsl $7E0000+FarCharCursor
  rts
 
 ; PresentOverlay's row ($1120) done: whether it has the bars, a box or the OSK, which hi-res can't show

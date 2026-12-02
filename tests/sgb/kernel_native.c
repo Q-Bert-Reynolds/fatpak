@@ -21,6 +21,7 @@ static u8 cached_raster[32][1024];
 void CacheRaster(u8 slot){memcpy(cached_raster[slot],raster,sizeof(raster));}
 void RestoreRaster(u8 slot){memcpy(raster,cached_raster[slot],sizeof(raster));}
 void SelectRaster(void){}
+void Spans(const void *row){(void)row;}
 void BlitGlyph(void){}
 void PpuInit(void){}
 void OverlayInit(void){}
@@ -39,7 +40,6 @@ void CharLayer(u8 on){(void)on;}
 void CharRows(void){}
 void CharScroll(void){}
 void CharColors(void){}
-void CharCursor(void){}
 void PublishMailbox(void){}
 void WaitBlank(void){}
 u16 Clock(void){return hw_frames;}

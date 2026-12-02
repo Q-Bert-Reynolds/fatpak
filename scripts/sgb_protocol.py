@@ -99,11 +99,13 @@ def rle_decode(data, length):
     return bytes(result)
 
 
-def row(number, font, flags, selection_start, selection_end, chars, attrs, text=0):
+def row(number, font, flags, selection_start, selection_end, chars, attrs, text=0, spans=()):
+    """spans: the other selections, (first, end) in characters, up to SGBFS_ROW_SPANS"""
     chars, attrs = bytes(chars), bytes(attrs)
     require(len(chars) == len(attrs), 'character/style count mismatch')
     runs = rle_encode(attrs)
     body = bytes((number, font, flags, selection_start, selection_end, len(chars), len(runs)//2)) + chars + runs
+    body += bytes(v for span in spans for v in span)
     return command(SGBFS_CMD_ROW, body, text)
 
 
@@ -119,8 +121,11 @@ def validate_command(opcode, body, text=0):
         right = SGBFS_TEXT_COLS if text else SGBFS_TEXT_WIDTH
         require(start <= right and (end <= right or end == 255), 'ROW selection')
         require(end == 255 or start <= end, 'reversed ROW selection')
-        require(count <= SGBFS_STRIDE and n == 7 + count + 2*runs, 'ROW size')
-        attrs = rle_decode(body[7+count:], count)
+        ends = 7 + count + 2*runs
+        require(count <= SGBFS_STRIDE and ends <= n <= ends + 2*SGBFS_ROW_SPANS and not (n - ends) & 1, 'ROW size')
+        attrs = rle_decode(body[7+count:ends], count)
+        for first, last in zip(body[ends::2], body[ends+1::2]):
+            require(last == 255 or first <= last <= count, 'ROW span')
         require(text or sum(a & 15 for a in attrs) <= SGBFS_TEXT_WIDTH, 'ROW pixel width')
     elif name == 'ROW_SAME':
         require(n == 2 and max(body) < R, 'ROW_SAME')
@@ -135,7 +140,8 @@ def validate_command(opcode, body, text=0):
                 'LAYOUT fields')
         require(top + rows + bool(bars & 2) <= R, 'LAYOUT bounds')
     elif name == 'CURSOR':
-        require(n == 3 and body[0] < R and body[2] <= SGBFS_CURSOR_WHITE, 'CURSOR')
+        require(3 <= n <= 3 + 2*SGBFS_CARETS and n & 1 and body[0] < R and body[2] <= SGBFS_CURSOR_WHITE, 'CURSOR')
+        require(all(y < R for y in body[3::2]), 'CURSOR caret row')
     elif name == 'BOX':
         require(n == 5, 'BOX length')
         x, width, top, rows = struct.unpack('<BHBB', body)

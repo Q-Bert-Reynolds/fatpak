@@ -532,6 +532,8 @@ FsEncodeRow:
   call FsCRC
   ldh a, [fs_sel_end]
   call FsCRC
+  ld a, 1
+  call FsSpans
   ldh a, [fs_row]
   add a
   ld c, a
@@ -602,7 +604,11 @@ FsEncodeRow:
   cp [hl]
   jp z, FsBar
 .textRow
+  xor a
+  call FsSpans
+  ld c, a
   ldh a, [fs_count]
+  add c
   ld c, a
   ldh a, [fs_hash+1]
   add a
@@ -731,7 +737,8 @@ FsEncodeRow:
   ld a, d
   call FsByte
 .done
-  ret
+  ld a, 2
+  jp FsSpans
 FsAttr:
   ldh a, [fs_count]
   jr FsAttrIndex
@@ -804,38 +811,52 @@ FsCursorSent:
   inc de
   ld a, [cursor_white]
   ld [de], a
-FsCursor:
+FsCursor: ; and the carets: the kept selections' sprites (src/editor/carets.asm) that show
+  ld hl, oam_buffer + 4 * CARET_SPRITE
+  ld bc, (CARETS_MAX << 8) | 3
+.count
+  ld a, [hl]
+  and a
+  jr z, .counted
+  inc c
+  inc c
+.counted
+  ld a, l
+  add 4
+  ld l, a
+  dec b
+  jr nz, .count
   ld a, SGBFS_CMD_CURSOR
-  ld bc, 3
   call FsTLV
-  ld a, [oam_buffer]
+  ld hl, oam_buffer
+  ld a, [hl]
   and a
   jr z, .hidden
-  sub 16
-  rrca
-  rrca
-  ld b, a
-  ld a, [_screen_cells] ; 512x448's rows are 4 lines (EditorShowCursor)
-  and a
-  ld a, b
-  jr nz, .row
-  rrca
-.row
-  and 63
-  call FsByte
-  ld a, [oam_buffer+1]
-  sub 8 ; remove the GB sprite offset; SNES text starts at screen X=0
-  call FsByte
+  call FsPlace
   ld a, [cursor_white]
   inc a
-  jp FsByte
+  call FsByte
+  jr .carets
 .hidden
   xor a
   call FsByte
   xor a
   call FsByte
   xor a
-  jp FsByte
+  call FsByte
+.carets
+  ld l, 4 * CARET_SPRITE
+  ld b, CARETS_MAX
+.caret
+  ld a, [hl]
+  and a
+  call nz, FsPlace
+  ld a, l
+  add 4
+  ld l, a
+  dec b
+  jr nz, .caret
+  ret
 FsPalette:
   ldh a, [fs_pending]
   and a
@@ -2424,7 +2445,9 @@ FsStyledRuns:
   ld a, e
   call FsByte
   ld a, d
-  jp FsByte
+  call FsByte
+  ld a, 2
+  jp FsSpans
 .styledNext ; HL's attribute, as FsAttrIndex gives it -> HL past it, B one less
   dec b
   ld a, [hl]
@@ -2480,4 +2503,68 @@ FsScrollBar:
   call FsByte
   ld a, [fs_bar_sent+2]
   jp FsByte
+;A 0: returns A = 2 x the row's other selections (render_spans' on fs_row, CaretSpan's; up to SGBFS_ROW_SPANS),
+;1: their columns into the CRC in DE too, 2: sent (ROW's tail). Keeps DE; BC, HL clobbered
+FsSpans:
+  ld b, a
+  ld c, 0
+  ld hl, _render_spans
+.span
+  ldh a, [fs_row]
+  cp [hl]
+  inc hl
+  jr nz, .next
+  ld a, c
+  cp 2 * SGBFS_ROW_SPANS
+  jr nc, .next
+  add 2
+  ld c, a
+  ld a, b
+  and a
+  jr z, .next
+  push bc
+  ld c, 2
+.byte
+  ld a, b
+  dec a
+  ld a, [hli]
+  jr nz, .send
+  call FsCRC
+  jr .sent
+.send
+  call FsByte
+.sent
+  dec c
+  jr nz, .byte
+  pop bc
+  jr .entry
+.next
+  inc hl
+  inc hl
+.entry
+  ld a, l
+  cp LOW(_render_spans + 3 * RENDER_SPANS)
+  jr nz, .span
+  ld a, c
+  ret
+
+;HL = a sprite that shows: its row and x sent (as FsCursor's: x without the GB's 8); keeps HL, B
+FsPlace:
+  ld a, [hli]
+  sub 16
+  rrca
+  rrca
+  ld c, a
+  ld a, [_screen_cells] ; 512x448's rows are 4 lines (EditorShowCursor)
+  and a
+  ld a, c
+  jr nz, .row
+  rrca
+.row
+  and 63
+  call FsByte
+  ld a, [hld]
+  sub 8 ; remove the GB sprite offset; SNES text starts at screen X=0
+  jp FsByte
+ASSERT SGBFS_CARETS == CARETS_MAX
 ASSERT @ <= _RenderOverlayEnd, "styled rows exceed audited renderer interval"

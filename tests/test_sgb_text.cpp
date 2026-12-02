@@ -160,6 +160,32 @@ int main(int n,char** v){
       Check(m->Read(syms.at("_selecting")) && word("_anchor")==0 && word("_cursor")>40,"Shift + a click selects from the cursor");
       Check(h->Click(2,0,1),"click");Frames(core,90);
       Check(!m->Read(syms.at("_selecting")) && word("_cursor")==word("_anchor"),"a click alone: nothing selected");
+      // multiple selections (src/editor/carets.asm) at 512x448: "line 1 of the long file"'s e, Ctrl+D twice for the
+      // others on its row: the row's own selection the last, the kept ones ROW's spans; an Alt+click's caret CURSOR's
+      auto put=[&](const char* n,unsigned v){m->Write(syms.at(n),u8(v));m->Write(syms.at(n)+1,u8(v>>8));};
+      put("_anchor",3);put("_cursor",4);m->Write(syms.at("_selecting"),1);
+      for(unsigned i=0;i<2;++i){Check(h->Inject(1,'d',uint8_t(sgbfs::SGBFS_MOD_CTRL)),"Ctrl+D");Frames(core,240);}
+      wait(1500,[&]{return model.rows[1].spans.size()==4;});
+      {const auto& r=model.rows[1];std::vector<uint8_t> s=r.spans;
+       printf("row 1: %u-%u spans",r.start,r.end);for(auto v:s)printf(" %u",v);printf(" carets %u\n",m->Read(syms.at("_carets")));
+       Check(m->Read(syms.at("_carets"))==2 && r.start==22 && r.end==23,"Ctrl+D twice: the row's selection the third e");
+       Check(s==std::vector<uint8_t>({3,4,12,13}) || s==std::vector<uint8_t>({12,13,3,4}),"the kept ones in ROW's spans");}
+      // Alt + a click twice: the cursor at the first, then kept there (a caret) with the cursor at the second
+      core.QueuePS2KeyboardScanCode(0x11);Frames(core,8);
+      Check(h->Click(5,40,1),"alt-click");Frames(core,90);
+      Check(h->Click(7,20,1),"alt-click again");Frames(core,90);
+      core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(0x11);Frames(core,30);
+      wait(600,[&]{return model.carets.size()>=2;});
+      printf("alt-click: carets %u, CURSOR's tail %zu bytes, row %u x %u\n",m->Read(syms.at("_carets")),model.carets.size(),
+             model.carets.size()?model.carets[0]:0,model.carets.size()>1?model.carets[1]:0);
+      Check(model.carets.size()==2 && model.carets[0]==5 && model.carets[1]==40,"the first click's caret in CURSOR's tail");
+      wait(120,[&]{return model.cursorLook!=0;}); // (it blinks)
+      Check(model.cursorRow==7 && model.cursorX==20,"the cursor at the second");
+      Check(model.rows[1].spans.size()==4,"the kept selections still drawn");
+      Check(h->WritePPM("build/sgb/text-carets.ppm"),"carets screenshot");
+      Check(h->Click(2,0,1),"click");Frames(core,90); // (a plain click drops them: the cursor as before)
+      wait(600,[&]{return model.carets.empty() && model.rows[1].spans.empty();});
+      Check(model.carets.empty() && model.rows[1].spans.empty() && !m->Read(syms.at("_carets")),"a plain click: no carets or spans");
       key(0x82);Frames(core,30);} // (Up: the cursor at row 1's start again for what follows)
     for(unsigned i=0;i<60;++i){Check(h->Inject(1,0x83,0),"Down");Frames(core,6);}
     wait(1500,[&]{return model.cursorRow==54 && Chars(model.rows[54]).find("line 61 ")==0;});

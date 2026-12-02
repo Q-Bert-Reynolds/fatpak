@@ -30,6 +30,7 @@ class Model:
         s.rows=[(0,b'',b'',0,0)]*ROWS # flags, chars, attrs, selection start, end (columns)
         s.bars=0;s.bar=[b'',b''];s.box=None;s.lines=[];s.hi=255;s.osk=0;s.layer=0;s.key=255
         s.busy=0;s.progress=(0,0);s.cursor=(0,0,0)
+        s.spans=[()]*ROWS;s.carets=() # ROW's tails (other selections: (first, end) columns), CURSOR's ((row, x))
 
 def styled(text,styles):
     """chars and attrs: styles a string of hex digits (a character's style, the last one on), width 4"""
@@ -60,6 +61,19 @@ def pages_and_models():
     commands+=raster
     add(wire.SGBFS_CMD_CURSOR,bytes([0,0,0]))
     flush();out[len(pages)]=(None,0)
+    # other selections (ROW's tail, in columns: 4 pixels each here) and carets (CURSOR's), then the same pixels as
+    # rows' own selections: RasterSpans checks them against each other and the plain rows
+    def again(y,start,end,spans=()):
+        chars=raster[y][wire.SGBFS_COMMAND_HEADER+7:][:raster[y][wire.SGBFS_COMMAND_HEADER+5]]
+        commands.append(wire.row(y,2,0,start,end,chars,bytes([4]*len(chars)),spans=spans))
+    again(2,0,16,[(8,12)]);again(4,0,0,[(2,4),(10,255)])
+    add(wire.SGBFS_CMD_CURSOR,bytes([0,0,0])+bytes(CARETS_RASTER))
+    flush();out[len(pages)]=('spans',0)
+    again(2,32,48);again(4,8,16)
+    add(wire.SGBFS_CMD_CURSOR,bytes([0,0,0]))
+    flush();out[len(pages)]=('rows',0)
+    again(4,40,255);flush();out[len(pages)]=('edge',0)
+    commands+=raster;flush()
     # the extension, a page a chunk
     ext=(W/'ext.bin').read_bytes()
     for at in range(0,len(ext),wire.SGBFS_CODE_MAX):
@@ -88,9 +102,11 @@ def pages_and_models():
             chars,attrs=samples[y%3];flags=1
             chars,attrs=chars[:COLS],attrs[:COLS]
         start,end=(5,12) if y==6 else (0,255) if y==8 else (60,255) if y==10 else (0,0)
-        m.rows[y]=(flags,chars,attrs,start,end)
-        add(wire.SGBFS_CMD_ROW,_row(y,flags,start,end,chars,attrs))
-    m.cursor=(5,40,1);add(wire.SGBFS_CMD_CURSOR,bytes([5,40,1]))
+        spans=[(20,25),(40,255)] if y==6 else [(2,6)] if y==12 else []
+        m.rows[y]=(flags,chars,attrs,start,end);m.spans[y]=tuple(spans)
+        add(wire.SGBFS_CMD_ROW,_row(y,flags,start,end,chars,attrs)+bytes(v for p in spans for v in p))
+    m.cursor=(5,40,1);m.carets=((9,16),(33,120))
+    add(wire.SGBFS_CMD_CURSOR,bytes([5,40,1])+bytes(v for p in m.carets for v in p))
     flush();out[len(pages)]=(_copy(m),1)
     # a box, the OSK, busy and progress
     add(wire.SGBFS_CMD_LAYOUT,bytes([1,47,3,5]));m.osk=1
@@ -101,7 +117,7 @@ def pages_and_models():
     m.layer,m.key=1,23;add(wire.SGBFS_CMD_OSK,bytes([1,23]))
     m.busy=1;add(wire.SGBFS_CMD_BUSY,b'\1')
     m.progress=(3,8);add(wire.SGBFS_CMD_PROGRESS,struct.pack('<II',3,8))
-    m.cursor=(30,100,2);add(wire.SGBFS_CMD_CURSOR,bytes([30,100,2]))
+    m.cursor=(30,100,2);m.carets=();add(wire.SGBFS_CMD_CURSOR,bytes([30,100,2]))
     flush();out[len(pages)]=(_copy(m),1)
     # all closed, then a scroll of 3: the rows move up, three new ones at the bottom
     add(wire.SGBFS_CMD_BOX,bytes(5));m.box=None;m.lines=[];m.hi=255
@@ -109,7 +125,7 @@ def pages_and_models():
     add(wire.SGBFS_CMD_BUSY,b'\0');m.busy=0
     add(wire.SGBFS_CMD_PROGRESS,bytes(8));m.progress=(0,0)
     add(wire.SGBFS_CMD_SCROLL,bytes([3,0]))
-    m.rows[1:55]=m.rows[4:55]+[(0,b'',b'',0,0)]*3
+    m.rows[1:55]=m.rows[4:55]+[(0,b'',b'',0,0)]*3;m.spans[1:55]=m.spans[4:55]+[()]*3
     for y in (52,53,54):
         chars=f'new row {y} after the scroll'.encode();m.rows[y]=(0,chars,bytes([4]*len(chars)),0,0)
         add(wire.SGBFS_CMD_ROW,_row(y,0,0,0,chars,bytes([4]*len(chars))))
@@ -123,6 +139,8 @@ def pages_and_models():
     add(wire.SGBFS_CMD_SCROLLBAR,bytes([8,200,100])) # (drawn only with the mouse's pointer: tests/sgb/mouse.lua)
     flush()
     return pages,out
+
+CARETS_RASTER=(6,40,7,100) # (row, x) twice
 
 def _row(y,flags,start,end,chars,attrs):
     runs=wire.rle_encode(attrs)
@@ -156,7 +174,7 @@ def compose(m,r):
         cc=[SELECTED]*COLS;put(cg,cc,bar,b'',0,0,63,SELECTED)
     else:
         flags,chars,attrs,start,end=m.rows[r];put(cg,cc,chars,attrs,flags,0,63,0)
-        if start!=end:
+        for start,end in ((start,end),)+m.spans[r]:
             for x in range(start,COLS if end==255 else end):cc[x]=SELECTED
     if m.osk:
         top=ROWS-(1 if m.bars&2 else 0)-7
@@ -216,11 +234,11 @@ def expected(m):
             for y in range(8):
                 bits=glyph(cg[x],y);at=(r*8+y)*512+x*8
                 for p in range(8):out[at+p]=ink if bits&(0x80>>p) else paper
-    row,x,look=m.cursor
-    if look:
-        color=m.palette[3] if look==1 else 0x7FFF
-        for y in range(8):
-            for p in (0,1):out[(row*8+y)*512+2*x+p]=color
+    for row,x,look in (m.cursor,)+tuple((r,x,1) for r,x in m.carets):
+        if look:
+            color=m.palette[3] if look==1 else 0x7FFF
+            for y in range(8):
+                for p in (0,1):out[(row*8+y)*512+2*x+p]=color
     return out
 
 def build():
@@ -240,11 +258,14 @@ def ppm(path):
 
 def check(work):
     pages,out=pages_and_models()
-    raster=None
+    raster=None;shots={}
     for n,(m,mode) in out.items():
         w,got=ppm(Path(work)/f'text-{n}.ppm')
         if not mode:
-            assert w==256, f'{n}: raster text at {w} pixels';raster=got;continue
+            assert w==256, f'{n}: raster text at {w} pixels'
+            if m:shots[m]=got
+            else:raster=got
+            continue
         assert w==512, f'{n}: character mode at {w} pixels'
         want=expected(m)
         bad=[(i%512,i//512) for i in range(512*448) if got[i]!=want[i]]
@@ -253,9 +274,29 @@ def check(work):
             raise AssertionError(f'{n}: {len(bad)} pixels differ, first at {bad[0]}, rows {rows[:12]}: '
                                  f'got {got[bad[0][1]*512+bad[0][0]]:04x} want {want[bad[0][1]*512+bad[0][0]]:04x}')
         print(f'PASS: after page {n}: all 512x448 pixels match the reference')
+    raster_spans(raster,shots['spans'],shots['rows'],shots['edge'],LIGHT)
     w,end=ppm(Path(work)/'text-end.ppm')
     assert w==256 and end==raster, f'TEXT 0 changed {sum(a!=b for a,b in zip(end,raster))} raster pixels'
     print('PASS: TEXT 0 gives back the raster text, every pixel as it was')
+
+def raster_spans(plain,spans,rows,edge,palette):
+    """256x224: other selections painted as rows' own are (the same columns' pixels), nothing else changed; the
+    carets drawn as the cursor"""
+    def px(shot,y,x):return shot[y*256+x]
+    def same(a,b,y,xs,what):
+        bad=[x for x in xs for yy in range(y*8,y*8+8) if px(a,yy,x)!=px(b,yy,x)]
+        assert not bad, f'{what}: row {y}, {len(bad)} pixels differ, first at x {bad[0]}'
+    same(spans,rows,2,range(32,48),'a span as a row selection');same(spans,plain,2,range(16,32),'between selections')
+    same(spans,plain,2,range(48,256),'after them')
+    same(spans,rows,4,range(8,16),'a span without the row selection');same(spans,edge,4,range(40,256),'to the edge')
+    same(spans,plain,4,range(0,8),'before it');same(spans,plain,4,range(16,40),'between spans')
+    assert any(px(rows,y,x)!=px(plain,y,x) for y in range(32,40) for x in range(8,16)), '(the reference unselected)'
+    for y in range(28):
+        if y not in (2,4,6,7):same(spans,plain,y,range(256),'other rows')
+    for row,x in zip(CARETS_RASTER[::2],CARETS_RASTER[1::2]):
+        assert all(px(spans,y,x)==palette[3] for y in range(row*8,row*8+8)), f'no caret at {x}, row {row}'
+        assert any(px(rows,y,x)!=palette[3] for y in range(row*8,row*8+8)), f'a caret left at {x}, row {row}'
+    print('PASS: 256x224 spans select as the row selection does, carets drawn')
 
 def apply(m,op,b):
     """a page's command on the model (the kernel's), for a recorded session"""
@@ -265,15 +306,17 @@ def apply(m,op,b):
             pal,bars,bar=m.palette,m.bars,m.bar
             m.__init__();m.text=b[0];m.palette,m.bars,m.bar=pal,bars,bar;m.top,m.count=0,ROWS if b[0] else 28
     elif op==wire.SGBFS_CMD_ROW:
-        n=b[5];chars=b[7:7+n];attrs=wire.rle_decode(b[7+n:],n)
-        m.rows[b[0]]=(b[2],chars,attrs,b[3],b[4])
-    elif op==wire.SGBFS_CMD_ROW_SAME:m.rows[b[0]]=m.rows[b[1]]
+        n=b[5];chars=b[7:7+n];ends=7+n+2*b[6];attrs=wire.rle_decode(b[7+n:ends],n)
+        m.rows[b[0]]=(b[2],chars,attrs,b[3],b[4]);m.spans[b[0]]=tuple(zip(b[ends::2],b[ends+1::2]))
+    elif op==wire.SGBFS_CMD_ROW_SAME:m.rows[b[0]]=m.rows[b[1]];m.spans[b[0]]=m.spans[b[1]]
     elif op==wire.SGBFS_CMD_SCROLL:
         d=struct.unpack('b',b[:1])[0];view=m.rows[m.top:m.top+m.count]
         view=(view[d:]+[(0,b'',b'',0,0)]*d) if d>0 else ([(0,b'',b'',0,0)]*-d+view[:d])
         m.rows[m.top:m.top+m.count]=view
+        sp=m.spans[m.top:m.top+m.count]
+        m.spans[m.top:m.top+m.count]=(sp[d:]+[()]*d) if d>0 else ([()]*-d+sp[:d])
     elif op==wire.SGBFS_CMD_LAYOUT:m.top,m.count,m.bars,m.osk=b[0],b[1],b[2],bool(b[3])
-    elif op==wire.SGBFS_CMD_CURSOR:m.cursor=(b[0],b[1],b[2])
+    elif op==wire.SGBFS_CMD_CURSOR:m.cursor=(b[0],b[1],b[2]);m.carets=tuple(zip(b[3::2],b[4::2]))
     elif op==wire.SGBFS_CMD_BOX:
         x,w,top,n=struct.unpack('<BHBB',b);m.box=(x,w,top,n) if w else None;m.lines=[b'']*n;m.hi=255
     elif op==wire.SGBFS_CMD_BOX_LINE:m.lines[b[0]]=b[3:]

@@ -20,13 +20,14 @@
 ; there, and nothing rebuilds the 4 px cache over it meanwhile. Called from C with 8-bit A and index.
 .setcpu "65816"
 .smart + ; REP and SEP set the assembler's sizes too
-.export FarCharLayer, FarCharRows, FarCharScroll, FarCharColors, FarCharCursor
+.export FarCharLayer, FarCharRows, FarCharScroll, FarCharColors
 .import FarWaitBlank, FarCapture, FarProgress, Fonts
 .import _rows, _bars, _bar_lines, _box_lines, _box_x, _box_width, _box_top, _box_rows, _box_hi
 .import _osk_rows, _osk_layer, _osk_key, _busy, _screen_rows, _ring_offset, _scroll_pending
 .import _dirty, _overlay_dirty, _drawn_rows, _palette, _cursor_row, _cursor_x, _cursor_look
 
-ROW = 133       ; sizeof(Row): font, flags, start, end, n, chars[64], attrs[64]
+ROW = 137       ; sizeof(Row): font, flags, start, end, n, chars[64], attrs[64], spans[4]
+SPANS = 133     ; Row.spans
 FLAGS = 1
 START = 2
 END = 3
@@ -105,9 +106,6 @@ FarCharColors:
  php
  jsr CharColors
  plp
- rtl
-FarCharCursor:
- jsr CharCursor
  rtl
 
 ; A = 1: mode 5 with the font's tiles, the maps blank (spaces); 0: 256x224's registers again
@@ -382,14 +380,15 @@ Compose:
  jsr Blank
  rep #$20
 .a16
- lda crow ; rows + crow * 133
+ lda crow ; rows + crow * ROW (137: 128 + 8 + 1)
+ asl
  asl
  asl
  sta tmp
- xba
- lsr
- lsr
- lsr
+ asl
+ asl
+ asl
+ asl
  clc
  adc tmp
  adc crow
@@ -578,8 +577,22 @@ Put:
 .a8
  jmp @loop
 
-; row X's selection: its columns (end 255: to the right edge) in SELECTED
+; row X's selection and its other ones (Row.spans, the editor's kept ones): their columns (end 255: to the right
+; edge) in SELECTED
 Select:
+ jsr @pair
+ rep #$21
+.a16
+ txa
+ adc #SPANS - START
+ tax
+ sep #$20
+.a8
+ jsr @pair ; (SGBFS_ROW_SPANS: 2)
+ inx
+ inx
+@pair:
+ phx
  lda a:START,x
  cmp a:END,x
  beq @none
@@ -601,6 +614,7 @@ Select:
  inx
  bra @cell
 @none:
+ plx
  rts
 
 ; columns X up to Y (past the last) spaces in class TEXT, X kept
@@ -872,14 +886,15 @@ Box:
  tax
  lda #VLINE
  sta CG,x
- lda rel ; the line: box_lines + rel * 133
+ lda rel ; the line: box_lines + rel * ROW (137: 128 + 8 + 1)
+ asl
  asl
  asl
  sta tmp
- xba
- lsr
- lsr
- lsr
+ asl
+ asl
+ asl
+ asl
  clc
  adc tmp
  adc rel
@@ -1120,36 +1135,6 @@ Color: ; palette entry A
  sta f:$002122
  lda _palette + 1,x
  sta f:$002122
- rts
-
-; after PresentCursor: OAM entry 0 again, a row 4 lines (8 hi-res ones) and its 4-line tile
-.a8
-.i8
-CharCursor:
- lda #0
- sta f:$002102
- sta f:$002103
- lda _cursor_x
- sta f:$002104
- lda _cursor_look
- beq @hide
- lda _cursor_row
- asl
- asl
- bra @y
-@hide:
- lda #$F0
-@y:
- sta f:$002104
- lda #1
- sta f:$002104
- lda _cursor_look
- cmp #2
- lda #$30
- bcc @look
- ora #2 ; white: OBJ palette 1
-@look:
- sta f:$002104
  rts
 
 ; the frame pieces (glyphs 256-261): horizontal, vertical, the corners top left, top right, bottom left, right

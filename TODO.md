@@ -13,7 +13,7 @@
 # Text Editor
 
 - Find and replace, Ctrl+D: test on hardware (Ctrl+D loads FIND.MOD each press: check it feels quick enough); a large document's search covers only its loaded window; no whole-word or match-case option; REPLACE ALL is an undo step per replacement; a pad needs the on-screen keyboard (Select) to type and confirm the text.
-- Multiple selections (Ctrl+D keeps each): test on hardware (and Alt+click, Alt+drag with a real Alt and mouse); carets and the second selection on a row don't show in SGB fullscreen; NAME.MOD now loads for SAVE AS and RENAME (check it isn't slow).
+- Multiple selections (Ctrl+D keeps each): test on hardware (and Alt+click, Alt+drag with a real Alt and mouse); SGB fullscreen draws only 2 extra selections a row (and test it on hardware); NAME.MOD now loads for SAVE AS and RENAME (check it isn't slow).
 - Column selection (Alt+Shift+arrows, Alt+Shift+drag): test on hardware, a real Alt+Shift with the mouse; a block of no width shows only the cursor's caret; Enter does nothing in it.
 - Save As into another folder.
 - Closing a document briefly shows its rows unstyled.
