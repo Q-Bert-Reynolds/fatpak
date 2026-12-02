@@ -325,7 +325,10 @@ bars. Text rows aren't drawn meanwhile (the model keeps them); MAP 0 points BG1 
 `$E000`, restores its scroll, marks every row dirty and the palette, so the text comes back
 whole. MAP_SCROLL sets a target the scroll glides to, half the remaining way each SNES
 frame: a page's few pixels of movement show smoothly, lagging under 12 pixels, inside the 3
-rows the 32-row map keeps past the 29 in view.
+rows the 32-row map keeps past the 29 in view. A map's first MAP_SCROLL puts BG1 there at once
+(no glide); the overlay sends one each time a map opens from the text, even unchanged (it otherwise
+sends one only when it changes), since BG1 still has the text's scroll until then: 512x448's
+character text leaves it 256 lines down, which showed a module's map wrapped (2026-12-02).
 
 **512x448** (`SGBFS_MAP_HIRES`, MAPVIEW's Hi-res): BG mode 5 with interlace, a GB pixel a hi-res
 one, 64x56 GB tiles on screen. Mode 5 draws a map entry's tiles N and N+1 side by side, so each of

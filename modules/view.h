@@ -10,5 +10,6 @@
 typedef struct {
   unsigned long size;
   unsigned long top, cursor; // HEXVIEW's byte offsets; TILEVIEW's first tile on the sheet and the selected one
+  unsigned char hires; // SETTINGS > RESOLUTION is 512x448 (TILEVIEW in SGB fullscreen)
 } ViewContext;
 #endif

@@ -187,6 +187,7 @@ unsigned char ShowFileView(char* path, const FileEntry* entry, unsigned char mod
   if (shown) {
     v.size = view_size;
     v.top = v.cursor = 0;
+    v.hires = resolution == RESOLUTION_512;
     m.state = MAP_NEW;
     m.kept = 0;
     for (n = 0; path[n]; ++n) if (path[n] == '/') slash = path + n;

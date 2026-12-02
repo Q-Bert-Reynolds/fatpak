@@ -474,7 +474,10 @@ boot) and 256x224 (takes over now), in fullscreen 256x224, and in a map 512x448 
   bytes a row in hex and characters, in `FONT_FIXED` with `render_text` set so
   `ModStyle` can dim the non-printing bytes. A `.tiles`, `.tile` or `.2bpp` file opens in `TILEVIEW.MOD`,
   whose rows are all raw 2bpp (`ModTiles` → `RenderRawRow`, after `EditorDraw` so the
-  row cache keeps them): the tile 8x, 2x and 1x, and a sheet of tiles. A `.gbmap` (a
+  row cache keeps them): the tile 8x, 2x and 1x, and a sheet of tiles. In SGB fullscreen the GB's VRAM is the
+  transport, so it draws on the SNES's map instead (`ModBackground`, as MAPVIEW does): 256 fixed tiles (a colour
+  each for the zoom's pixels, the frame, the 2x and 1x tiles, a 14-row sheet in PSRAM `$0240-$0247`), the
+  selected one in an inverted palette; at 512x448 a zoomed pixel is 2x2 cells. A `.gbmap` (a
   Beisbol map from gbmapeditor) opens in `MAPVIEW.MOD` through `ViewMap` (ROM0), with
   `module_dir` set to the map's folder so its file searches start there. The module views a
   cache, `/GBCSYS/CACHE/<the map's path>.cache`: the image `ASM.MOD` and `LINK.MOD` make of a

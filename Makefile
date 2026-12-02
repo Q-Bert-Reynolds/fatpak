@@ -24,7 +24,7 @@ C_LIBS    = $(wildcard $(SRC_DIR)/*/lib/*.c) $(wildcard $(SRC_DIR)/*/lib/*.h)
 # Preserve raw output: page placement and cross-module call resolution run together.
 C_RAW     = $(patsubst %.c,$(BUILD_DIR)/c/%.asm,$(C_SOURCES))
 
-.PHONY: test-cc test-cc-build test-sgb-ui sgb-kernel test-sgb-kernel test-sgb-client test-sgb-map test-overlays test-sgb-host test-geometry all code modules assemble run assets clean sgb-hello test-sgb-hello sgb-bench test-sgb-bench test-sgb-bench-timeout sgb-handoff test-sgb-handoff sgb-protocol test-sgb-protocol sgb-budget
+.PHONY: test-cc test-cc-build test-sgb-ui sgb-kernel test-sgb-kernel test-sgb-client test-sgb-map test-sgb-tiles test-overlays test-sgb-host test-geometry all code modules assemble run assets clean sgb-hello test-sgb-hello sgb-bench test-sgb-bench test-sgb-bench-timeout sgb-handoff test-sgb-handoff sgb-protocol test-sgb-protocol sgb-budget
 
 all: clean assets assemble run
 
@@ -44,6 +44,9 @@ test-sgb-client:
 
 test-sgb-map:
 	bash tests/run_sgb_map.sh
+
+test-sgb-tiles:
+	bash tests/run_sgb_tiles.sh
 	bash tests/run_sgb_map_kernel.sh
 
 test-overlays:

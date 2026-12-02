@@ -8,6 +8,7 @@
 #include <cstring>
 #include <fstream>
 #include <functional>
+#include <initializer_list>
 #include <iterator>
 #include <map>
 #include <string>
@@ -118,6 +119,13 @@ static std::string Card(unsigned theme) {
         "\n"
         "Message: DB \"Hello!\", 0\n");
     Write(root + "/font.tiles", Read(std::string(repo) + "/img/ui_font.tiles"));
+    // Beisbol (the sibling ../beisbol): its demo ROM for file info, the Overworld map and what it builds from
+    std::string beisbol = std::string(repo) + "/../beisbol/beisbolgb";
+    Write(root + "/BEISBOL_DEMO.gbc", Read(beisbol + "/bin/BEISBOL_DEMO.gbc"));
+    Write(root + "/GBCSYS/MAPVIEW.INC", Read(std::string(modules) + "/../MAPVIEW.INC"));
+    for (const char* dir : {"/Beisbol", "/Beisbol/maps", "/Beisbol/img", "/Beisbol/img/maps"}) mkdir((root + dir).c_str(), 0700);
+    for (const char* name : {"maps/Overworld.gbmap", "maps/map_stamps.gbstamp", "img/ui_font.tiles", "img/maps/overworld.tiles"})
+        Write(root + "/Beisbol/" + name, Read(beisbol + "/" + name));
     std::vector<u8> mod = Read(std::string(modules) + "/HEXVIEW.MOD"); mod.resize(512);
     Write(root + "/module.bin", mod);
     return root;
@@ -171,6 +179,17 @@ struct Shot {
             Frames(wait+180);
         } else { core.KeyPressed(key); Frames(4); core.KeyReleased(key); Frames(wait); }
     }
+    // keys held for frames (B runs in the map view)
+    void Hold(std::initializer_list<Gameboy_Keys> keys, unsigned frames) {
+        if (sgb) {
+            auto host=core.GetSGB()->GetFatPakHost(); unsigned bits=0;
+            for (Gameboy_Keys key : keys) bits|=((unsigned(key)&15)<<4)|(unsigned(key)>>4);
+            if (!host->Inject(9,bits,bits)) Fail("SGB pad input");
+            Frames(frames);
+            if (!host->Inject(9,0,0)) Fail("SGB pad input");
+        } else { for (Gameboy_Keys key : keys) core.KeyPressed(key); Frames(frames); for (Gameboy_Keys key : keys) core.KeyReleased(key); }
+        Frames(sgb ? 300 : 60);
+    }
     void Key(u8 code, bool extended = false) {
         if (extended) core.QueuePS2KeyboardScanCode(0xE0);
         core.QueuePS2KeyboardScanCode(code); Frames(4);
@@ -198,6 +217,17 @@ struct Shot {
         Fail(("can't find " + name).c_str());
     }
     void Open(const std::string& name, unsigned wait = 240) { Select(name); Pad(A_Key, wait); }
+    // a map: built on the device the first time (ASM.MOD and LINK.MOD), then on the BG map or the SNES's
+    void Map(const std::string& name) {
+        Open(name, 60);
+        for (unsigned i = 0; i < 100; ++i) {
+            if (sgb ? core.GetSGB()->GetFatPakHost()->GetModel().mapMode != 0 : memory->Read(syms.at("_render_background")) != 0) {
+                Frames(sgb ? 600 : 120); return;
+            }
+            Frames(600);
+        }
+        Fail(("map " + name + " didn't show").c_str());
+    }
     void Save(const std::string& name) {
         Frames(sgb ? 240 : 30);
         if (sgb) {
@@ -223,13 +253,14 @@ int main(int argc, char** argv) {
     const char* only = getenv("FATPAK_SHOTS_THEMES"); // set: just the theme gallery
     if (!only || !*only) for (Mode mode : {GBC, DMG, SGB, SGB512}) {
         { Shot s(mode); s.Select("Welcome.md"); s.Save("browser"); }
-        { Shot s(mode); s.Select("hello.asm"); s.Pad(Select_Key, 240); s.Save("info"); }
+        { Shot s(mode); s.Select("BEISBOL_DEMO.gbc"); s.Pad(Select_Key, 240); s.Save("info"); }
         { Shot s(mode); s.Open("Welcome.md"); s.Save("markdown");
           s.Pad(Select_Key, 120); s.Save("keyboard"); s.Pad(Select_Key, 60);
           s.Pad(Start_Key, 120); s.Save("menu"); }
         { Shot s(mode); s.Open("hello.asm"); s.Save("assembly"); }
         { Shot s(mode); s.Open("module.bin", 300); s.Pad(Right_Key, 30); s.Pad(Down_Key, 60); s.Save("hex"); }
         { Shot s(mode); s.Open("font.tiles", 300); s.Pad(Right_Key, 120); s.Save("tiles"); }
+        { Shot s(mode); s.Open("Beisbol"); s.Open("maps"); s.Map("Overworld.gbmap"); s.Hold({Right_Key, B_Key}, 50); s.Save("map"); }
     }
     for (unsigned theme = 0; theme < Themes().size(); ++theme) { // the keyboard with the menu over it
         Shot s(GBC, theme); s.Open("Welcome.md"); s.Pad(Select_Key, 120); s.Pad(Start_Key, 120);

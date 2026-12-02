@@ -60,7 +60,7 @@
 
 # Tile Viewer
 
-- SGB fullscreen doesn't work (it sends raw rows).
+- SGB fullscreen (the SNES's map): try it on hardware.
 - FULL SCREEN doesn't hide its bars.
 - The menu after Start redraws the page.
 

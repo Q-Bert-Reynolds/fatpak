@@ -28,8 +28,10 @@ emu.addEventCallback(function(cpu)
  frame=frame+1
  local page=emu.read(0xc111,emu.memType.gameboyMemory)
  local dirty=emu.read(symbols._scroll_pending,emu.memType.snesWorkRam)~=0
+ -- under a map (a module's background) the text rows wait for it to close: only the overlay's are drawn
+ local map=emu.read(symbols._map_mode,emu.memType.snesWorkRam)~=0
  for i=0,27 do
-  if emu.read(symbols._dirty+i,emu.memType.snesWorkRam)~=0 or
+  if (not map and emu.read(symbols._dirty+i,emu.memType.snesWorkRam)~=0) or
      emu.read(symbols._overlay_dirty+i,emu.memType.snesWorkRam)~=0 then dirty=true end
  end
  if page~=at or dirty then at=page;stable=0 else stable=stable+1 end

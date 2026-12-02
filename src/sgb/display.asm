@@ -913,6 +913,8 @@ FsBackground:
   ld a, 1 ; 512x448 text gives way to 256x224's (TEXT 0, 28 rows) while the map is open
   call _SGBCellsMap
   call FsSendExt
+  ld a, $FF ; MAP_SCROLL sent even if unchanged: it puts BG1 where the map is (the first one's no glide),
+  ldh [fs_map_y+1], a ; not where the text left it (512x448's character text leaves it 256 lines down)
   pop de
   pop bc
 .mode
