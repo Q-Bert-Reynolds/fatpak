@@ -585,6 +585,12 @@ static void CaretUI(const char* image, const char* symbols, const char* data, bo
     expect("XY dog XY\nXY\n","Ctrl+V gives each the clipboard's next line");
     key(0x81,0,20);
     Check(!Byte(s,"_selecting") && !sprite(4),"a plain arrow drops them");
+    s.memory->Write(s.syms.at("_cursor"),0); s.memory->Write(s.syms.at("_cursor")+1,0);
+    Check(next() && next() && Byte(s,"_carets")==1 && s.word("_anchor")==7,"XY, then the next one kept");
+    s.memory->Write(s.syms.at("_anchor"),2); // the selection up to the kept one (as an Alt+drag can): [2, 9) and [0, 2)
+    key('Q');
+    expect("Q\nXY\n","touching selections are merged: their text replaced once (not QQ)");
+    Check(!Byte(s,"_carets") && s.word("_cursor")==1,"one caret after it");
     printf("%s multiple selections: Ctrl+D, typing, carets, Backspace, undo, cut and paste passed\n",model); fflush(stdout);
 }
 static void CaptureUI(const char* image, const char* symbols, const char* data, bool color) {

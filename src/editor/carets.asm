@@ -234,11 +234,82 @@ CaretFound:
   ld a, c
   jp CaretRemove
 
-;the selection into the table (caret_primary), caret_count its entries, caret_index and caret_shift 0
+;the selection into the table (caret_primary), the entries that overlap or touch merged (each edit then acts on
+;its text once; the selection is its merged entry), caret_count its entries, caret_index and caret_shift 0
 CaretAll:
   call CaretSelection
   call CaretInsert
   ld [caret_primary], a
+  xor a, a
+.merge;a = an entry, merged with the next while they overlap
+  ld [caret_index], a
+  inc a
+  ld hl, _carets
+  cp a, [hl]
+  jr nc, .merged
+  dec a
+  call CaretAt
+  inc hl
+  inc hl
+  ld a, [hli];bc = its end
+  ld c, a
+  ld a, [hli]
+  ld b, a
+  ld a, [hli];de = the next's start
+  ld e, a
+  ld d, [hl]
+  ld a, c
+  sub a, e
+  ld a, b
+  sbc a, d
+  jr c, .apart
+  inc hl
+  ld a, [hli];de = the next's end, the merged one's if it's further
+  ld e, a
+  ld d, [hl]
+  ld a, c
+  sub a, e
+  ld a, b
+  sbc a, d
+  jr nc, .take
+  ld a, [caret_index]
+  call CaretAt
+  inc hl
+  inc hl
+  call ColPut
+.take
+  ld a, [caret_index];the next taken out: the selection's (or one after it) moves down one
+  inc a
+  ld hl, caret_primary
+  cp a, [hl]
+  jr z, .down
+  jr nc, .remove
+.down
+  dec [hl]
+.remove
+  call CaretRemove
+  ld a, [caret_index]
+  jr .merge
+.apart
+  ld a, [caret_index]
+  inc a
+  jr .merge
+.merged
+  ld a, [caret_primary];the selection: its merged entry
+  call CaretAt
+  ld a, [hli]
+  ld e, a
+  ld a, [hli]
+  ld d, a
+  push hl
+  ld hl, _anchor
+  call ColPut
+  pop hl
+  ld a, [hli]
+  ld d, [hl]
+  ld e, a
+  ld hl, _cursor
+  call ColPut
   ld a, [_carets]
   ld [caret_count], a
   xor a, a

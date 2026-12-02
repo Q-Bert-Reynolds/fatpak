@@ -141,6 +141,9 @@ bytes of FIXED (bank 1). As `BROWSER.MOD` most of that comes back. Design:
   into its mask (`RenderSelectionMask`, the box's mask as scratch) and keeps a hash of them in `block_sel`
   (`$FF`, hash) so the row is drawn again only when they change. `_ColumnEdit` moved to page 4 for FIXED's room.
   More than 5 extra spans on screen: the rest aren't drawn. SGB fullscreen sends only `render_sel`.
-- Left: Alt+drag over a kept one doesn't merge them (overlapping entries; edits act on each); carets don't show in SGB fullscreen (the SNES side draws only the cursor) and don't blink;
+- **Overlaps (2026-12-01)**: `CaretAll` (before each edit and copy) merges the table's entries that overlap or
+  touch, the selection's included (an Alt+drag over a kept one, a caret at a selection's edge): each piece of text
+  is edited once. The selection becomes its merged entry, anchor at its start (a backward one turns forward).
+- Left: carets don't show in SGB fullscreen (the SNES side draws only the cursor) and don't blink;
   Enter at the carets does nothing (as in a column); large documents' window moves aren't handled (a window
   move drops the selection: `selecting` 0).
