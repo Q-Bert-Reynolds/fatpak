@@ -187,11 +187,11 @@ undo or unsaved large-file edits.
   `--no-peep --peep-file peephole.def` (plain output stores through a stale
   `hl`). SDCC also clobbered `hl` reading a `signed char` global (see
   `RenderAfterEdit`). When C misbehaves, read the generated asm.
-- **Allocator effort:** `fatfs.c` builds with `--max-allocs-per-node 25000` (the Makefile's
-  `SDCC_EXTRA`): 2.4 KB smaller, about 2 minutes slower (2026-11-21). The Makefile's `ALLOC_HARDER`
-  files do too (~0.9 KB, about a minute; 2026-12-02), and a module with `"allocs"` in `modules.json`
-  (BROWSER.MOD 934 bytes smaller, MAPVIEW.MOD 244). `fatfs.c` at 50000 would save ~0.7 KB more
-  (4.5 minutes), at 100000 ~1.2 KB (9.5 minutes).
+- **Allocator effort:** `fatfs.c` builds with `--max-allocs-per-node 100000` (the Makefile's
+  `SDCC_EXTRA`): about 3.6 KB smaller than the default, 9 minutes to compile, so it includes nothing that changes
+  often (not `strings.h`: `str_hash` in `src/strings.asm`; `CrashLog`'s caller shows its message). The Makefile's
+  `ALLOC_HARDER` files use 25000 (~0.9 KB, about a minute; 2026-12-02), and so does a module with `"allocs"` in
+  `modules.json` (BROWSER.MOD 934 bytes smaller, MAPVIEW.MOD 244).
 - **FatFs trimmed for FatPak:** `FATPAK_LDST_ASM` (`ld_16`, `ld_32`, `st_16`, `st_32` in asm: ~200 bytes of
   ROM0) and `FATPAK_LATIN_UPPER` (`ff_wtoupper` for Latin-1 only: its 686 bytes of Unicode tables were
   ROM0, and only long-name matching uses it with code page 850) in `lib/ff.c` and `lib/ffunicode.c`.

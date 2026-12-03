@@ -10,7 +10,6 @@
 #include "lib/ffunicode.c"
 #include "../constants.h"
 #include "../browser/paths.h"
-#include "../strings.h"
 
 typedef char check_name_size[FS_NAME_SIZE == FF_LFN_BUF + 1 ? 1 : -1];
 
@@ -506,6 +505,7 @@ unsigned char fs_LoadData(const char* path) {
 }
 
 extern unsigned int lang_count; // src/strings.asm
+extern const unsigned int str_hash; // src/strings.asm: STR_HASH (strings.h would recompile this for every string)
 // copies a language (scripts/strings.py) from block first of the file to PSRAM at LANG_BLOCK and
 // sets lang_count, returns an FRESULT: FR_INVALID_OBJECT if it isn't one for these strings (nothing
 // is changed then). If it fails after that lang_count is 0, and the caller loads another
@@ -518,7 +518,7 @@ unsigned char fs_LoadLanguage(const char* path, unsigned char first) {
   result = f_lseek(&file, (DWORD)first << 9);
   if (!result) result = f_read(&file, buffer, 512, &count);
   if (!result && (count != 512 || memcmp(buffer, "FPKL", 4) || buffer[4] != LANG_VERSION ||
-                  ld_16(buffer + 5) != STR_HASH)) result = FR_INVALID_OBJECT;
+                  ld_16(buffer + 5) != str_hash)) result = FR_INVALID_OBJECT;
   if (!result) {
     strings = ld_16(buffer + 7);
     lang_count = 0;
@@ -2492,11 +2492,10 @@ unsigned char fs_WriteImage(const char* path, UINT blocks) {
   SetWindowBlock(TB_PSRAM_HIGH << 8);
   closed = f_close(&save_file); return result ? result : closed;
 }
-extern void ShowFailure(unsigned int text); // src/modules/runtime.c
 unsigned char fs_AppendText(const char* path, const char* text, UINT n);
 // ModulePanic's record (src/modules/runtime.c's ShowModuleRestart copies it to buffer + 400: MF, the code, the module, its page, SP, the
 // stack's top 16 bytes) as a line of /GBCSYS/CRASH.LOG, for a PC to name the addresses (bin/GBCOS.sym,
-// build/modules/<name>/module.sym: the page is the bank), then the message
+// build/modules/<name>/module.sym: the page is the bank); the caller shows the message (no strings.h here)
 static char* Hex(char* t, unsigned char b) {
   static const char digits[] = "0123456789ABCDEF";
   *t++ = digits[b >> 4];
@@ -2513,7 +2512,6 @@ void CrashLog(void) {
   for (i = 8; i < 24; i += 2) { *t++ = ' '; t = Hex(Hex(t, r[i + 1]), r[i]); } // its words
   *t++ = '\n';
   fs_AppendText(path, (const char*)buffer, (unsigned int)(t - (char*)buffer));
-  ShowFailure(r[2] == 0xFE ? S_MODULE_CRASHED : S_RESTORE_FAILED);
 }
 
 // n bytes of text (in WRAM) at the end of path (made if it isn't there): /GBCSYS/CRASH.LOG; an FRESULT

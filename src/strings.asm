@@ -15,6 +15,11 @@ _str_text:: DS LANG_MAX + 1;Str's copy, until the next Str
 ASSERT LOW(LANG_BLOCK + LANG_TABLE) + LANG_BLOCKS <= $FF && HIGH(LANG_BLOCK) == HIGH(LANG_BLOCK + LANG_BLOCKS - 1)
 ASSERT LANG_BLOCK >= $3C00 + $A4 && LANG_BLOCK + LANG_BLOCKS <= MODULE_STAGE5;past the snapshot staging
 
+SECTION "Strings Hash", ROM0
+;C: the strings' hash (STR_HASH, scripts/strings.py), which a language file has to match (fs_LoadLanguage): read
+;here, not from strings.h, so FatFs doesn't recompile when the strings change
+_str_hash:: DW STR_HASH
+
 SECTION "Strings Code", ROM0
 ; char* PutNumber(char* dest, unsigned long n): n's decimal digits at dest, without a
 ; terminator; returns the address after them. dest in de, n on the stack (popped here).

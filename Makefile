@@ -108,8 +108,9 @@ STRINGS_INPUTS = data/strings/strings.csv $(wildcard data/help/*.txt) scripts/st
 $(SRC_DIR)/strings.h: $(STRINGS_INPUTS)
 	$(PYTHON) scripts/strings.py
 
-# FatFs: SDCC's allocator tries harder (2.4 KB smaller, about 2 minutes slower to build)
-$(BUILD_DIR)/c/src/fatfs/fatfs.asm: SDCC_EXTRA = --max-allocs-per-node 25000
+# FatFs: SDCC's allocator tries much harder (3.6 KB smaller than the default; about 9.5 minutes to build, so it
+# includes nothing that changes often: not strings.h, src/strings.asm's str_hash instead)
+$(BUILD_DIR)/c/src/fatfs/fatfs.asm: SDCC_EXTRA = --max-allocs-per-node 100000
 # and where it pays (about 900 bytes over these, measured 2026-12-02; paths.c and the rest gain nothing or grow)
 ALLOC_HARDER = browser/browser editor/build modules/runtime editor/document ui/footer ui/screen ui/theme rtc/rtc \
 	overlays/overlay editor/osk editor/undo

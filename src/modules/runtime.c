@@ -152,7 +152,9 @@ void ShowModuleRestart(void) {
     w[0] = 0;
   }
   SetWindowBlock(saved);
-  if (found) CrashLog();
+  if (!found) return;
+  CrashLog();
+  ShowFailure(((unsigned char*)&module_fail)[0] == 0xFE ? S_MODULE_CRASHED : S_RESTORE_FAILED); // (its code: FE an RST $38)
 }
 
 

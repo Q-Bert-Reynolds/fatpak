@@ -285,3 +285,4 @@ DEF S_REPLACE_ALL EQU 282
 DEF S_FIND_PATH EQU 283
 DEF S_BROWSER_PATH EQU 284
 DEF S_NAME_PATH EQU 285
+DEF STR_HASH EQU $6385;a language file must have it (src/strings.asm's str_hash)

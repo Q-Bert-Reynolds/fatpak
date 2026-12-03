@@ -169,6 +169,7 @@ def header(languages, strings):
 def asm_header(strings):
     lines = ['; Generated from data/strings/strings.csv by scripts/strings.py: S_* for PutStr and Str']
     lines += [f'DEF S_{key} EQU {i}' for i, (key, _, _) in enumerate(strings)]
+    lines.append(f'DEF STR_HASH EQU ${key_hash(strings):04X};a language file must have it (src/strings.asm\'s str_hash)')
     return '\n'.join(lines) + '\n'
 
 
