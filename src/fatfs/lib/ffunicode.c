@@ -10777,6 +10777,21 @@ WCHAR ff_oem2uni (	/* Returns Unicode character in UTF-16, zero on error */
 /* API: Unicode Up-case Conversion                                        */
 /*------------------------------------------------------------------------*/
 
+#ifdef FATPAK_LATIN_UPPER
+/* FatPak: names reach FatFs in code page 850 (Latin-1 and a few symbols), so only Basic Latin and Latin-1
+   are up-converted (cmp_lfn's long-name match: short names use ExCvt). The full tables below cost 686 bytes
+   of ROM0 and only ever told apart letters that FatPak can't name. */
+DWORD ff_wtoupper (	/* Returns up-converted code point */
+	DWORD uni		/* Unicode code point to be up-converted (below U+10000 without exFAT) */
+)
+{
+	WORD c = (WORD)uni;
+
+	if ((c >= 'a' && c <= 'z') || (c >= 0xE0 && c <= 0xFE && c != 0xF7)) return c - 0x20;
+	if (c == 0xFF) return 0x178;
+	return uni;
+}
+#else
 DWORD ff_wtoupper (	/* Returns up-converted code point */
 	DWORD uni		/* Unicode code point to be up-converted */
 )
@@ -10904,5 +10919,6 @@ DWORD ff_wtoupper (	/* Returns up-converted code point */
 
 	return uni;
 }
+#endif
 
 #endif /* #if FF_USE_LFN */

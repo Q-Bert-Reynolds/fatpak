@@ -4,7 +4,9 @@
 // NOTE: no static initializers (_GSINIT doesn't run)
 #include "fatfs.h"
 #include "../rtc/rtc.h"
+#define FATPAK_LDST_ASM // ld_16, ld_32, st_16, st_32 in asm (lib/ff.c)
 #include "lib/ff.c"
+#define FATPAK_LATIN_UPPER // ff_wtoupper for code page 850's letters only (lib/ffunicode.c)
 #include "lib/ffunicode.c"
 #include "../constants.h"
 #include "../browser/paths.h"

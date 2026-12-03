@@ -287,13 +287,16 @@ def assembly(raws, allowed, raws2=None, raws3=None, raws4=None, raws5=None):
     return '\n'.join(lines) + '\n', referenced & set(allowed)
 
 
-def compile_sources(work, sources):
+def compile_sources(work, sources, allocs=None):
+    """allocs: the manifest's "allocs", SDCC's --max-allocs-per-node (a full module: a harder register
+    allocation, often hundreds of bytes smaller, at a minute or two more to build)"""
     PEEPHOLE.parent.mkdir(parents=True, exist_ok=True)
     write_if_changed(PEEPHOLE, (ROOT / 'peephole.def').read_text() + (ROOT / 'modules/peephole_jr.def').read_text())
     raws = []
     for source in sources:
         raw = work / (Path(source).stem + '.raw.asm')
-        subprocess.run(SDCC + [str(ROOT / 'modules' / source), '-o', str(raw)], check=True, cwd=ROOT)
+        extra = ['--max-allocs-per-node', str(allocs)] if allocs else []
+        subprocess.run(SDCC + extra + [str(ROOT / 'modules' / source), '-o', str(raw)], check=True, cwd=ROOT)
         # SDCC numbers each file's literals from ___str_0: a module of several files needs them apart
         stem = re.sub(r'\W', '_', Path(source).stem)
         raws.append(re.sub(r'(?<![\w.])(_{2,3}str_)(\d+)\b', lambda m: m[1] + stem + '_' + m[2], raw.read_text()))
@@ -331,7 +334,7 @@ def build_module(module, versions):
     work = OUTPUT / name
     work.mkdir(parents=True, exist_ok=True)
     keys = ['sources', 'sources2', 'sources3', 'sources4', 'sources5']
-    groups = [compile_sources(work, module[key]) if key in module else None for key in keys]
+    groups = [compile_sources(work, module[key], module.get('allocs')) if key in module else None for key in keys]
     wide = groups[1] is not None
     text, used = assembly(*groups[:1], versions, *groups[1:])
     (work / 'module.asm').write_text(text)

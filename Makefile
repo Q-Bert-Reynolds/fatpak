@@ -113,6 +113,10 @@ $(SRC_DIR)/strings.h: $(STRINGS_INPUTS)
 
 # FatFs: SDCC's allocator tries harder (2.4 KB smaller, about 2 minutes slower to build)
 $(BUILD_DIR)/c/src/fatfs/fatfs.asm: SDCC_EXTRA = --max-allocs-per-node 25000
+# and where it pays (about 900 bytes over these, measured 2026-12-02; paths.c and the rest gain nothing or grow)
+ALLOC_HARDER = browser/browser editor/build modules/runtime editor/document ui/footer ui/screen ui/theme rtc/rtc \
+	overlays/overlay editor/osk editor/undo
+$(ALLOC_HARDER:%=$(BUILD_DIR)/c/src/%.asm): SDCC_EXTRA = --max-allocs-per-node 25000
 
 $(BUILD_DIR)/c/%.asm: %.c $(C_HEADERS) $(SRC_DIR)/strings.h $(C_LIBS) $(MODULE_HEADERS) $(wildcard modules/*.h modules/*/*.h)
 	@mkdir -p $(dir $@)

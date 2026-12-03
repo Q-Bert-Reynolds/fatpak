@@ -619,6 +619,39 @@ static const BYTE DbcTbl[] = MKCVTBL(TBL_DC, FF_CODE_PAGE);
 /* Load/Store multi-byte word in the FAT structure                       */
 /*-----------------------------------------------------------------------*/
 
+#ifdef FATPAK_LDST_ASM
+/* FatPak: SDCC's sm83 code for these was 149 (ld_32) and 71 (st_32) bytes of ROM0. sdcccall(1): ptr in de,
+   val in bc (st_16) or on the stack (st_32, which pops it), a WORD returned in bc, a DWORD in debc */
+static WORD ld_16 (const BYTE* ptr) __naked
+{
+	(void)ptr;
+	__asm
+	ld a, [de]
+	ld c, a
+	inc de
+	ld a, [de]
+	ld b, a
+	ret
+	__endasm;
+}
+
+static DWORD ld_32 (const BYTE* ptr) __naked
+{
+	(void)ptr;
+	__asm
+	ld h, d
+	ld l, e
+	ld a, [hl+]
+	ld c, a
+	ld a, [hl+]
+	ld b, a
+	ld a, [hl+]
+	ld e, a
+	ld d, [hl]
+	ret
+	__endasm;
+}
+#else
 static WORD ld_16 (const BYTE* ptr)	/*	 Load a 2-byte little-endian word */
 {
 	WORD rv;
@@ -638,6 +671,7 @@ static DWORD ld_32 (const BYTE* ptr)	/* Load a 4-byte little-endian word */
 	rv = rv << 8 | ptr[0];
 	return rv;
 }
+#endif
 
 #if FF_FS_EXFAT
 static QWORD ld_64 (const BYTE* ptr)	/* Load an 8-byte little-endian word */
@@ -657,6 +691,38 @@ static QWORD ld_64 (const BYTE* ptr)	/* Load an 8-byte little-endian word */
 #endif
 
 #if !FF_FS_READONLY
+#ifdef FATPAK_LDST_ASM
+static void st_16 (BYTE* ptr, WORD val) __naked
+{
+	(void)ptr; (void)val;
+	__asm
+	ld a, c
+	ld [de], a
+	inc de
+	ld a, b
+	ld [de], a
+	ret
+	__endasm;
+}
+
+static void st_32 (BYTE* ptr, DWORD val) __naked
+{
+	(void)ptr; (void)val;
+	__asm
+	ld hl, sp+2
+	ld b, 4
+.byte:
+	ld a, [hl+]
+	ld [de], a
+	inc de
+	dec b
+	jr nz, .byte
+	pop hl
+	add sp, 4
+	jp hl
+	__endasm;
+}
+#else
 static void st_16 (BYTE* ptr, WORD val)	/* Store a 2-byte word in little-endian */
 {
 	*ptr++ = (BYTE)val; val >>= 8;
@@ -670,6 +736,7 @@ static void st_32 (BYTE* ptr, DWORD val)	/* Store a 4-byte word in little-endian
 	*ptr++ = (BYTE)val; val >>= 8;
 	*ptr++ = (BYTE)val;
 }
+#endif
 
 #if FF_FS_EXFAT
 static void st_64 (BYTE* ptr, QWORD val)	/* Store an 8-byte word in little-endian */
