@@ -23,14 +23,15 @@ SUB_PASTE,item,,PASTE,PEGAR
 SUB_SELECT_ALL,item,,SELECT ALL,SELECCIONAR TODO
 SUB_FIND,item,,FIND,BUSCAR
 SUB_REPLACE,item,,REPLACE,REEMPLAZAR
-SUB_LINE_WRAP,item,"editor SETTINGS: these 8, then RESOLUTION on SGB",LINE WRAP,AJUSTE DE LÍNEA
-SUB_FULL_SCREEN,item,"browser and viewer SETTINGS: these 7, then RESOLUTION on SGB",FULL SCREEN,PANTALLA COMPLETA
+SUB_LINE_WRAP,item,"editor SETTINGS: these 9, then RESOLUTION on SGB",LINE WRAP,AJUSTE DE LÍNEA
+SUB_FULL_SCREEN,item,"browser and viewer SETTINGS: these 8, then RESOLUTION on SGB",FULL SCREEN,PANTALLA COMPLETA
 SUB_THEME,item,,THEME,TEMA
 SUB_LANGUAGE,item,,LANGUAGE,IDIOMA
 SUB_CLOCK,item,,CLOCK,RELOJ
 SUB_KEYBOARD,item,,KEYBOARD,TECLADO
 SUB_FONT,item,,FONT,FUENTE
 SUB_HIDDEN,item,"dotfiles and files with the hidden attribute in the browser",HIDDEN FILES,ARCHIVOS OCULTOS
+SUB_SORT,item,the browser's order,SORT,ORDENAR
 SUB_RESOLUTION,item,SGB only,RESOLUTION,RESOLUCIÓN
 SUB_KEYBOARD_TEST,item,keyboard submenu,TEST,PRUEBA
 FILE_OPEN,item,browser FILE: these 5 in order,OPEN,ABRIR
@@ -231,6 +232,11 @@ CC_PASS,box,"compile progress: CC's pass, 1 to 3, above the file and line",Compi
 MODULE_CRASHED,bar,"a module crashed before the last restart (operation:block, FE: an RST $38); /GBCSYS/CRASH.LOG has the details",CRASH LOGGED {}:{},FALLO ANOTADO {}:{}
 HIDDEN_HIDE,item,"HIDDEN FILES: these 2 in order",HIDE,OCULTAR
 HIDDEN_SHOW,item,,SHOW,MOSTRAR
+SORT_NONE,item,"SORT: these 5 in order (SORT_* in src/constants.h); NONE is the folder's own order",NONE,NINGUNO
+SORT_NAME,item,,NAME,NOMBRE
+SORT_CREATED,item,,CREATED,CREACIÓN
+SORT_ACCESSED,item,,ACCESSED,ACCESO
+SORT_MODIFIED,item,,MODIFIED,MODIFICACIÓN
 THEME_HEADER,bar,"the theme editor's header: the theme's name, * if it's edited",Theme: {},Tema: {}
 THEME_E_TEXT,row,"theme entries: these 16 in STYLE_* order, then the header and footer's (THEME_BARS); each is drawn in its look",Text,Texto
 THEME_E_BOLD,row,,Bold,Negrita

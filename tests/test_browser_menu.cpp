@@ -9,6 +9,8 @@
 #include <string>
 #include <vector>
 #include <sys/stat.h>
+#include <sys/time.h>
+#include <ctime>
 #include <unistd.h>
 #include <dirent.h>
 #include "GearboyCore.h"
@@ -305,7 +307,7 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     menu();pad(Down_Key);pad(A_Key);pad(Down_Key);pad(Down_Key);pad(A_Key); // Paste
     Check(Read(root+"/GBCSYS/a")==std::vector<u8>({'h','i','\n'}),"browser clipboard pastes in another directory");
     menu();pad(Down_Key);pad(Down_Key);pad(A_Key);
-    Check(byte("_render_box_rows")==9,"browser has seven settings");
+    Check(byte("_render_box_rows")==10,"browser has eight settings");
     Check(Text(memory,syms.at("tile_buffer")+20*40+100)==" FONT","font is a browser setting");
     Check(Text(memory,syms.at("tile_buffer")+20*40)==" FULL SCREEN","full screen is a browser setting");
     Check(Text(memory,syms.at("tile_buffer")+20*40+20)==" THEME","theme is a browser setting");
@@ -322,7 +324,7 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     pad(B_Key);settle();Check(byte("_render_box_top")==255,"B exits clock settings as advertised");
     // SETTINGS > LANGUAGE: Spanish from /GBCSYS/LANG/ES.DAT, then English again
     menu();pad(Down_Key);pad(Down_Key);pad(A_Key);pad(Down_Key);pad(Down_Key);pad(A_Key);
-    Check(Text(memory,syms.at("tile_buffer")+20*40)==" ENGLISH" && Text(memory,syms.at("tile_buffer")+20*40+20)==" ESPA\xD1OL","LANGUAGE lists each language in its own");
+    Check(Text(memory,syms.at("tile_buffer")+20*40)=="\rENGLISH" && Text(memory,syms.at("tile_buffer")+20*40+20)=="\x9D" "ESPA\xD1OL","LANGUAGE lists each language in its own, the current one marked");
     pad(Down_Key);pad(A_Key);Frames(core,120);
     Check(byte("_language")==1 && row(19).find("Abrir")!=std::string::npos,"Spanish browser footer");
     pad(Start_Key);Check(Text(memory,syms.at("tile_buffer")+20*40)==" ARCHIVO" && Text(memory,syms.at("tile_buffer")+20*40+80)==" REINICIAR","Spanish browser menu");
@@ -333,7 +335,7 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     Check(byte("_language")==0 && row(19).find("Open")!=std::string::npos,"back to English");
     menu();pad(Down_Key);pad(Down_Key);pad(A_Key);
     pad(Down_Key);pad(Down_Key);pad(Down_Key);pad(Down_Key);pad(A_Key); // KEYBOARD
-    Check(byte("_render_box_rows")==6 && Text(memory,syms.at("tile_buffer")+20*40+60)=="TEST","keyboard submenu contains TEST");
+    Check(byte("_render_box_rows")==6 && Text(memory,syms.at("tile_buffer")+20*40+60)=="\x9D" "TEST","keyboard submenu contains TEST");
     pad(Down_Key);pad(Down_Key);pad(A_Key);Frames(core,180);Check(row(0)=="KEYBOARD TEST","keyboard submenu launches test");pad(B_Key);
     Check(byte("_render_text")==0 && byte("_tb_rows")==16 && byte("_bars")==1,"settings restore browser layout");
     menu();pad(Down_Key);pad(Down_Key);pad(Down_Key);pad(A_Key); // HELP.MOD: wait for its page
@@ -356,7 +358,7 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     Check(byte("_render_text")==1,"opening a file goes to the editor");
     const unsigned len0=memory->Read(syms.at("tb_len"));
     menu();pad(Down_Key);pad(Down_Key);pad(A_Key);
-    Check(byte("_render_box_rows")==10,"editor has eight settings");
+    Check(byte("_render_box_rows")==11,"editor has nine settings");
     Check(Text(memory,syms.at("tile_buffer")+20*40)==" LINE WRAP","line wrap is an editor setting");
     Check(Text(memory,syms.at("tile_buffer")+20*40+20)==" FULL SCREEN","full screen is an editor setting");
     Check(Text(memory,syms.at("tile_buffer")+20*40+40)==" THEME","theme is an editor setting");
@@ -364,7 +366,7 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     // SETTINGS > FONT > 8X8 TILES: the document in the mono font, a character an 8 pixel cell
     for(unsigned i=0;i<6;++i)pad(Down_Key);
     Check(Text(memory,syms.at("tile_buffer")+20*40+120)==" FONT","font is an editor setting");
-    pad(A_Key);Check(Text(memory,syms.at("tile_buffer")+20*40)==" STANDARD" && Text(memory,syms.at("tile_buffer")+20*40+20)==" 8X8 TILES","FONT: STANDARD, 8X8 TILES");
+    pad(A_Key);Check(Text(memory,syms.at("tile_buffer")+20*40)=="\rSTANDARD" && Text(memory,syms.at("tile_buffer")+20*40+20)=="\x9D" "8X8 TILES","FONT: STANDARD (marked), 8X8 TILES");
     pad(Down_Key);pad(A_Key);Frames(core,60);
     Check(byte("_font_tiles")==1 && byte("_font")==0 && memory->Read(syms.at("_font_widths")+'a')==8,"8X8 TILES: the mono font, 8 pixels a character");
     menu();pad(Down_Key);pad(Down_Key);pad(A_Key);for(unsigned i=0;i<6;++i)pad(Down_Key);pad(A_Key);
@@ -582,7 +584,7 @@ static void Theme(const char* image,const char* symbols,const char* data,bool co
         auto look=[&](unsigned s){return memory->Read(syms.at("_style_looks")+s);};
         Check(light(core) && look(9)==keyword_look,"the built-in light theme at first");
         pad(Start_Key);pad(Down_Key);pad(Down_Key);pad(A_Key);
-        Check(line(0)==" FULL SCREEN" && byte("_render_box_rows")==9,"full screen is the browser's first setting");
+        Check(line(0)==" FULL SCREEN" && byte("_render_box_rows")==10,"full screen is the browser's first setting");
         pad(Down_Key);pad(A_Key);
         for(unsigned w=0;row(0)!=" Theme: < Light >" && w<300;++w)Frames(core,1);Frames(core,30);
         Check(row(0)==" Theme: < Light >" && row(18).find("Theme: Light")!=std::string::npos,"THEME opens the editor on the theme in use");
@@ -1057,7 +1059,9 @@ static void HiddenFiles(const char* image,const char* symbols,const char* data,b
     auto line=[&](unsigned n){return Text(memory,syms.at("tile_buffer")+20*40+n*20);};
     auto hidden=[&](){pad(Start_Key);pad(Down_Key);pad(Down_Key);pad(A_Key);for(unsigned i=0;i<6;++i)pad(Down_Key);
         Check(line(6)==" HIDDEN FILES","HIDDEN FILES follows FONT in the browser's SETTINGS");pad(A_Key);
-        Check(line(0)==" HIDE" && line(1)==" SHOW" && byte("_render_box_rows")==4,"HIDDEN FILES: HIDE, SHOW");};
+        unsigned on=byte("_show_hidden");
+        Check(line(0).substr(1)=="HIDE" && line(1).substr(1)=="SHOW" && line(on)[0]=='\r' && line(1-on)[0]=='\x9D' &&
+            byte("_render_box_rows")==4,"HIDDEN FILES: HIDE, SHOW, the current one marked");};
     Frames(core,600);
     Check(byte("_show_hidden")==0 && listed("Visible.txt")>=0 && listed(".gitignore")<0,"dotfiles are hidden by default");
     hidden();Check(byte("_render_box_sel")==1,"HIDDEN FILES starts on HIDE");
@@ -1073,6 +1077,55 @@ static void HiddenFiles(const char* image,const char* symbols,const char* data,b
     printf("%s hidden files passed\n",color?"CGB":"DMG");
 }
 
+// SETTINGS > SORT: NONE (the folder's order), NAME, CREATED, ACCESSED, MODIFIED, folders always first; the one in
+// use chosen again reverses it, marked ▲ or ▼ (NONE ▶); saved. Coming back out of a folder selects it in the order
+static void SortOrder(const char* image,const char* symbols,const char* data,bool color) {
+    char folder[]="/tmp/fatpak-sort-XXXXXX";Check(mkdtemp(folder),"sort SD");
+    std::string root(folder);mkdir((root+"/GBCSYS").c_str(),0700);
+    Write(root+"/GBCSYS/EDITOR.DAT",Read(data));InstallModules(root,data);
+    mkdir((root+"/Adir").c_str(),0700);mkdir((root+"/Zdir").c_str(),0700);
+    Write(root+"/a.txt",{'a'});Write(root+"/b.txt",{'b'});Write(root+"/c.txt",{'c'});
+    const time_t day=86400,t0=time(nullptr)-30*day; // VirtualFat dates every entry with its modification time
+    auto age=[&](const char* name,time_t t){struct timeval tv[2]={{t,0},{t,0}};Check(!utimes((root+"/"+name).c_str(),tv),"set a time");};
+    age("Zdir",t0);age("c.txt",t0+day);age("Adir",t0+2*day);age("b.txt",t0+3*day);age("a.txt",t0+5*day); // GBCSYS: now
+    GearboyCore core;core.Init();core.SetEverdriveFolder(folder);
+    Check(core.LoadROM(image,!color),"sort OS");auto memory=core.GetMemory();auto syms=Symbols(symbols);
+    auto byte=[&](const char* name){return memory->Read(syms.at(name));};
+    auto pad=[&](Gameboy_Keys key){bool menu=key==Start_Key && memory->Read(syms.at("_render_box_top"))==255;core.KeyPressed(key);Frames(core,4);core.KeyReleased(key);Frames(core,70);for(unsigned n=0;menu && n<150 && memory->Read(syms.at("_render_box_top"))==255;++n)Frames(core,1);};
+    auto row=[&](unsigned n){std::string s;for(unsigned i=0;i<40;++i){unsigned c=memory->Read(syms.at("tile_buffer")+n*40+i);if(!c)break;s+=char(c);}
+        while(!s.empty() && s.back()==' ')s.pop_back();return s;};
+    auto line=[&](unsigned n){return Text(memory,syms.at("tile_buffer")+20*40+n*20);};
+    auto list=[&](){std::string s;for(unsigned r=0;r<6;++r)s+=row(r).substr(1)+"|";return s;};
+    const char* names[]={"NONE","NAME","CREATED","ACCESSED","MODIFIED"};
+    auto sort=[&](unsigned item){ // SETTINGS > SORT, the current one's mark checked, then item chosen
+        pad(Start_Key);pad(Down_Key);pad(Down_Key);pad(A_Key);for(unsigned i=0;i<7;++i)pad(Down_Key);
+        Check(line(7)==" SORT" && line(6)==" HIDDEN FILES","SORT follows HIDDEN FILES in the browser's SETTINGS");pad(A_Key);
+        unsigned mode=byte("_sort_mode"),cur=mode&7;
+        Check(byte("_render_box_rows")==7 && byte("_render_box_sel")==cur+1,"SORT: five, on the one in use");
+        for(unsigned i=0;i<5;++i)Check(line(i).substr(1)==names[i] && line(i)[0]==(i!=cur?'\x9D':!cur?'\r':mode&0x80?'\x1C':'\x1D'),
+            "SORT: NONE, NAME, CREATED, ACCESSED, MODIFIED, the one in use marked (NONE ▶, ▲ ascending, ▼ descending)");
+        if(const char* dir=getenv("FATPAK_SCREENSHOT")){ // the menu, 160x144 RGB565: sort_<color>_<mode>.ppm
+            char name[64];snprintf(name,sizeof name,"/sort_%s_%02x.ppm",color?"cgb":"dmg",mode);
+            FILE* f=fopen((std::string(dir)+name).c_str(),"wb");fprintf(f,"P6 160 144 255\n");
+            for(unsigned i=0;i<160*144;++i){u16 p=frame[i];u8 rgb[3]={u8((p>>11)<<3),u8(((p>>5)&63)<<2),u8((p&31)<<3)};fwrite(rgb,1,3,f);}
+            fclose(f);}
+        for(unsigned i=cur;i!=item;i=(i+1)%5)pad(Down_Key);
+        pad(A_Key);Frames(core,60);Check(byte("_render_box_top")==255,"the menu closes");};
+    Frames(core,600);
+    const std::string none="Adir/|GBCSYS/|Zdir/|a.txt|b.txt|c.txt|";
+    Check(byte("_sort_mode")==0 && list()==none,"NONE by default: the folder's order");
+    sort(1);Check(byte("_sort_mode")==1 && list()==none,"NAME ascending");
+    sort(1);Check(byte("_sort_mode")==0x81 && list()=="Zdir/|GBCSYS/|Adir/|c.txt|b.txt|a.txt|","NAME again: descending, folders first");
+    sort(4);Check(byte("_sort_mode")==4 && list()=="Zdir/|Adir/|GBCSYS/|c.txt|b.txt|a.txt|","MODIFIED: oldest first");
+    sort(4);Check(byte("_sort_mode")==0x84 && list()=="GBCSYS/|Adir/|Zdir/|a.txt|b.txt|c.txt|","MODIFIED again: newest first");
+    pad(Down_Key);pad(Down_Key);pad(A_Key);Frames(core,60);Check(row(18)==" /Zdir","Zdir opens");
+    pad(B_Key);Frames(core,60);Check(list()=="GBCSYS/|Adir/|Zdir/|a.txt|b.txt|c.txt|","back out: the same order");
+    pad(A_Key);Frames(core,60);Check(row(18)==" /Zdir","back out of Zdir, Zdir selected");pad(B_Key);Frames(core,60);
+    sort(0);Check(byte("_sort_mode")==0 && list()==none,"NONE again");
+    sort(0);Check(byte("_sort_mode")==0,"NONE twice stays NONE");
+    printf("%s sort passed\n",color?"CGB":"DMG");
+}
+
 int main(int argc,char** argv) {
     Check(argc==4,"usage: test GBCOS.BIN GBCOS.sym EDITOR.DAT");
     Operations(argv[1],argv[2]);UI(argv[1],argv[2],argv[3],false);UI(argv[1],argv[2],argv[3],true);
@@ -1085,4 +1138,5 @@ int main(int argc,char** argv) {
     MapView(argv[1],argv[2],argv[3],false);MapView(argv[1],argv[2],argv[3],true);
     FileMenu(argv[1],argv[2],argv[3],false);FileMenu(argv[1],argv[2],argv[3],true);
     HiddenFiles(argv[1],argv[2],argv[3],false);HiddenFiles(argv[1],argv[2],argv[3],true);
+    SortOrder(argv[1],argv[2],argv[3],false);SortOrder(argv[1],argv[2],argv[3],true);
 }

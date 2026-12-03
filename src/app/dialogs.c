@@ -8,6 +8,7 @@
 #include "../fatfs/file_api.h"
 #include "../input.h"
 #include "../ui/dialogs.h"
+#include "../ui/icons.h"
 #include "../ui/render.h"
 #include "../ui/screen.h"
 #include "../ui/text.h"
@@ -18,13 +19,15 @@
 #define FR_NO_FILESYSTEM 13
 
 // shows count strings from items in a box over the text (under title, 0 = none, wrapped like
-// BoxText) with item selected highlighted, returns the chosen index, BACK or CANCEL
+// BoxText) with item selected highlighted, returns the chosen index, BACK or CANCEL. count | CHOOSE_*:
+// selected is the current option, marked ▶, ▲ or ▼ before it, the others' text after a blank as wide
 unsigned char Choose(const char* title, unsigned int items, unsigned char count, unsigned char selected) {
-  unsigned char i, key, first = title ? BoxText(0, title) : 0;
+  unsigned char i, key, first = title ? BoxText(0, title) : 0, mark = count & CHOOSE_DOWN;
   char* line;
+  count ^= mark;
   for (i = 0; i < count; ++i) {
     line = BoxLine(first + i);
-    line[0] = ' ';
+    line[0] = !mark ? ' ' : i != selected ? ICON_PAD : mark == CHOOSE_RIGHT ? MARK_RIGHT : mark == CHOOSE_UP ? MARK_UP : MARK_DOWN;
     PutStr(line + 1, items + i);
     BoxCommit(first + i);
   }

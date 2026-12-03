@@ -26,7 +26,7 @@ unsigned char LoadLanguage(void) {
 }
 
 void LanguageSetup(void) {
-  unsigned char choice = Choose(0, S_LANG_EN, LANGUAGES, language);
+  unsigned char choice = Choose(0, S_LANG_EN, LANGUAGES | CHOOSE_RIGHT, language);
   if (choice >= BACK || choice == language) return;
   language = choice;
   ShowBusy(Str(S_LOADING));

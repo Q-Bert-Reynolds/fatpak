@@ -2,6 +2,6 @@
 *: 5
 4: HandleFileKey
 11: FileMenu
-13: PreferencesMenu
+13: PreferencesMenu SortMenu
 11: ResolutionMenu
 11: FontMenu

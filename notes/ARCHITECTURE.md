@@ -431,10 +431,10 @@ only draw after typing (`AskName`) still show them.
 
 `Choose` draws untitled menu boxes. Every menu is FILE, EDIT, SETTINGS, HELP and CLOSE (RESTART in
 the browser). Editor menu: FILE (open, save, save as, new, build, run), EDIT, SETTINGS (line wrap,
-full screen, theme, language, clock, keyboard, font, hidden files, resolution on an SGB: `PreferencesMenu`), HELP,
+full screen, theme, language, clock, keyboard, font, hidden files, sort, resolution on an SGB: `PreferencesMenu`), HELP,
 CLOSE. Browser menu: FILE (open, open as, info, rename, delete), EDIT (cut, copy, paste), SETTINGS
 (full screen, which only hides the bars and keeps the browser's, theme, language, clock, keyboard,
-font, hidden files, resolution), HELP, RESTART (saves the swap, then `$BD06=$10` for a full cartridge reset through the
+font, hidden files, sort, resolution), HELP, RESTART (saves the swap, then `$BD06=$10` for a full cartridge reset through the
 boot ROM). Select opens file info directly. The viewers' (and the info page's) Start is the same
 `BrowserMenu` (`MENU_VIEWER`, `MENU_INFO`, `MENU_MAP`): FILE (open as, info; the map's rebuild), EDIT
 (copy), CLOSE; the module returns `VIEW_MENU` and runs again where it was (`ShowFileView`).
@@ -451,6 +451,16 @@ UTF-8 beyond U+00FF, a cut sequence) keeps its bytes: `fs_crlf`'s `FS_RAW`, besi
 keep theirs. The helpers (`Utf8Scan`, `Utf8Decode`, `Utf8Encode`) are ROM0 asm in `src/fatfs/fatfs.asm`.
 HIDDEN FILES (saved, `SET8`, `show_hidden` in WRAMX) is HIDE or SHOW: SHOW lists dotfiles and files
 with the hidden attribute (`NextEntry`); system files stay out either way.
+SORT (saved, `SET9`, `sort_mode` in WRAMX: a `SORT_*` key, `| SORT_DESCENDING`) is NONE (the folder's own
+order), NAME, CREATED, ACCESSED or MODIFIED; the key in use chosen again reverses it. Folders stay first.
+BROWSER.MOD sorts (`Sort`): a 32-byte record per entry at `SORT_BLOCK` (folder or file, the name in capitals
+or the FAT date and time, then the folder index, so none tie), Shellsorted into `SORT_ORDER`; descending reads
+each kind's half backwards. The host keeps `BrowseContext.sorted` (the key sorted on) while it runs the module
+again in the same folder, so a viewer's round trip doesn't sort again; a new folder, a count that changed, or
+PASTE, RENAME or DELETE sort again. Folders over `SORT_MAX` (1,792) keep their order.
+Option menus mark the setting in use: `Choose`'s `count | CHOOSE_RIGHT` (▶, or `CHOOSE_UP`/`CHOOSE_DOWN`
+for SORT's ▲ ▼), the other lines padded with `ICON_PAD` ($9D, a blank as wide as the marks: `scripts/fonts.py`)
+so the text lines up; KEYBOARD (`modules/keydriver.c`) marks its driver the same way.
 RESOLUTION (saved, `SET6`) lists only what works: in the SGB's BIOS mode 160x144 (no takeover at
 boot) and 256x224 (takes over now), in fullscreen 256x224, and in a map 512x448 too.
 

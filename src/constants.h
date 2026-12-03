@@ -70,6 +70,18 @@
 #define MAX_PIECES         96//a large file's piece table (src/fatfs/fatfs.c)
 #define ADD_BLOCK          0x0400u//text added to a large file, PSRAM 512KB up to the save states at 0x3E40
 // Long-lived fullscreen image/overlay backup must survive modules and snapshots.
+//the browser's sorted list (modules/browser.c, SETTINGS > SORT): kept while the browser runs, nothing else uses it
+#define SORT_BLOCK         0x3A08u//the entries' records, 32 bytes each, then their order (SORT_ORDER)
+#define SORT_ORDER         0x3A78u//the records' indexes sorted, 2 bytes each, 7 blocks
+#define SORT_META          0x3A7Fu//the entries sorted and how many are folders (2 bytes each)
+#define SORT_MAX           1792//entries sorted at most, 112 blocks of records (a bigger folder is listed as it is)
+#define SORT_NONE          0//sort_mode's keys (SETTINGS > SORT, its strings' order)
+#define SORT_NAME          1
+#define SORT_CREATED       2
+#define SORT_ACCESSED      3
+#define SORT_MODIFIED      4
+#define SORT_KEY           7
+#define SORT_DESCENDING    0x80
 #define SGB_FILE_BLOCK     0x3B00u
 #define SGB_FILE_BLOCKS    0x90
 #define OVERLAY_BACKUP     0x3B90u

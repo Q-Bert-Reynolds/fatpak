@@ -21,8 +21,8 @@
 #include "../sgb/client.h"
 #include "../editor/settings.h"
 
-// FILE and EDIT's items: the strings from S_SUB_OPEN (SETTINGS: the editor's 8 from S_SUB_LINE_WRAP,
-// the browser's and viewers' 7 from S_SUB_FULL_SCREEN; an SGB adds RESOLUTION to each)
+// FILE and EDIT's items: the strings from S_SUB_OPEN (SETTINGS: the editor's 9 from S_SUB_LINE_WRAP,
+// the browser's and viewers' 8 from S_SUB_FULL_SCREEN; an SGB adds RESOLUTION to each)
 static const unsigned char submenu_starts[] = {0, 6, 14};
 
 // SETTINGS > RESOLUTION (an SGB's): its BIOS's 160x144, the fullscreen 256x224 and 512x448 (maps, and the
@@ -30,7 +30,7 @@ static const unsigned char submenu_starts[] = {0, 6, 14};
 // fullscreen, 160x144 hands the SNES back to the BIOS (SGBLeave) if the kernel saved it, else it waits for
 // the next boot. Returns BACK, CANCEL or what was chosen
 static unsigned char ResolutionMenu(void) {
-  unsigned char item = Choose(0, S_RES_160, 3, resolution == RESOLUTION_160 ? 0 : resolution == RESOLUTION_256 ? 1 : 2);
+  unsigned char item = Choose(0, S_RES_160, 3 | CHOOSE_RIGHT, resolution == RESOLUTION_160 ? 0 : resolution == RESOLUTION_256 ? 1 : 2);
   if (item >= BACK) return item;
   resolution = item == 1 ? RESOLUTION_256 : item ? RESOLUTION_512 : RESOLUTION_160; // (the strings' order)
   SettingsSave();
@@ -42,7 +42,7 @@ static unsigned char ResolutionMenu(void) {
 // SETTINGS > FONT: standard (proportional text, 4 px code) or 8x8 tiles (the mono font); saved. The
 // editor's rows are laid out again in it (the browser sets its font after the menu)
 static unsigned char FontMenu(unsigned char browser) {
-  unsigned char item = Choose(0, S_FONT_STANDARD, 2, font_tiles);
+  unsigned char item = Choose(0, S_FONT_STANDARD, 2 | CHOOSE_RIGHT, font_tiles);
   if (item >= BACK) return item;
   font_tiles = item;
   SettingsSave();
@@ -56,9 +56,21 @@ static unsigned char FontMenu(unsigned char browser) {
 // SETTINGS > HIDDEN FILES: hide or show dotfiles and files with the hidden attribute in the browser
 // (system files stay hidden); saved. The browser lists its folder again after the menu
 static unsigned char HiddenMenu(void) {
-  unsigned char item = Choose(0, S_HIDDEN_HIDE, 2, show_hidden);
+  unsigned char item = Choose(0, S_HIDDEN_HIDE, 2 | CHOOSE_RIGHT, show_hidden);
   if (item >= BACK) return item;
   show_hidden = item;
+  SettingsSave();
+  return item;
+}
+
+// SETTINGS > SORT: the browser's order (folders first, then files): NONE (the folder's), NAME, CREATED, ACCESSED
+// or MODIFIED, ▲ ascending, ▼ descending; the one in use again reverses it (NONE stays). Saved; BROWSER.MOD
+// sorts when it lists the folder again after the menu
+static unsigned char SortMenu(void) {
+  unsigned char key = sort_mode & SORT_KEY, item = Choose(0, S_SORT_NONE,
+    5 | (!key ? CHOOSE_RIGHT : sort_mode & SORT_DESCENDING ? CHOOSE_DOWN : CHOOSE_UP), key);
+  if (item >= BACK) return item;
+  sort_mode = item == key && item ? sort_mode ^ SORT_DESCENDING : item;
   SettingsSave();
   return item;
 }
@@ -67,9 +79,9 @@ static unsigned char HiddenMenu(void) {
 // enclosing menu.
 unsigned char PreferencesMenu(unsigned char browser) {
   unsigned char i, item = Choose(0, browser ? S_SUB_FULL_SCREEN : S_SUB_LINE_WRAP,
-    (browser ? 7 : 8) + (sys_info & SYS_INFO_SGB), 0);
+    (browser ? 8 : 9) + (sys_info & SYS_INFO_SGB), 0);
   if (item >= BACK) return item;
-  if (browser) ++item; // FULL SCREEN, THEME, LANGUAGE, CLOCK, KEYBOARD, FONT, HIDDEN FILES
+  if (browser) ++item; // FULL SCREEN, THEME, LANGUAGE, CLOCK, KEYBOARD, FONT, HIDDEN FILES, SORT
   if (!item) ToggleWrap();
   else if (item == 1) {
     if (!browser) ToggleBars();
@@ -79,6 +91,7 @@ unsigned char PreferencesMenu(unsigned char browser) {
     }
   }
   else if (item == 7) return HiddenMenu();
+  else if (item == 8) return SortMenu();
   else if (item >= 6) {
     i = sys_info;
     item = item == 6 ? FontMenu(browser) : ResolutionMenu();

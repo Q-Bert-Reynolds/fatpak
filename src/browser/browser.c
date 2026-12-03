@@ -148,6 +148,7 @@ static unsigned char RunBrowser(BrowseContext* c) {
   c->rows = tb_rows;
   c->stride = screen_stride;
   c->dir = file_name[0] ? 0 : file_dir;
+  c->sort = sort_mode;
   module_context = c;
   if ((result = RunModule(Str(S_BROWSER_PATH), MODULE_BROWSER))) {
     ShowModuleError(result);
@@ -169,7 +170,7 @@ unsigned char Browse(void) {
   c.find[0] = 0;
   c.entry = &entry;
   c.counts = &fs_count;
-  c.selected = c.first = 0;
+  c.selected = c.first = c.sorted = 0;
   c.start = BROWSE_LIST;
   ListLayout();
   if ((result = FileMount())) ShowError(result, S_SD_FAILED);

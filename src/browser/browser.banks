@@ -4,4 +4,4 @@
 11: ListLayout RunBrowser
 4: BrowserMenu MenuAction
 6: DeleteSelected BrowserError
-ROM0: ListMessage
+FIXED: ListMessage # (ROM0 is full: FIXED has the room)

@@ -2,6 +2,7 @@
 #include "../build/modules/sdk.h"
 #include "lib/psram.h"
 #include "lib/text.h"
+#include "../src/ui/icons.h"
 
 #define DRIVER_SIZE 0x8C0 // src/keyboard/keyboard.asm's KB_DRIVER_SIZE
 #define DRIVER_BLOCKS 5 // its 512-byte blocks (ModDriver(block) installs one)
@@ -68,9 +69,11 @@ unsigned char KeyboardDriverMenu(void* menu) {
   char lines[4 * BOX_STRIDE];
   unsigned char has_sgb = *(unsigned char*)ModDriver(0x43) & 1;
   type = type < sizeof(choices) ? choices[type] : 1; // (3, the former mouse-only choice: the iGKB)
-  if (menu) {
-    for (i = 0; i < 3; ++i) ModString(lines + i*BOX_STRIDE, S_DRIVER_NONE + i);
-    ModString(lines + 3*BOX_STRIDE, S_SUB_KEYBOARD_TEST);
+  if (menu) { // the driver in use marked ▶ (src/app/dialogs.c's Choose)
+    for (i = 0; i < 4; ++i) {
+      lines[i * BOX_STRIDE] = i == type ? MARK_RIGHT : ICON_PAD;
+      ModString(lines + i * BOX_STRIDE + 1, i == 3 ? S_SUB_KEYBOARD_TEST : S_DRIVER_NONE + i);
+    }
     while (1) {
       ModMenu(lines, 4, type);
       while (!(key = ModKey()));

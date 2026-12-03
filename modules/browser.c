@@ -6,6 +6,7 @@
 #include "../build/modules/sdk.h"
 #include "../src/browser/browse.h"
 #include "../src/browser/viewer.h"
+#include "lib/psram.h"
 
 #define LIST_ALL    0xFFFF
 #define KIND_UP     0
@@ -23,6 +24,10 @@ static unsigned char kinds[MAX_SCREEN_ROWS];
 static char line[MAX_ROW_STRIDE + 1];
 static unsigned long range[2]; // the scroll bar's
 static char lines[BOX_STRIDE * 5]; // the menu's
+static unsigned int entries, folders; // the folder's (no ..), sorted: and its folders, which come first
+static unsigned char order; // the SORT_* key the list is in, 0 the folder's own
+static unsigned char key[32]; // a record (Sort)
+static const unsigned int gaps[] = {701, 301, 132, 57, 23, 10, 4, 1}; // Shellsort's (Ciura's)
 
 // code page 850's $80-$FF in Latin-1 (src/browser/charset.c's, ? where it has none)
 static const unsigned char cp850[128] = {
@@ -47,20 +52,120 @@ static unsigned char Length(const char* text) {
   return n;
 }
 
+// SETTINGS > SORT. Each entry's record at SORT_BLOCK: 0 for a folder (they stay first) or 1, its key (the
+// name in capitals and a 0, at most 28 characters, or a FAT date and time, high bytes first), then its index
+// in the folder, high byte first, so no two are the same. SORT_ORDER has their indexes sorted by record.
+// The host keeps c->sorted (the key it's for) while it runs the module again in the same folder.
+
+// the order's place p (its window)
+static unsigned int* Place(unsigned int p) {
+  Window(SORT_ORDER + (p >> 8));
+  return (unsigned int*)WINDOW + (p & 0xFF);
+}
+// entry n's record (its window)
+static unsigned char* Record(unsigned int n) {
+  Window(SORT_BLOCK + (n >> 4));
+  return WINDOW + ((n & 15) << 5);
+}
+// record n into key (load) or key into it
+static void Copy(unsigned int n, unsigned char load) {
+  unsigned char* r = Record(n);
+  unsigned char i = 0;
+  do {
+    if (load) key[i] = r[i];
+    else r[i] = key[i];
+  } while (++i != 32);
+}
+// 1 if record n sorts after key (never the same: the indexes differ)
+static unsigned char After(unsigned int n) {
+  const unsigned char* r = Record(n);
+  unsigned char i = 0;
+  while (r[i] == key[i]) ++i;
+  return r[i] > key[i];
+}
+
+// key: entry si's record (its entry read into c->entry)
+static unsigned int si, sj, gap, sn, sm; // Sort's (statics: smaller code than locals)
+static const unsigned char dates[] = {0, 0, 73, 77, 69}; // each key's FAT date's offset in FileEntry (the time after
+// it): cdate, adate, date after the 65-byte name and the size (src/fatfs/file_api.h)
+static void Key(void) {
+  unsigned char k, ch, *d = key;
+  const unsigned char* s = (const unsigned char*)c->entry;
+  *d++ = !c->entry->dir;
+  if (order == SORT_NAME) {
+    for (k = 0; k < 28 && (ch = s[k]); ++k) *d++ = ch >= 'a' && ch <= 'z' ? ch - 32 : ch;
+    *d++ = 0;
+  }
+  else {
+    s += dates[order];
+    *d++ = s[1]; *d++ = s[0];
+    if (order != SORT_ACCESSED) { *d++ = s[3]; *d++ = s[2]; } // (an access date has no time)
+  }
+  *d++ = si >> 8; *d = (unsigned char)si;
+}
+
+// the records and their order (the folder's entries in c->sort's key), result set if an entry can't be read;
+// a folder of more than SORT_MAX keeps its own order
+static void Sort(void) {
+  const unsigned int* g;
+  order = c->sort & SORT_KEY;
+  if (order > SORT_MODIFIED || entries > SORT_MAX) order = 0;
+  if (!order) return;
+  Window(SORT_META); // entries and folders, for the same key
+  if (c->sorted == order && ((unsigned int*)WINDOW)[0] == entries) {
+    folders = ((unsigned int*)WINDOW)[1];
+    return;
+  }
+  c->sorted = 0;
+  folders = 0;
+  for (si = 0; si < entries; ++si) {
+    if ((result = ModEntry(si, c->entry))) return;
+    folders += c->entry->dir;
+    Key();
+    Copy(si, 0);
+    *Place(si) = si;
+  }
+  for (g = gaps; (gap = *g); ++g) for (si = gap; si < entries; ++si) { // Shellsort: few moves, no stack
+    Copy(sn = *Place(si), 1);
+    for (sj = si; sj >= gap && After(sm = *Place(sj - gap)); sj -= gap) *Place(sj) = sm;
+    *Place(sj) = sn;
+  }
+  Window(SORT_META);
+  ((unsigned int*)WINDOW)[0] = entries;
+  ((unsigned int*)WINDOW)[1] = folders;
+  c->sorted = order;
+}
+
+// the folder's index of the list's place p (no ..): ▼ reads each kind's order backwards
+static unsigned int Entry(unsigned int p) {
+  if (!order) return p;
+  if (c->sort & SORT_DESCENDING) p = p < folders ? folders - 1 - p : entries + folders - 1 - p;
+  return *Place(p);
+}
+
 // lists the folder (".." below the root, folders, then files), returns the index of the folder named
 // c->find in it, else 0; result is set if it can't be read
 static unsigned int ListFolder(unsigned char moved) {
   unsigned char up = c->path[0] != 0, i = 0;
+  unsigned int found, p;
   count = 0;
   // a new folder: a cold boot comes back to it (before the list: it writes through FileList's marks); the
   // host wrote the first one, so a run's start doesn't write the card again (about 10 frames)
-  if (moved) ModSession(c->path, 0);
+  if (moved) {
+    ModSession(c->path, 0);
+    c->sorted = 0;
+  }
   if ((result = ModList(c->path, c->find[0] ? c->find : 0))) return 0;
   if (c->dir) while ((c->dir[i] = c->path[i])) ++i; // (a new text's folder, as Save As starts in)
-  count = c->counts[0] + up;
-  if (!c->find[0] || c->counts[1] == 0xFFFF) return 0;
+  entries = c->counts[0];
+  found = c->counts[1];
+  Sort();
+  if (result) return 0;
+  count = entries + up;
+  if (!c->find[0] || found == 0xFFFF) return 0;
   c->find[0] = 0;
-  return c->counts[1] + up;
+  for (p = 0; p < folders && Entry(p) != found; ++p);
+  return (order ? p : found) + up;
 }
 
 // the entry at index into the host's entry, returns its kind, or 0xFF and sets result if it can't be read
@@ -70,7 +175,7 @@ static unsigned char ListEntry(unsigned int index) {
     c->entry->name[2] = 0;
     return KIND_UP;
   }
-  if ((result = ModEntry(index, c->entry))) return 0xFF;
+  if ((result = ModEntry(Entry(index), c->entry))) return 0xFF;
   return c->entry->dir ? KIND_FOLDER : KIND_FILE;
 }
 
@@ -216,6 +321,7 @@ static unsigned char Menu(void) {
     if (item == PICK_CANCEL || view == PICK_CANCEL) return 0;
     break;
   }
+  if (menu ? item == 2 : item >= 3) c->sorted = 0; // PASTE, RENAME, DELETE: sorted again after
   if (menu && item == 2) { // PASTE: into this folder, the clipboard's name
     if (!c->clipboard[0]) {
       Message(S_CLIPBOARD_EMPTY);

@@ -7,5 +7,6 @@ extern void SettingsSaveSwap(void); // the swap file now if anything is dirty (s
 extern unsigned char SettingsLoad(void); // 0 if they were never saved
 extern void SettingsSave(void);
 extern unsigned char show_hidden; // SETTINGS > HIDDEN FILES: 1 lists dotfiles and hidden files
+extern unsigned char sort_mode; // SETTINGS > SORT: a SORT_* key, | SORT_DESCENDING (src/constants.h)
 
 #endif

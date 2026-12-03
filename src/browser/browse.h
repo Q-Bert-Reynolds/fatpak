@@ -26,6 +26,8 @@ typedef struct {
   unsigned char cut; // the clipboard is a CUT's: PASTE moves it
   unsigned char mode; // the menu's MENU_* (src/browser/viewer.h)
   unsigned char menu; // the line of Start's box it opens on (SETTINGS after its B)
+  unsigned char sort; // SETTINGS > SORT's sort_mode (src/constants.h's SORT_*)
+  unsigned char sorted; // the SORT_* key the module's order at SORT_BLOCK is for, 0 none: kept between its runs
 } BrowseContext;
 
 #define BROWSE_LIST   0 // start: list the folder, back on the selection

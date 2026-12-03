@@ -42,7 +42,7 @@
 
 # File Browser
 
-- Sort by name.
+- Sort: try a 1,000-entry folder on hardware (the names are all read and Shellsorted in BROWSER.MOD).
 - File > Create > folder, text, tileset, map.
 - Move FatFs helpers out of ROM0.
 - Delete to trash (unless deleting from trash).

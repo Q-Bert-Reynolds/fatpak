@@ -1,5 +1,5 @@
 ;text buffer, see src/editor/text_buffer.asm
-DEF SETTINGS_SIZE EQU 9+PATH_SIZE+FS_NAME_SIZE;SettingsTable
+DEF SETTINGS_SIZE EQU 10+PATH_SIZE+FS_NAME_SIZE;SettingsTable
 ;PSRAM through the window: the text buffer and undo log are blocks (see constants.asm),
 ;this is PSRAM block MAIN_SRAM_BANK and the clipboard's text starts at offset $100 of it (TB_CLIP_SIZE)
 DEF sram_tb_signature EQU TB_BASE
@@ -20,6 +20,7 @@ _resolution:: DB;SGB: RESOLUTION_256 (fullscreen), RESOLUTION_160 (the BIOS's, n
 SECTION "Settings WRAMX", WRAMX;WRAM0 is full
 _font_tiles:: DB;SETTINGS > FONT: 1 for 8x8 tiles (the mono font for the editor and browser, src/app/menu.c)
 _show_hidden:: DB;SETTINGS > HIDDEN FILES: 1 lists dotfiles and hidden files (src/fatfs/fatfs.c's NextEntry)
+_sort_mode:: DB;SETTINGS > SORT: SORT_* | SORT_DESCENDING (src/constants.h, modules/browser.c)
 
 SECTION "Settings Code", ROM0
 
@@ -35,8 +36,10 @@ _SettingsSaveSwap::
   ld [_swap_dirty], a
   jp _FileSaveSwap
 
-SettingsSignature: DB "SET8";SET7 is SET8 without hidden files;SET6 is SET7 without the font;SET1 had the font, SET2 is SET3 without the theme, SET3 is SET4 without the language, SET5 is SET6 without the resolution
+SECTION "Settings Signature", ROM0;(small sections: ROM0's free bytes are in pieces)
+SettingsSignature: DB "SET9";SET8 is SET9 without the sort;SET7 is SET8 without hidden files;SET6 is SET7 without the font;SET1 had the font, SET2 is SET3 without the theme, SET3 is SET4 without the language, SET5 is SET6 without the resolution
 
+SECTION "Settings Flags", ROM0
 SettingsFlags:;the on/off settings (SettingsLoad keeps them 0 or 1; _fs_crlf is FS_CRLF and FS_RAW)
   DW _tb_nowrap, _bars_on, _modified, _font_tiles, _show_hidden, 0
 
@@ -45,6 +48,7 @@ MACRO SETTING ;\1 = C variable, \2 = size
   DB \2
 ENDM
 
+SECTION "Settings Table", ROM0
 SettingsTable:
   SETTING _tb_nowrap, 1
   SETTING _bars_on, 1
@@ -58,8 +62,10 @@ SettingsTable:
   SETTING _resolution, 1;SET6
   SETTING _font_tiles, 1;SET7
   SETTING _show_hidden, 1;SET8
+  SETTING _sort_mode, 1;SET9
   DW 0
 
+SECTION "Settings Copy", ROM0
 ;C functions (src/editor/settings.h)
 ;   SettingsLoad                sets the variables in SettingsTable from SRAM, returns a = 0 if they were never saved
 ;   SettingsSave
@@ -152,12 +158,20 @@ _SettingsLoad::
   jr z, .load
   cp a, '7'
   jr z, .load
+  cp a, '8'
+  jr z, .load
   cp a, '3'
   jr nz, .never
 .load
   push af
   ld a, 1
   call SettingsCopy
+  pop af
+  cp a, '9'
+  jr z, .loaded
+  push af
+  xor a;SET8 ended at hidden files
+  ld [_sort_mode], a
   pop af
   cp a, '8'
   jr z, .loaded

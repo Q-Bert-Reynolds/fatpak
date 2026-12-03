@@ -28,6 +28,7 @@ FONTS = [ # png, asm, label, width (0 = proportional)
   ("img/fonts/vwf_font.png", "img/fonts/font_vwf.asm", "FontVWF", 0),
 ]
 EMPTY_WIDTH = 4
+MENU_PAD = 157 # an unused C1 code, blank in both fonts (src/ui/icons.h's ICON_PAD)
 
 STYLED = [ # png, asm, label
   ("img/fonts/heading1_font.png", "img/fonts/font_h1.asm", "FontH1"),
@@ -121,6 +122,10 @@ def font_glyphs(png, fixed_width):
         # the occupancy glyph these retain each original 2bpp color index.
         glyphs[132 + index] = icon_mask(pixels, lambda color: color == 2)
         glyphs[143 + index] = icon_mask(pixels, lambda color: color == 1)
+  if not fixed_width:
+    # A menu that marks its current option with ▶ (13) or ▲ ▼ (29, 28) starts its other lines with
+    # MENU_PAD (src/app/dialogs.c's Choose): all four as wide, so the text lines up.
+    widths[13] = widths[MENU_PAD] = max(widths[13], widths[28], widths[29])
   return glyphs, widths
 
 
