@@ -114,8 +114,7 @@ MainStart:
   ldh a, [sys_info]
   and a, SYS_INFO_GBC
   jr z, .initializeRAM
-  call gbdk_CPUFast; GBC always in fast mode
-  TRAMPOLINE GBCSetDefaultPalettes
+  call gbdk_CPUFast; GBC always in fast mode (ThemeApply sets the palettes)
 
 .initializeRAM
   xor a

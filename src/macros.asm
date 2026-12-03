@@ -57,15 +57,11 @@ ENDM
 ;Code and data are always mapped (FIXED) or live in an OS page.
 DEF UI_PAGE       EQU 12
 DEF SGB_PAGE      EQU 13
-DEF COLOR_PAGE    EQU 15
 DEF KEYBOARD_PAGE EQU 15
 DEF UNDO_PAGE     EQU 15;with undo.c (undo.banks)
 DEF DOC_PAGE      EQU 14;with the large file functions in fatfs.c (fatfs.banks)
 DEF GAME_PAGE     EQU 12;sd_ReadBlocks, with fs_GameCopy in fatfs.c (fatfs.banks)
 DEF LAUNCH_PAGE   EQU 6;GameLaunch and game/loader.c (loader.banks)
-MACRO COLOR_SECTION
-  PAGE COLOR_PAGE
-ENDM
 MACRO KEYBOARD_SECTION
   PAGE KEYBOARD_PAGE
 ENDM

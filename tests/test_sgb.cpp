@@ -137,9 +137,6 @@ static void Startup(const char* image, const char* symbols, const char* data) {
     Frames(core,500);
     Check(memory->Read(syms.at("sys_info"))&1,"OS detects SGB (SYS_INFO_SGB)");
     Check(memory->Read(syms.at("_data_loaded"))==1,"load editor assets");
-    auto rom=Read(image);
-    Check(!memcmp(core.GetSGB()->GetSystemPalettes(),rom.data()+15*8192+syms.at("DefaultPalettes")-0xA000,128),
-          "PAL_TRN uses ROM palettes despite uninitialized WRAM source flag");
     if (SGB_BORDER) {
         auto border=core.GetSGB()->GetBorder();
         Check(!memcmp(border->tiles,bytes.data()+41*512,8192),"both CHR_TRN payloads survive LCD transport");

@@ -91,17 +91,6 @@ MACRO SGB_SOUND;\1 = SFX A, \2 = SFX B, \3 = Attributes \4 = Music Score Code
   DS 11
 ENDM
 
-MACRO PAL_SET ;\1 = Pal0, \2 = Pal1, \3 = Pal2, \4 = Pal3
-  SGB_HEADER SGB_CODE_PAL_SET, 1
-  DW \1, \2, \3, \4
-  DS 7
-ENDM
-
-MACRO PAL_TRN
-  SGB_HEADER SGB_CODE_PAL_TRN, 1
-  DS 15
-ENDM
-
 MACRO MLT_REQ ;\1 = player count
   SGB_HEADER SGB_CODE_MLT_REQ, 1
   DB \1 - 1
@@ -155,7 +144,6 @@ DataSnd6: DB $79, $1B, $08, $00, $0B, $EA, $EA, $EA, $EA, $EA, $A9, $01, $CD, $4
 DataSnd7: DB $79, $10, $08, $00, $0B, $4C, $20, $08, $EA, $EA, $EA, $EA, $EA, $60, $EA, $EA
 
 ; Super Game boy command packets
-sgb_PalSetDefault:    PAL_SET PALETTE_GREY, PALETTE_SEPIA, PALETTE_UI, PALETTE_DARK
 sgb_MltReqTwoPlayers: MLT_REQ 2
 sgb_MltReqOnePlayer:  MLT_REQ 1
 
@@ -180,11 +168,6 @@ sgb_Init::
 .success
   ld hl, sgb_MaskEnFreeze
   call  _sgb_PacketTransfer       ; Freezes the visualization of the Super Game Boy screen to hide the graphic garbage during the VRAM transfers  
-
-  TRAMPOLINE SGBTransferPalettes  ; Copies custom game palettes to SNES RAM
-
-  ld hl, sgb_PalSetDefault               
-  call _sgb_PacketTransfer        ; Default game palette set
 
   ld hl, sgb_PalPriGame
   call _sgb_PacketTransfer        ; override user palettes
@@ -254,7 +237,6 @@ SECTION "Super GameBoy Main", ROM0
 sgb_ChrTrn1:      CHR_TRN 0, 0 ; First 128 tile block transfer
 sgb_ChrTrn2:      CHR_TRN 1, 0 ; Second 128 tile block transfer
 sgb_PctTrn:       PCT_TRN
-sgb_PalTrn::      PAL_TRN
 sgb_MaskEnFreeze: MASK_EN 1
 sgb_MaskEnCancel: MASK_EN 0
 sgb_PalPriGame:   PAL_RPI 1

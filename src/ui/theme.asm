@@ -13,6 +13,29 @@
 ;On GBC a tile drawn with a look's palette uses it (one palette a tile: the last char's). The cursor
 ;and keyboard highlight are sprites: GBC object palette 0 (palette 0's colours: color 1 the
 ;keyboard highlight, color 3 the cursor; the text's look's palette's colours), DMG OBP1 (cursor, EditorInvertCursor) and OBP0 (highlight).
+MACRO RGB;\1 = red, \2 = green, \3 = blue: a GBC/SGB colour (0-31 each)
+  DW (\3 << 10 | \2 << 5 | \1)
+ENDM
+
+MACRO DEF_RGB;\1 = name, \2-4 = red, green, blue: a macro for that colour
+  DEF tmp EQUS "MACRO \1\nRGB \2, \3, \4\nENDM"
+  tmp
+  PURGE tmp
+ENDM
+
+DEF DMG_PAL_BDLW EQU %11100100;DMG shades: normal
+DEF DMG_PAL_WLDB EQU %00100111;inverted
+DEF DMG_PAL_DLWW EQU %10010000;dark, light, white, white/transparent (OBP1 until the theme's on)
+
+MACRO SET_DEFAULT_PALETTE;the DMG's shades before ThemeApply
+  ld hl, rBGP
+  ld [hl], DMG_PAL_BDLW
+  ld hl, rOBP0
+  ld [hl], DMG_PAL_BDLW
+  ld hl, rOBP1
+  ld [hl], DMG_PAL_DLWW
+ENDM
+
 DEF_RGB EDITOR_PAPER,      29, 29, 27;the built-in theme's palette 0 (the in-game menu's too: src/game/ingame.asm)
 DEF_RGB EDITOR_HIGHLIGHT,  20, 25, 31
 DEF_RGB EDITOR_DIM,        14, 17, 14

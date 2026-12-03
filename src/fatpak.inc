@@ -18,7 +18,6 @@ INCLUDE "src/input.asm"
 INCLUDE "src/interrupts.asm"
 INCLUDE "src/rtc/rtc.asm"
 
-INCLUDE "src/ui/color.asm"
 INCLUDE "src/sgb/sgb.asm"
 INCLUDE "src/core.asm"
 

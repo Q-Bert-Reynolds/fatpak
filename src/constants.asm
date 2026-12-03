@@ -1,9 +1,6 @@
 ; ram banks 
 DEF MAIN_SRAM_BANK EQU 240;PSRAM blocks 240-255 hold settings and the clipboard
 
-; ui draw flags (src/ui/color.asm)
-DEF DRAW_FLAGS_WIN      EQU %00000001
-
 ;text buffer
 ;PSRAM through the 512 byte window at $BE00, $BD03 = 1 (128KB-256KB), blocks are banks
 DEF TB_BANKS     EQU 127;blocks 0-126, positions are 16 bit

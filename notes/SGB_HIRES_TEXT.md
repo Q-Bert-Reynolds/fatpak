@@ -120,7 +120,7 @@ Plan:
 
 Access sites to change: `tb_RenderRows`, `tb_ScrollRows` and one attribute write in
 `text_buffer.asm`; `DrawRow` (`geometry.asm`); `FsEncodeRow` and the row hashes (`display.asm`);
-the mouse driver's row read. The GB renderer's own paths (`render.asm`, `color.asm`, the OSK's
+the mouse driver's row read. The GB renderer's own paths (`render.asm`, `theme.asm`, the OSK's
 rows, the window macros) aren't used in fullscreen.
 
 ## Protocol (built)

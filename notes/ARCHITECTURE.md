@@ -99,7 +99,7 @@ flowchart LR
    reliance, so it works after a warm return). Pocket/GBA aren't distinguished.
 3. Outside CGB, `MLT_REQ` probe sets `SYS_INFO_SGB`; set SGB palettes. Copy the
    OAM DMA routine to HRAM.
-4. CGB: double speed, `DefaultPalettes`.
+4. CGB: double speed (`ThemeApply` sets the palettes later).
 5. Clear WRAM, pick CPU tile copies (warm) or HDMA (cold CGB), set the stack,
    silence sound, init drawing, interrupts and keyboard.
 6. `_AppMain` (`src/app/main.c`) draws a header, clock footer and loading box
