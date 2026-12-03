@@ -25,14 +25,12 @@ fs_cursor:: DS 3
 fs_status:: DS 16
 fs_deferred:: DB
 fs_ring:: DB
-fs_tick_frame:: DB
 fs_box_top:: DB
 fs_box_gen:: DB
 fs_box_sel:: DB
 fs_box_line:: DB
 fs_osk_layer:: DB
 fs_osk_key:: DB
-fs_osk_rows:: DB
 fs_busy:: DB
 fs_progress_loaded:: DS 2
 fs_progress_total:: DS 2

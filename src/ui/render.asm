@@ -73,7 +73,6 @@ render_highlight: DB;1 on SGB and GBC: selected pixels are highlighted, not inve
 _render_text:: DB;1 = rows below tb_rows are TBScanRow's text (styled by tile_attrs), 0 = the file browser and help draw their own
 render_x: DB
 render_w: DB
-render_col: DB
 draw_row: DB
 render_block: DB
 _render_row_blocks:: DS GB_MAX_ROWS;block each screen row draws into (the GB renderer's)
@@ -182,22 +181,6 @@ sgb_attr_frame:: DB;_render_frames' low byte at the last SGB attribute packet (s
 sgb_packet_frame:: DB;and at the last of any packet the attributes wait for (the mouse bridge's ACK)
 
 SECTION "Render ROM0", ROM0
-
-RenderFarGlyph:;a = bank, hl = glyph, copies it to render_glyph, returns render_glyph in bc, affects a, de, hl
-  ld b, a
-  ldh a, [loaded_bank]
-  ld c, a
-  ld a, b
-  SET_BANK
-  ld de, render_glyph
-  push bc
-  ld bc, 8
-  call mem_Copy
-  pop bc
-  ld a, c
-  SET_BANK
-  ld bc, render_glyph
-  ret
 
 RenderWindowGlyph:;a = data block, hl = glyph in the window, copies it to render_glyph, returns render_glyph in bc
   ld e, a
@@ -2745,7 +2728,7 @@ RenderRowBlank:
   ld b, TB_STRIDE
 .char
     ld a, [hli]
-    cp a, " "
+    cp a, ' '
     jr z, .next
     and a
     ret nz

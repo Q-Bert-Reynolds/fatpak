@@ -74,7 +74,7 @@ _TBSignature::
 TBSignature: DB "TXT3";in PSRAM block MAIN_SRAM_BANK while the text there is good
 
 _tb_Load::
-  SWITCH_RAM_MBC5 MAIN_SRAM_BANK
+  SET_PSRAM_BLOCK MAIN_SRAM_BANK
   ld hl, sram_tb_signature
   ld de, TBSignature
   ld b, 4
@@ -97,7 +97,7 @@ _tb_Load::
   jp TBResetChecks
 
 .clear
-  SWITCH_RAM_MBC5 MAIN_SRAM_BANK
+  SET_PSRAM_BLOCK MAIN_SRAM_BANK
   ld hl, TBSignature
   ld de, sram_tb_signature
   ld bc, 4

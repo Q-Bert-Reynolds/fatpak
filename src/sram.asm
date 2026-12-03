@@ -73,8 +73,7 @@ SECTION "Settings Copy", ROM0
 ;a = 0 copies the variables to SRAM, 1 from SRAM
 SettingsCopy:
   ld [settings_load], a
-  ENABLE_RAM_MBC5
-  SWITCH_RAM_MBC5 MAIN_SRAM_BANK
+  SET_PSRAM_BLOCK MAIN_SRAM_BANK
   ld hl, SettingsTable
   ld de, sram_settings
 .loop
@@ -115,15 +114,13 @@ SettingsCopy:
     ld d, a
     jr .loop
 .done
-  DISABLE_RAM_MBC5
   ret
 
 _SettingsSave::
   ld a, 1;the swap file needs writing (src/editor/editor.c)
   ld [_swap_dirty], a
   ld [EDX_BLOCK+1], a;settings are in $01F0, even after a driver/data window read
-  ENABLE_RAM_MBC5
-  SWITCH_RAM_MBC5 MAIN_SRAM_BANK
+  SET_PSRAM_BLOCK MAIN_SRAM_BANK
   ld hl, SettingsSignature
   ld de, sram_settings_signature
   ld bc, 4
@@ -132,8 +129,7 @@ _SettingsSave::
   jr SettingsCopy
 
 _SettingsLoad::
-  ENABLE_RAM_MBC5
-  SWITCH_RAM_MBC5 MAIN_SRAM_BANK
+  SET_PSRAM_BLOCK MAIN_SRAM_BANK
   ld hl, SettingsSignature
   ld de, sram_settings_signature
   ld b, 3
@@ -209,7 +205,6 @@ _SettingsLoad::
 .loaded
   jp SettingsCheck
 .never
-  DISABLE_RAM_MBC5
   xor a
   ret
 

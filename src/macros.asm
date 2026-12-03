@@ -55,7 +55,6 @@ MACRO FIXED;\1 = section name
 ENDM
 
 ;Code and data are always mapped (FIXED) or live in an OS page.
-DEF UI_PAGE       EQU 12
 DEF SGB_PAGE      EQU 13
 DEF KEYBOARD_PAGE EQU 15
 DEF UNDO_PAGE     EQU 15;with undo.c (undo.banks)
@@ -145,6 +144,12 @@ MACRO DEBUG_LOG_LABEL; \1 = label
   DEBUG_LOG_ADDRESS \1, BANK(\1)
 ENDM
 
+;"SRAM" is a PSRAM block in the EverDrive's window, always on
+MACRO SET_PSRAM_BLOCK ;byte \1
+  ld hl, EDX_BLOCK
+  ld [hl], \1
+ENDM
+
 MACRO LOAD_TILES ;\1 = tile address, \2 = vram address, \3 = index, \4 = count
   ld hl, \1
   ld de, \2 + \3*16
@@ -226,13 +231,6 @@ MACRO D24 ;\1 = 24 bit number
   DB (\1 & $FF0000) >> 16
   DB (\1 & $00FF00) >> 8
   DB (\1 & $0000FF)
-ENDM
-
-MACRO D32 ;\1 = 32 bit number 
-  DB (\1 & $FF000000) >> 24
-  DB (\1 & $00FF0000) >> 16
-  DB (\1 & $0000FF00) >> 8
-  DB (\1 & $000000FF)
 ENDM
 
 MACRO BETWEEN; if \1 <= a < \2

@@ -15,11 +15,6 @@
 ;   HIDE_SPRITES
 ;   SPRITES_8x16
 ;   SPRITES_8x8
-;   SWITCH_ROM_MBC5
-;   SWITCH_RAM_MBC5
-;   ENABLE_RAM_MBC5
-;   DISABLE_RAM_MBC5
-;   CGB_COMPATIBILITY
 ;   SET_TILES
 ;
 ; Library Subroutines:
@@ -37,19 +32,11 @@
 ;   gbdk_Delay            - pauses for de miliseconds
 ;   gbdk_CPUSlow          - sets GBC CPU speed to DMG 
 ;   gbdk_CPUFast          - sets GBC CPU speed to 2x
-;   gbdk_Random           - returns a random value to DE
-;   gbdk_Seed             - seeds Random function
 ;   gbdk_SetupDMATransfer - loads DMA routine into HRAM
 ;   gbdk_DMATransfer      - executes DMA routine in HRAM
 
 IF !DEF(GBDK_ASM)
 DEF GBDK_ASM EQU 1
-
-MACRO rev_Check_GBDK_ASM
-  IF \1 > 1
-    WARN "Version \1 or later of 'gbdk.asm' is required."
-  ENDC
-ENDM
 
 INCLUDE "src/memory1.asm"
   rev_Check_memory1_asm 1.2
@@ -130,65 +117,6 @@ MACRO SPRITES_8x8
   ldh [rLCDC], a
 ENDM
 
-; MBC5
-MACRO SWITCH_ROM_MBC5 ;word \1
-  ld hl, rROMB0
-  ld [hl], \1 & $FF
-  ld hl, rROMB1
-  ld [hl], \1 >> 8
-ENDM
-
-;"SRAM" is a PSRAM block in the EverDrive's window, always on
-MACRO SWITCH_RAM_MBC5 ;byte \1
-  ld hl, EDX_BLOCK
-  ld [hl], \1
-ENDM
-
-MACRO ENABLE_RAM_MBC5
-ENDM
-
-MACRO DISABLE_RAM_MBC5
-ENDM
-
-MACRO CGB_COMPATIBILITY
-  ld a,$80
-  ldh [rBCPS], a ; set default bkg palette
-  ld a,$ff  ; white
-  ldh [rBCPD], a
-  ld a,$7f
-  ldh [rBCPD], a
-  ld a,$b5  ; light gray
-  ldh [rBCPD], a
-  ld a,$56
-  ldh [rBCPD], a
-  ld a,$4a  ; dark gray
-  ldh [rBCPD], a
-  ld a,$29
-  ldh [rBCPD], a
-  ld a,$00  ; black
-  ldh [rBCPD], a
-  ld a,$00
-  ldh [rBCPD], a
-  ld a,$80
-  ldh [rOCPS], a ; set default sprite palette
-  ld a,$ff  ; white
-  ldh [rOCPD], a
-  ld a,$7f
-  ldh [rOCPD], a
-  ld a,$b5  ; light gray
-  ldh [rOCPD], a
-  ld a,$56
-  ldh [rOCPD], a
-  ld a,$4a  ; dark gray
-  ldh [rOCPD], a
-  ld a,$29
-  ldh [rOCPD], a
-  ld a,$00  ; black
-  ldh [rOCPD], a
-  ld a,$00
-  ldh [rOCPD], a
-ENDM
-
 DEF OP_COPY_TO   EQU 0
 DEF OP_COPY_FROM EQU 1
 DEF OP_SET_TO    EQU 2
@@ -265,8 +193,6 @@ ENDM
 SECTION "GBDK WRAM Vars", WRAM0, ALIGN[8]
 ;ensure OAM buffer starts at $XX00 and is not in switchable WRAM, see gbdk_SetupDMATransfer
 oam_buffer:: DS 4*40
-rand_hi:: DB
-rand_lo:: DB
 
 SECTION "GBDK Code", ROM0
 ;***************************************************************************
@@ -424,22 +350,6 @@ gbdk_CopyTilesTo:
 
 ;***************************************************************************
 ;
-; gbdk_SetTilesTo - Set tiles to a
-;
-; input:
-;   a  - tile id
-;   hl - 32x32 tile destination (usually _SCRN0 or _SCRN1)
-;   de - x pos, y pos
-;   bc - width, height
-;
-;***************************************************************************
-gbdk_SetTilesTo::
-  push bc
-  ld b, a
-  COPY_TILE_BLOCK OP_SET_TO, WAIT_VRAM
-
-;***************************************************************************
-;
 ; gbdk_GetWinTiles - Gets window tile table
 ; wh >= (1,1)
 ;
@@ -581,63 +491,6 @@ gbdk_CPUFast::
   and KEY1F_DBLSPEED
   ret nz
   jr shift_speed
-
-
-;***************************************************************************
-;
-; gbdk_Random - generates a random number
-;
-; Random number generator using the linear congruential method
-;    X(n+1) = (a*X(n)+c) mod m
-; with a = 17, m = 16 and c = $5C93 (arbitrarily)
-; The seed value is also chosen arbitrarily as $a27e
-;
-; Ref : D. E. Knuth, "The Art of Computer Programming" , Volume 2
-;
-; Note D is the low byte, E the high byte. This is intentional because
-; the high byte can be slightly 'more random' than the low byte, and I presume
-; most will cast the return value to a UBYTE. As if someone will use this, tha!
-;
-; output: de - random number (word)
-; registers used: a, hl, de
-;***************************************************************************
-gbdk_Random::
-  ld a, [rand_lo]
-  ld l, a
-  ld e, a  ; Save rand_lo
-  ld a, [rand_hi]
-  ld d, a  ; Save rand_hi
-
-  add hl, hl;rand * 2
-  add hl, hl;rand * 4
-  add hl, hl;rand * 8
-  add hl, hl;rand * 16
-  add hl, de;rand * 17
-
-  ld de, $5C93
-  add hl, de;rand = (17 * rand) + $5C93
-
-  ld a, l  ; rand_lo*17 + $93
-  ld [rand_lo], a
-  ld d, a  ; Return register
-  ld a, h  ; rand_hi*17 + $5C
-  ld [rand_hi], a
-  ld e, a  ; Return register
-
-  ret
-
-;***************************************************************************
-; gbdk_Seed - sets the random seed value to hl
-;
-; input: hl
-; registers used: a, hl
-;***************************************************************************
-gbdk_Seed::
- ld a, h
- ld [rand_lo], a
- ld a, l
- ld [rand_hi], a
- ret
 
 
 ;***************************************************************************

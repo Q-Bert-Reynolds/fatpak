@@ -60,24 +60,12 @@ _sd_sector:: DS 4;little endian LBA
 sd_arg: DS 4;big endian command argument
 sd_ocr: DS 4
 sd_type: DB
-sd_timer: DW
 sd_count: DB
-sd_ramg:: DB;written to rRAMG while the registers are in use, 0 (the SD test changes it)
-sd_ramg_key:: DB;written to rRAMG while unlocking, 0 (the SD test changes it)
 sd_r1:: DS 2;CMD0 and CMD8 responses from the last sd_Init, for the SD test
 
 SECTION "SD Code", ROM0
 
 ;unlocks the registers, only affects a
-SDRegsOn:
-  ld a, [sd_ramg_key]
-  ld [rRAMG], a;SRAM off (0) so register accesses can't reach it, the SD test tries it on
-  ld a, EDX_KEY_UNLOCK
-  ld [EDX_KEY], a
-  ld a, [sd_ramg]
-  ld [rRAMG], a
-  ret
-
 ;a = byte to send, returns received byte in a, only affects a
 SDExchange:
   ld [EDX_SPI_DATA], a

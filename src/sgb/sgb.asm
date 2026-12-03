@@ -37,35 +37,6 @@ ENDM
 
 DEF PAL01 EQU 1
 DEF PAL23 EQU (1 << 3) | 1
-DEF PAL03 EQU (2 << 3) | 1
-DEF PAL12 EQU (3 << 3) | 1
-
-MACRO ATTR_BLK ;\1 = num data sets
-  SGB_HEADER SGB_CODE_ATTR_BLK, ((\1 * 6)/16) + 1
-	DB \1
-ENDM
-
-MACRO ATTR_BLK_DATA ;\1 = control code, \2\3\4 = palette(0-3), \5\6 = xy, \7\8 = wh
-	DB \1 ;bit 2 = outside block, bit 1 = on border, bit 0 = inisde block
-	DB (\2 << 4) + (\3 << 2) + \4 ;\2 = outside, \3 = border, \4 = inside
-	DB \5, \6, \5+\7-1, \6+\8-1
-ENDM
-
-MACRO ATTR_LIN ;\1 = num data sets
-  SGB_HEADER SGB_CODE_ATTR_LIN, \1
-	DB \1
-ENDM
-
-MACRO ATTR_LINE_DATA ;\1 = mode (0=vertical, 1=horiz), \2 = palette(0-3), \3 = x or y depending on mode
-	DB (\1<<7) + (\2<<5) + \3
-ENDM
-
-MACRO ATTR_DIV ;\1 = mode (0=vertical, 1=horiz), \2\3\4 = palette(0-3), \5 = x or y
-  SGB_HEADER SGB_CODE_ATTR_DIV, 1
-	DB (\1<<6) + (\2<<4) + (\3<<2) + \4 ;\2 = line, \3 = above/left, \4 = below/right
-  DB \5;x if \1=0, y if \1=1
-  DS 13
-ENDM
 
 MACRO ATTR_CHR ;\1 = x, \2 = y, \3 = num data sets, \4 sytle
   SGB_HEADER SGB_CODE_ATTR_CHR, (\3/4)+4
@@ -73,22 +44,6 @@ MACRO ATTR_CHR ;\1 = x, \2 = y, \3 = num data sets, \4 sytle
   DB \2;y
   DW \3;num data sets
   DB \4;0=left to right, 1=right to left
-ENDM
-
-MACRO ATTR_CHR_DATA;\1\3\4\4 palette(0-3)
-  DB (\1<<6) | (\2<<4) | (\3<<2) | \4
-ENDM
-
-MACRO SGB_SOUND;\1 = SFX A, \2 = SFX B, \3 = Attributes \4 = Music Score Code
-  SGB_HEADER SGB_CODE_SOUND, 1
-  DB \1;Sound Effect A (Port 1) Decrescendo 8-bit Sound Code
-  DB \2;Sound Effect B (Port 2) Sustain     8-bit Sound Code
-  DB \3;Bit 0-1 - Sound Effect A Pitch (0..3=Low..High)
-       ;Bit 2-3 - Sound Effect A Volume (0..2=High..Low, 3=Mute on)
-       ;Bit 4-5 - Sound Effect B Pitch (0..3=Low..High)
-       ;Bit 6-7 - Sound Effect B Volume (0..2=High..Low, 3=Not used)
-  DB \4;Music Score Code (must be zero if not used)
-  DS 11
 ENDM
 
 MACRO MLT_REQ ;\1 = player count
@@ -106,17 +61,6 @@ ENDM
 MACRO PCT_TRN
   SGB_HEADER SGB_CODE_PCT_TRN, 1
   DS 15
-ENDM
-
-MACRO ATTR_TRN
-  SGB_HEADER SGB_CODE_ATTR_TRN, 1
-  DS 15
-ENDM
-
-MACRO ATTR_SET;\1 Attribute File Number ($00-$2C), \2 = screen mask (0=cancel,1=freeze)
-  SGB_HEADER SGB_CODE_ATTR_SET, 1
-  DB \1 | (\2 << 6)
-  DS 14
 ENDM
 
 MACRO MASK_EN ;\1 = screen mask (0=cancel,1=freeze)
@@ -240,7 +184,6 @@ sgb_PctTrn:       PCT_TRN
 sgb_MaskEnFreeze: MASK_EN 1
 sgb_MaskEnCancel: MASK_EN 0
 sgb_PalPriGame:   PAL_RPI 1
-sgb_PalPriUser:   PAL_RPI 0
 
 _SGBSetDefaultBorder::
 sgb_SetDefaultBorder::;from the data file, if it loaded

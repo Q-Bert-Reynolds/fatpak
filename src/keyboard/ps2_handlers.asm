@@ -305,29 +305,3 @@ PS2HandlePageDown:
 PS2HandlePageUp:
   ld a, KEY_PAGE_UP
   jp KBHandleEditorKey
-
-;sets z if release flag was already zero
-;otherwise, sets release flag to 0
-;only affects af
-PS2CheckReleaseFlag:
-  ld a, [kb_flags]
-  and a, KB_FLAG_RELEASE
-  push af;flags to return
-  ld a, [kb_flags]
-  and a, ~KB_FLAG_RELEASE
-  ld [kb_flags], a
-  pop af
-  ret
-
-;sets z if extended flag was already zero
-;otherwise, sets extended flag to 0
-;only affects af
-PS2CheckExtendedFlag:
-  ld a, [kb_flags]
-  and a, KB_FLAG_EXTENDED
-  push af;flags to return
-  ld a, [kb_flags]
-  and a, ~KB_FLAG_EXTENDED
-  ld [kb_flags], a
-  pop af
-  ret
