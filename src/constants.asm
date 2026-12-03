@@ -1,21 +1,8 @@
 ; ram banks 
 DEF MAIN_SRAM_BANK EQU 240;PSRAM blocks 240-255 hold settings and the clipboard
 
-; sprite props
-DEF FLIP_X_PAL  EQU (OAMF_XFLIP | OAMF_PAL1 )
-DEF FLIP_Y_PAL  EQU (OAMF_YFLIP | OAMF_PAL1 )
-DEF FLIP_XY_PAL EQU (FLIP_X_PAL | FLIP_Y_PAL)
-DEF FLIP_XY     EQU (OAMF_XFLIP | OAMF_YFLIP)
-
-; sprite draw flags
-DEF SPRITE_FLAGS_SKIP      EQU %00000001
-DEF SPRITE_FLAGS_CLEAR_END EQU %00000010
-
-; ui draw flags
-DEF DRAW_FLAGS_BKG      EQU %00000000
+; ui draw flags (src/ui/color.asm)
 DEF DRAW_FLAGS_WIN      EQU %00000001
-DEF DRAW_FLAGS_PAD_TOP  EQU %00000010
-DEF DRAW_FLAGS_NO_SPACE EQU %00000100
 
 ;text buffer
 ;PSRAM through the 512 byte window at $BE00, $BD03 = 1 (128KB-256KB), blocks are banks
@@ -66,6 +53,18 @@ DEF WIN_SIZE           EQU $C000;the part of a large file in the text buffer (sr
 DEF WIN_CHUNKS         EQU WIN_SIZE/512+1;sector boundaries in it
 DEF MAX_PIECES         EQU 96;a large file's piece table (src/fatfs/fatfs.c)
 DEF ADD_BLOCK          EQU $0400;text added to a large file, PSRAM 512KB up to the save states at $3E40
+;the browser's sorted list (modules/browser.c, SETTINGS > SORT): kept while the browser runs, nothing else uses it
+DEF SORT_BLOCK         EQU $3A08;the entries' records, 32 bytes each, then their order (SORT_ORDER)
+DEF SORT_ORDER         EQU $3A78;the records' indexes sorted, 2 bytes each, 7 blocks
+DEF SORT_META          EQU $3A7F;the entries sorted and how many are folders (2 bytes each)
+DEF SORT_MAX           EQU 1792;entries sorted at most, 112 blocks of records (a bigger folder is listed as it is)
+DEF SORT_NONE          EQU 0;sort_mode's keys (SETTINGS > SORT, its strings' order)
+DEF SORT_NAME          EQU 1
+DEF SORT_CREATED       EQU 2
+DEF SORT_ACCESSED      EQU 3
+DEF SORT_MODIFIED      EQU 4
+DEF SORT_KEY           EQU 7
+DEF SORT_DESCENDING    EQU $80
 ; Long-lived fullscreen image/overlay backup must survive modules and snapshots.
 DEF SGB_FILE_BLOCK     EQU $3B00
 DEF SGB_FILE_BLOCKS    EQU $90
@@ -289,13 +288,7 @@ DEF KEY_MENU      EQU $89;file menu (Escape, on screen keyboard)
 DEF KEY_UNDO      EQU $8A
 DEF KEY_REDO      EQU $8B
 DEF KEY_INFO      EQU $8C;Select in the file browser
-DEF KEY_OSK       EQU $8D;terminal input: toggle the on-screen keyboard
-DEF KEY_OSK_PRESS EQU $8E
 DEF KEY_SCROLL    EQU $8F; the scroll bar dragged and let go: ScrollTo (src/ui/scrollbar.asm)
-DEF KEY_OSK_UP    EQU $9C
-DEF KEY_OSK_DOWN  EQU $9D
-DEF KEY_OSK_LEFT  EQU $9E
-DEF KEY_OSK_RIGHT EQU $9F
 DEF KEY_MOUSE_ROW EQU $A0; browser rows 0..15, direct selection events ($A0..$AF)
 DEF KEY_F1        EQU $90;function keys are KEY_F1 + n - 1
 DEF KEY_F2        EQU $91
@@ -322,117 +315,6 @@ DEF KB_MOD_FUNCTION    EQU %10000000
 
 ;sizes
 DEF STACK_SIZE       EQU 1024;FatFs needs a deep stack
-DEF NAME_LENGTH      EQU 8
 DEF NAME_BUFFER_SIZE EQU 16
 DEF STR_BUFFER_SIZE  EQU 25
 DEF BUFFER_SIZE      EQU 1024;32x32 tiles
-
-;notes
-DEF C2      EQU 44
-DEF Db2     EQU 156
-DEF D2      EQU 262
-DEF Eb2     EQU 363
-DEF E2      EQU 457
-DEF F2      EQU 547
-DEF Gb2     EQU 631
-DEF G2      EQU 710
-DEF Ab2     EQU 786
-DEF A2      EQU 854
-DEF Bb2     EQU 923
-DEF B2      EQU 986
-DEF C3      EQU 1046
-DEF Db3     EQU 1102
-DEF D3      EQU 1155
-DEF Eb3     EQU 1205
-DEF E3      EQU 1253
-DEF F3      EQU 1297
-DEF Gb3     EQU 1339
-DEF G3      EQU 1379
-DEF Ab3     EQU 1417
-DEF A3      EQU 1452
-DEF Bb3     EQU 1486
-DEF B3      EQU 1517
-DEF C4      EQU 1546
-DEF Db4     EQU 1575
-DEF D4      EQU 1602
-DEF Eb4     EQU 1627
-DEF E4      EQU 1650
-DEF F4      EQU 1673
-DEF Gb4     EQU 1694
-DEF G4      EQU 1714
-DEF Ab4     EQU 1732
-DEF A4      EQU 1750
-DEF Bb4     EQU 1767
-DEF B4      EQU 1783
-DEF C5      EQU 1798
-DEF Db5     EQU 1812
-DEF D5      EQU 1825
-DEF Eb5     EQU 1837
-DEF E5      EQU 1849
-DEF F5      EQU 1860
-DEF Gb5     EQU 1871
-DEF G5      EQU 1881
-DEF Ab5     EQU 1890
-DEF A5      EQU 1899
-DEF Bb5     EQU 1907
-DEF B5      EQU 1915
-DEF C6      EQU 1923
-DEF Db6     EQU 1930
-DEF D6      EQU 1936
-DEF Eb6     EQU 1943
-DEF E6      EQU 1949
-DEF F6      EQU 1954
-DEF Gb6     EQU 1959
-DEF G6      EQU 1964
-DEF Ab6     EQU 1969
-DEF A6      EQU 1974
-DEF Bb6     EQU 1978
-DEF B6      EQU 1982
-DEF C7      EQU 1985
-DEF Db7     EQU 1988
-DEF D7      EQU 1992
-DEF Eb7     EQU 1995
-DEF E7      EQU 1998
-DEF F7      EQU 2001
-DEF Gb7     EQU 2004
-DEF G7      EQU 2006
-DEF Ab7     EQU 2009
-DEF A7      EQU 2011
-DEF Bb7     EQU 2013
-DEF B7      EQU 2015
-
-;Noise Shift Clock
-DEF NOISE_DIV_2   EQU $00
-DEF NOISE_DIV_4   EQU $10
-DEF NOISE_DIV_8   EQU $20
-DEF NOISE_DIV_16  EQU $30
-DEF NOISE_DIV_32  EQU $40
-DEF NOISE_DIV_64  EQU $50
-DEF NOISE_DIV_128 EQU $60
-DEF NOISE_DIV_256 EQU $70
-DEF NOISE_DIV_512 EQU $80
-DEF NOISE_DIV_1K  EQU $90
-DEF NOISE_DIV_2K  EQU $A0
-DEF NOISE_DIV_4K  EQU $B0
-DEF NOISE_DIV_8K  EQU $C0
-DEF NOISE_DIV_16K EQU $D0
-
-;Periodic Noise (15 counter steps)
-DEF NOISE_STUTTER    EQU $0 ;A square plus a pulse at random pulse widths
-DEF NOISE_RUMBLE     EQU $1 ;The same waveform but faster
-DEF NOISE_ENGINE     EQU $2 ;The same waveform but even faster
-DEF NOISE_LOW_TONE   EQU $3 ;Sounds like D5
-DEF NOISE_UNDERTONE  EQU $4 ;Sounds like E5 + 50cents
-DEF NOISE_MIDDLETONE EQU $5 ;Sounds like B5 + 50cents
-DEF NOISE_OVERTONE   EQU $6 ;Sounds like D6 + 50cents
-DEF NOISE_HIGH_TONE  EQU $7 ;Sounds like D7
-
-;Pseudorandom Noise (7 counter steps)
-DEF NOISE_EARTHQUAKE EQU $8 ;A square with a thin pulse at random pulse widths
-DEF NOISE_SPACESHIP  EQU $9 ;The same waveform but faster
-DEF NOISE_OCEAN      EQU $A ;The same waveform but even faster
-DEF NOISE_SCRATCH    EQU $B ;You get the idea
-DEF NOISE_GLITCH     EQU $C ;A fairly clean white-noise sample, unrelated to other instruments
-DEF NOISE_VOLCANO    EQU $D ;A pulse with rapidly changing pulse width
-DEF NOISE_SCREAM     EQU $E ;The same waveform but faster
-DEF NOISE_STATIC     EQU $F ;The same waveform but even faster

@@ -18,9 +18,6 @@ PYTHON	  = python3
 endif
 
 C_SOURCES = $(wildcard $(SRC_DIR)/*.c) $(wildcard $(SRC_DIR)/**/*.c) $(wildcard $(DATA_DIR)/**/*.c)
-C_HEADERS = $(wildcard $(SRC_DIR)/*.h) $(wildcard $(SRC_DIR)/**/*.h)
-# included by C sources, not compiled on their own
-C_LIBS    = $(wildcard $(SRC_DIR)/*/lib/*.c) $(wildcard $(SRC_DIR)/*/lib/*.h)
 # Preserve raw output: page placement and cross-module call resolution run together.
 C_RAW     = $(patsubst %.c,$(BUILD_DIR)/c/%.asm,$(C_SOURCES))
 
@@ -118,15 +115,25 @@ ALLOC_HARDER = browser/browser editor/build modules/runtime editor/document ui/f
 	overlays/overlay editor/osk editor/undo
 $(ALLOC_HARDER:%=$(BUILD_DIR)/c/src/%.asm): SDCC_EXTRA = --max-allocs-per-node 25000
 
-$(BUILD_DIR)/c/%.asm: %.c $(C_HEADERS) $(SRC_DIR)/strings.h $(C_LIBS) $(MODULE_HEADERS) $(wildcard modules/*.h modules/*/*.h)
+# Each C file recompiles when it, or a file it includes, changes: SDCC lists them (-M), scripts/c_deps.py
+# writes them as a .d beside its output. The generated headers are made first; each is rewritten only when
+# its text changes, so a C file that includes one recompiles only then.
+GENERATED_HEADERS = $(SRC_DIR)/constants.h $(SRC_DIR)/strings.h $(MODULE_HEADERS)
+$(BUILD_DIR)/c/%.asm: %.c | $(GENERATED_HEADERS)
 	@mkdir -p $(dir $@)
+	@sdcc $< -msm83 $(DEFINES) -M | $(PYTHON) scripts/c_deps.py $@ > $(@:.asm=.d)
 	sdcc $< -msm83 --asm=rgbds --opt-code-size $(SDCC_EXTRA) --dataseg WRAM0 --no-peep --peep-file peephole.def $(DEFINES) --disable-warning 218 -S -o $@
 	@sed -i 's/^\t\.byte /\tDB /' $@ # SDCC writes long constants as .byte
 
-$(SRC_DIR)/constants.h: $(SRC_DIR)/constants.asm scripts/build.py
-	$(PYTHON) scripts/build.py
+-include $(C_RAW:.asm=.d)
 
-modules: $(SRC_DIR)/constants.h $(SRC_DIR)/strings.h $(MODULE_HEADERS)
+# The constants C uses, from src/constants.asm: the script runs every build (it reads the C sources to know which)
+# and rewrites the header only when that changes
+$(SRC_DIR)/constants.h: FORCE
+	$(PYTHON) scripts/constants_header.py
+FORCE:
+
+modules: $(GENERATED_HEADERS)
 	$(PYTHON) scripts/strings.py
 	$(PYTHON) scripts/module_build.py
 
@@ -183,7 +190,7 @@ assets:
 	@mkdir -p $(BUILD_DIR)
 	@mkdir -p $(BIN_DIR)
 
-	$(PYTHON) scripts/build.py 
+	$(PYTHON) scripts/constants_header.py
 	$(PYTHON) scripts/sgb_protocol.py
 	$(PYTHON) scripts/img2rgbds.py
 	$(PYTHON) scripts/fonts.py

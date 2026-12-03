@@ -105,7 +105,7 @@ footer (with the clock) like the host does, unless the user picked full screen.
 
 | File | Role |
 | --- | --- |
-| `module_build.py` | `--headers`: `build/modules/{sdk.h,modules.h,imports.inc,table.inc}`, rewritten only when changed. Default: also builds every module into `bin/MODULES/<NAME>.MOD` |
+| `module_build.py` | `--headers`: `build/modules/{sdk.h,modules.h,imports.inc,table.inc}`, rewritten only when changed. Default: also builds every module into `bin/MODULES/<NAME>.MOD`, recompiling only the sources whose files (or SDCC command) changed (each `*.raw.asm`'s `.dep`) |
 | `check_module_abi.py` | Walks the ABI entries' and interrupt handlers' call graphs (C from SDCC output and `.banks`, asm from an audited allowlist); fails on page 13, an unaudited asm routine, or `runtime.c` leaving FIXED/ROM0 |
 | `modules/lib/text.c` | `PutText`, `PutNumber` (32-bit, by subtraction), `Str` |
 | `modules/lib/digits.c` | `PutNumber2`, `PutHex`: only the modules that use them link it (`modules.json`) |

@@ -10,6 +10,7 @@ through ModFar thunks, and its BSS lives in the editor's WRAMX buffers (MODULE_B
 is only read by its own code. Memory layout, versions and header offsets come from src/constants.asm.
 Modules link only against the SDK; never against the host's symbol file.
 --headers only regenerates build/modules/{sdk.h,modules.h,imports.inc,table.inc}.
+A source is recompiled only when it, a file it includes or its SDCC command changed (compiled()).
 """
 import binascii
 import json
@@ -287,16 +288,41 @@ def assembly(raws, allowed, raws2=None, raws3=None, raws4=None, raws5=None):
     return '\n'.join(lines) + '\n', referenced & set(allowed)
 
 
+def compiled(raw, command):
+    """raw is SDCC's output for command, newer than every file it read (its .dep: the command and those files)"""
+    dep = raw.with_suffix('.dep')
+    if not raw.exists() or not dep.exists():
+        return False
+    stamp = json.loads(dep.read_text())
+    if stamp['command'] != command:
+        return False
+    built = raw.stat().st_mtime
+    return all((ROOT / f).exists() and (ROOT / f).stat().st_mtime <= built for f in stamp['files'])
+
+
+def record(raw, command, source):
+    """raw's .dep: the command and the files it read (SDCC's -M), the peephole rules too"""
+    listed = subprocess.run(['sdcc', '-msm83', '-M', str(ROOT / 'modules' / source)], check=True, cwd=ROOT,
+                            capture_output=True, text=True).stdout.replace('\\\n', ' ').partition(':')[2].split()
+    files = sorted({str(Path(f).resolve().relative_to(ROOT)) for f in listed if Path(f).resolve().is_relative_to(ROOT)})
+    files.append(str(PEEPHOLE.relative_to(ROOT)))
+    raw.with_suffix('.dep').write_text(json.dumps({'command': command, 'files': files}, indent=1) + '\n')
+
+
 def compile_sources(work, sources, allocs=None):
-    """allocs: the manifest's "allocs", SDCC's --max-allocs-per-node (a full module: a harder register
-    allocation, often hundreds of bytes smaller, at a minute or two more to build)"""
+    """SDCC's output for each source (only those that changed since it was compiled: compiled()). allocs: the
+    manifest's "allocs", SDCC's --max-allocs-per-node (a full module: a harder register allocation, often
+    hundreds of bytes smaller, at a minute or two more to build)"""
     PEEPHOLE.parent.mkdir(parents=True, exist_ok=True)
     write_if_changed(PEEPHOLE, (ROOT / 'peephole.def').read_text() + (ROOT / 'modules/peephole_jr.def').read_text())
     raws = []
     for source in sources:
         raw = work / (Path(source).stem + '.raw.asm')
         extra = ['--max-allocs-per-node', str(allocs)] if allocs else []
-        subprocess.run(SDCC + extra + [str(ROOT / 'modules' / source), '-o', str(raw)], check=True, cwd=ROOT)
+        command = SDCC + extra + [str(ROOT / 'modules' / source), '-o', str(raw)]
+        if not compiled(raw, command):
+            subprocess.run(command, check=True, cwd=ROOT)
+            record(raw, command, source)
         # SDCC numbers each file's literals from ___str_0: a module of several files needs them apart
         stem = re.sub(r'\W', '_', Path(source).stem)
         raws.append(re.sub(r'(?<![\w.])(_{2,3}str_)(\d+)\b', lambda m: m[1] + stem + '_' + m[2], raw.read_text()))

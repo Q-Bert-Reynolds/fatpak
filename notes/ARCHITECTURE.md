@@ -29,7 +29,6 @@ flowchart LR
     png[img/*.png] -->|img2rgbds.py| imgasm[img/**/*.asm, .tiles, .tilemap]
     fontpng[ui_font.png, fonts/*.png] -->|fonts.py| fontasm[img/fonts/font_*.asm]
     border[default_sgb_border.png] -->|sgb_border.py| borderasm[default_sgb_border.asm]
-    consts[src/constants.asm] -->|build.py| consth[src/constants.h]
   end
   csv[data/strings/strings.csv, data/help/*.txt] -->|strings.py| strh[src/strings.h] & lang[bin/LANG/*.DAT]
   subgraph c["C (per file)"]
@@ -59,8 +58,14 @@ flowchart LR
 - **Install:** if `/media/qbertreynolds/GAMEBOY` is mounted, `make assemble`
   copies `GBCOS.BIN` and `EDITOR.DAT` to `GBCSYS/`. Keep them in sync (data
   version 5).
-- **Shared constants:** `build.py` turns `DEF X EQU ...` in `src/constants.asm`
-  into `#define`s in `src/constants.h`. Parenthesize expressions.
+- **Constants:** `src/constants.asm` is the one place for them (asm reads it whole, scripts through
+  `utils.constants`). `scripts/constants_header.py` (every build) writes the ones C names into
+  `src/constants.h`, rewriting it only when that set or their values change, so asm-only edits recompile no C.
+  Parenthesize expressions.
+- **Incremental builds:** each OS C file's `.d` (`sdcc -M` through `scripts/c_deps.py`) lists what it includes;
+  a module source recompiles only when it, an include or its SDCC command changes (`module_build.py`'s `.dep`
+  beside each `build/modules/<NAME>/*.raw.asm`). Generated headers are rewritten only when their text changes.
+  A flag change in the Makefile (`ALLOC_HARDER`) needs its `build/c/...asm` removed by hand.
 
 ## Source layout
 
@@ -79,7 +84,7 @@ flowchart LR
 | `src/core.asm`, `gbdk.asm`, `memory1.asm`, `math.asm`, `strings.asm`, `far_call.asm` | Trampoline, VBlank waits, tile/sprite/memory copies, a multiply and 32-bit divide, `PutNumber` (decimal text), `FarCall` |
 | `src/input.*`, `interrupts.asm` | Joypad/keyboard input and repeat, interrupt vectors |
 | `src/charmap.asm`, `constants.asm`, `macros.asm`, `hardware.inc`, `wram.asm`, `sram.asm` | Charmap, constants, macros, registers, RAM layout |
-| `scripts/` | Python build tools: asset converters, `build.py` (constants header), `bank_split.py`, `module_build.py`, page/ABI checkers, `data_file.py`; run from the repo root (the Makefile does) |
+| `scripts/` | Python build tools: asset converters, `constants_header.py` (constants header), `c_deps.py`, `bank_split.py`, `module_build.py`, page/ABI checkers, `data_file.py`; run from the repo root (the Makefile does) |
 | `tests/` | Python bank-split/glyph checks; Gearboy-driven `run_*.sh` integration tests |
 | `img/`, `data/`, `sd/` | Graphics, fonts, strings, help text; sample SD contents |
 
