@@ -8,45 +8,18 @@
 #include "../ui/render.h"
 #include "../ui/screen.h"
 #include "../sgb/client.h"
+#include "../ui/panel.h"
 
-#define OSK_BLOCK        9 // the on screen keyboard's blocks if it can't have the rows' it covers (PickOSKBlocks), 9 to 13
-
-unsigned char osk_blocks[OSK_ROWS]; // blocks the on screen keyboard's rows use
+unsigned char osk_blocks[PANEL_MAX]; // blocks the panel's rows use: the text fields', then the keyboard's (src/ui/panel.c)
 unsigned char osk_shown;
 unsigned char osk_layer;
 unsigned char osk_x;
 unsigned char osk_y;
 unsigned char pad_mods; // modifiers synthesized by PadKey
 
-// the keyboard takes the blocks of the text rows it hides, the rows that stay keep theirs. If it would
-// cover the cursor the text scrolls up (the ring rotates, so those rows keep their blocks too). The
-// bars' blocks can't be taken, they'd clash when shown (then the keyboard uses 9-13 and Refresh scrolls)
-static void PickOSKBlocks(void) {
-  unsigned char i, j, row, length = tb_rows + render_gbc, rows = tb_rows - OSK_ROWS, shift = 0;
-  if (render_text && tb_found_row != 0xFF && tb_found_row >= rows) shift = tb_found_row - rows + 1;
-  row = rows + shift; // hidden: the rows below the ones that stay, then the ones scrolled off the top
-  for (j = 0; j < OSK_ROWS; ++j) {
-    if (row == tb_rows) row = 0;
-    i = ring_pos + row;
-    if (i >= length) i -= length;
-    osk_blocks[j] = ring_blocks[i];
-    if (osk_blocks[j] == HEADER_BLOCK || osk_blocks[j] == STATUS_BLOCK) {
-      for (j = 0; j < OSK_ROWS; ++j) osk_blocks[j] = OSK_BLOCK + j;
-      return;
-    }
-    ++row;
-  }
-  if (!shift) return;
-  ring_pos += shift;
-  if (ring_pos >= length) ring_pos -= length;
-  ring_top = (ring_top + shift) & (BG_MAP_ROWS - 1);
-  top = tb_row_starts[shift];
-}
-
 void OSKToggle(void) {
   osk_shown = !osk_shown;
-  if (osk_shown && !(sys_info & SYS_INFO_SGBFS)) PickOSKBlocks();
-  SetRows();
+  PanelLayout();
 }
 
 void OpenKeyboard(void) {
@@ -61,7 +34,7 @@ static unsigned char shift_timer; // frames left for a double tap, counted down 
 // Refresh, and modal prompts (AskName) don't draw until a key is typed.
 static void SetOSKLayer(unsigned char layer) {
   osk_layer = layer;
-  if (!(sys_info & SYS_INFO_SGBFS)) OSKDraw(osk_layer, tb_rows);
+  if (!(sys_info & SYS_INFO_SGBFS)) OSKDraw(osk_layer, tb_rows + FIELD_ROWS);
   EditorDraw();
 }
 
@@ -83,7 +56,13 @@ unsigned char OSKPress(void) {
     else if (osk_x == 2) return KEY_MENU;
     else if (osk_x == OSK_COLS - 3) return KEY_UNDO;
     else if (osk_x == OSK_COLS - 2) return KEY_REDO;
-    else if (osk_x == OSK_COLS - 1) return KEY_ENTER;
+    else if (osk_x == OSK_COLS - 1) { // shifted, in the panel's replace field: Shift+Enter (FIND.MOD's REPLACE ALL)
+      if ((panel_state & PANEL_REPLACE) && (osk_layer == OSK_SHIFT || osk_layer == OSK_CAPS)) {
+        pad_mods = KB_MOD_SHIFT;
+        if (osk_layer == OSK_SHIFT) SetOSKLayer(OSK_LOWER);
+      }
+      return KEY_ENTER;
+    }
     else return ' ';
     return KEY_NONE;
   }
@@ -109,9 +88,14 @@ unsigned char PadKey(void) {
   if (pressed & PADF_START) return KEY_MENU;
   
   held = DpadRepeat(pressed);
-  if (osk_shown) {
+  if (osk_shown && OSK_HAS_PAD()) {
     if (pressed & PADF_A) return OSKPress();
     if (pressed & PADF_B) return KEY_BACKSPACE;
+    if ((held & PADF_UP) && !osk_y && FIELD_ROWS) { // up off the keyboard: the fields have the pad (KEY_UP)
+      panel_state &= ~PANEL_KEYS;
+      OSKShow(0);
+      return KEY_UP;
+    }
     OSKMove(held);
     return KEY_NONE;
   }

@@ -81,6 +81,7 @@
 #define ICON_EXTRA_LAST 131
 #define ICON_EXTRA_BIAS 121 /* Extra codes map to atlas icons 8..10. */
 #define ICON_SHIFT 29
+#define ICON_UNSHIFTED 9 /* shift before it's pressed */
 #define ICON_MENU 31
 #define ICON_UNDO 15
 #define ICON_REDO 16
@@ -1166,7 +1167,7 @@ static void draw_ui(u8 row) {
   };
 
   static const u8 bottom[OSK_LINE_CHARS] = {
-    ICON_SHIFT, ' ', '#', ' ', ICON_MENU, ' ', '_', '_', '_', '_',
+    ICON_UNSHIFTED, ' ', '#', ' ', ICON_MENU, ' ', '_', '_', '_', '_',
     '_', '_', '_', ' ', ICON_UNDO, /* the space bar ends under m, not in the gap after it */ ' ', ICON_REDO, ' ', ICON_ENTER, ' '
   };
 
@@ -1215,6 +1216,9 @@ static void draw_ui(u8 row) {
         memcpy(keyrow.chars, bottom, OSK_LINE_CHARS);
         if (osk_layer == OSK_CAPS) {
           keyrow.chars[0] = ICON_CAPS;
+        }
+        else if (osk_layer == OSK_SHIFT) {
+          keyrow.chars[0] = ICON_SHIFT;
         }
       }
       glyphs(&keyrow, OSK_KEYS_LEFT, OSK_KEYS_RIGHT);

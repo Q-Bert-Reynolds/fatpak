@@ -5,7 +5,8 @@
 ;
 ;C functions (src/editor/osk.h)
 ;   OSKShow                     a = show, the highlight goes back on [_osk_x], [_osk_y]
-;   OSKDraw                     a = layer (OSK_CAPS shows ⇪ on shift), e = first tile_buffer row
+;   OSKDraw                     a = layer (shift shows its state: 9, ▲ or ⇪; shifted, the panel's replace
+;                               field's return key is ICON_REPLACE), e = first tile_buffer row
 ;   OSKSelect                   a = x, e = y, moves the highlight sprite
 ;   OSKGetKey                   a = layer, e = key index, returns char in a (0 = no key)
 
@@ -16,13 +17,19 @@ DEF OSK_LAYOUT_SIZE  EQU OSK_COLS*(OSK_ROWS-1)
 SECTION "On Screen Keyboard Vars", WRAM0
 osk_first_row: DB;tile_buffer row, the screen row is [_render_text_top] rows lower
 
+SECTION "Panel Vars", WRAMX;WRAM0 is full (src/ui/panel.c)
+_panel_state:: DB;PANEL_* as ModPanel last set them, PANEL_OPEN while the panel is up
+_panel_saved:: DB;what opening it changed: 1 the bars were hidden, 2 the OSK was
+_field_sel:: DS 4;each field row's selected columns, first and end (equal: none), for NoHighlight
+_field_caret:: DS 2;the cursor sprite in a field: its screen row (0 none), x (src/editor/editor.asm's FieldCaret)
+
 SECTION "On Screen Keyboard", ROM0
 
 OSKLayouts:
 .lower   DB "1234567890qwertyuiopasdfghjkl;zxcvbnm,./"
 .shift   DB "!@#$%^&*()QWERTYUIOPASDFGHJKL:ZXCVBNM<>?"
 .symbols DB "`~-_=+[]\{\}\\|'\"¡¿áéíóúñü",0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-OSKBottomRow: DB "▲ # ≡ _______ ↶ ↷ ↵ ";the space bar ends under m, not in the gap after it
+OSKBottomRow: DB 9, " # ≡ _______ ↶ ↷ ↵ ";shift (9 until it's pressed: OSKDraw), the space bar ends under m, not in the gap after it
 ASSERT @ - OSKBottomRow == SCRN_X_B
 
 _OSKShow::;a = show, hides or shows the highlight
@@ -100,11 +107,23 @@ _OSKDraw::;a = layer, e = first tile_buffer row
   ld bc, SCRN_X_B
   push de;the shift key
   call mem_Copy
-  pop hl
+  pop hl;the shift key
   pop af
+  cp a, OSK_SHIFT
+  jr z, .shift
   cp a, OSK_CAPS
   ret nz
   ld [hl], '⇪'
+  jr .shifted
+.shift
+  ld [hl], '▲'
+.shifted;the panel's replace field: shifted return replaces all (src/editor/osk.c's OSKPress)
+  ld a, [_panel_state]
+  and a, PANEL_REPLACE
+  ret z
+  ld de, OSK_COLS*2 - 2;the return key
+  add hl, de
+  ld [hl], ICON_REPLACE
   ret
 
 _OSKSelect::;a = x, e = y

@@ -63,8 +63,10 @@ OSK_PANEL = 7   ; its rows with the frame
 OSK_LEFT = 21   ; the panel's columns: kernel.c's 256x224 panel at half size (a key 2 columns, its
 OSK_RIGHT = 42  ; character and a space; 4 columns a key spread the characters and split the space
 OSK_KEYS = 23   ; bar, 2026-11-26), about where its centre is
+OSK_SHIFT = 1
 OSK_CAPS = 3
 ICON_CAPS = 25
+ICON_SHIFT = 29
 
 .segment "BSS"
 crow: .res 2    ; the row composing
@@ -788,11 +790,18 @@ Osk:
  bne @icon
  sep #$20
 .a8
- lda _osk_layer
+ lda _osk_layer ; shift: 9 until it's pressed, then the shift arrow or caps lock
  cmp #OSK_CAPS
+ beq @caps
+ cmp #OSK_SHIFT
  bne @hi
  rep #$20
+ lda #ICON_SHIFT * 2
+ bra @shifted
+@caps:
+ rep #$20
  lda #ICON_CAPS * 2
+@shifted:
  sta CG + OSK_KEYS * 2
  sep #$20
 @hi: ; the chosen key: its character's cell in SELECTED (as kernel.c's OSK_KEY_WIDTH)
@@ -1158,4 +1167,4 @@ Keys:
  .byte "`~-_=+[]{}", $5C, "|'", $22, $A1, $BF, $E1, $E9, $ED, $F3, $FA, $F1, $FC
  .res 17
 Bottom:
- .byte 29, ' ', '#', ' ', 31, ' ', '_', '_', '_', '_', '_', '_', '_', ' ', 15, ' ', 16, ' ', 30, ' '
+ .byte 9, ' ', '#', ' ', 31, ' ', '_', '_', '_', '_', '_', '_', '_', ' ', 15, ' ', 16, ' ', 30, ' '

@@ -5,7 +5,7 @@
 // text after its nth {}, up to the next
 #define S_PART(id, n) ((id) | ((n) << 12))
 #define STR_COUNT 286
-#define STR_HASH 0x6385u
+#define STR_HASH 0x4002u
 #define LANGUAGES 2
 #define LANG_CODES "ENES" // 2 characters each: /GBCSYS/LANG/<code>.DAT
 #define S_MENU_FILE 0 // FILE
@@ -283,14 +283,14 @@
 #define S_THEME_HELP_DONE 272 // <B>Close the box
 #define S_THEME_UNREADABLE 273 // Can't read the theme
 #define S_THEME_NAME_LONG 274 // Up to 12 characters
-#define S_FIND_PROMPT 275 // FIND:
-#define S_REPLACE_PROMPT 276 // REPLACE WITH:
-#define S_FIND_NEXT 277 // ENTER: NEXT
-#define S_NOT_FOUND 278 // NOT FOUND
-#define S_REPLACED_N 279 // {} REPLACED
-#define S_REPLACE_THIS 280 // REPLACE
-#define S_REPLACE_SKIP 281 // SKIP
-#define S_REPLACE_ALL 282 // ALL
+#define S_FIND_HINT 275 // Find...
+#define S_REPLACE_HINT 276 // Replace...
+#define S_MATCHES 277 // {} of {} matches
+#define S_NOT_FOUND 278 // No matches
+#define S_REPLACED_N 279 // {} replaced
+#define S_REPLACED_LEFT 280 // {} replaced, {} left
+#define S_REPLACE_ALL 281 // REPLACE ALL
+#define S_REPLACE_CANCEL 282 // CANCEL
 #define S_FIND_PATH 283 // /GBCSYS/MODULES/FIND.MOD
 #define S_BROWSER_PATH 284 // /GBCSYS/MODULES/BROWSER.MOD
 #define S_NAME_PATH 285 // /GBCSYS/MODULES/NAME.MOD

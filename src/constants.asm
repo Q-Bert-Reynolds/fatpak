@@ -111,6 +111,19 @@ DEF BOX_STRIDE EQU 20;characters per line of the menu box's text, 0 ends a line
 DEF MOD_HEADER EQU $FE;ModText's rows for the file name and status bars (a list row can be TB_ROWS at 256x224)
 DEF MOD_STATUS EQU $FF
 DEF MOD_SPAN EQU $80;ModSelect's row | MOD_SPAN: the row's other selection (render_spans), the first kept
+DEF MOD_FIELD EQU $FC;ModText's rows for the panel's text fields, between the text and the OSK: MOD_FIELD (the first) and MOD_FIELD + 1
+DEF PANEL_FIELDS  EQU %00000011;ModPanel(state): the text fields' rows (1 or 2; 0 closes the panel, the screen as it was)
+DEF PANEL_KEYS    EQU %00000100;the OSK has the pad (else the fields do: its highlight hidden, the D-pad moves in them)
+DEF PANEL_REPLACE EQU %00001000;the OSK's shifted return key replaces all: its icon, and Shift+Enter
+DEF PANEL_OPEN    EQU %10000000;(panel_state: the panel is up)
+DEF PANEL_ROWS    EQU 1;ModPanel's result: the fields have rows (not in SGB fullscreen: the status bar instead)
+DEF PANEL_OSK     EQU 2;and the OSK is shown
+DEF FIELD_DIM     EQU $9E;in a row's text (not a text row's): what follows is in dim ink (a field's hint)
+DEF FIELD_RIGHT   EQU $9F;and the rest at the row's right edge, FIELD_RIGHT_WIDTH pixels (a field's close button)
+DEF FIELD_RIGHT_WIDTH EQU 10
+DEF ICON_FIND     EQU $9A;the fields' icons in the variable width font (img/ui_font.png's 141, 157 and 143: scripts/fonts.py)
+DEF ICON_REPLACE  EQU $9B
+DEF ICON_CLOSE    EQU $9C
 DEF HEADER_LINE EQU TB_ROWS;tile_buffer rows of the file name and status bars
 DEF STATUS_LINE EQU (TB_ROWS + 1)
 
@@ -161,9 +174,9 @@ DEF ASM_PREP_BLOCK   EQU $3A00;LINK.MOD's check of build.obj before ASM.MOD runs
 DEF ASM_SECTOR_BLOCK EQU $3A03;a directory sector LINK.MOD reads (ModSector)
 DEF ASM_OLD_BLOCK    EQU $307E;the last build.obj, loaded at the files' end (up to ASM_FILE_END) while it's used
 DEF ASM_BUILD_BLOCK  EQU $2130;the new build.obj, put together over the files after the link (FileWriteImage $2000)
-DEF MODULE_ABI     EQU 17;newest ABI the host provides, modules built for older ones still load
+DEF MODULE_ABI     EQU 18;newest ABI the host provides, modules built for older ones still load
 DEF MODULE_TABLE   EQU $7F00;ABI jump table in resident bank 1, 3 bytes per entry
-DEF MODULE_SLOTS   EQU 43;entries reserved for it
+DEF MODULE_SLOTS   EQU 48;entries reserved for it
 DEF MODULE_FORMAT  EQU 1;one page, BSS after the code
 DEF MODULE_FORMAT_WIDE EQU 2;pages MODULE_PAGE and MODULE_PAGE2, BSS at MODULE_BSS
 DEF MODULE_HEADER  EQU 32;bytes before the payload

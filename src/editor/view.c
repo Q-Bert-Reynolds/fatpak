@@ -11,6 +11,7 @@
 #include "../fatfs/file_api.h"
 #include "../ui/render.h"
 #include "../ui/screen.h"
+#include "../ui/panel.h"
 #include "../ui/text.h"
 #include "../sgb/client.h"
 
@@ -86,9 +87,9 @@ unsigned int PosAtX(unsigned char row, unsigned char x) {
   return pos;
 }
 
-// text rows: all but the bars and the on screen keyboard
+// text rows: all but the bars and the panel (text fields, the on screen keyboard)
 static unsigned char TextRows(void) {
-  return screen_rows - (bars << 1) - (osk_shown && !(sys_info & SYS_INFO_SGBFS) ? OSK_ROWS : 0);
+  return screen_rows - (bars << 1) - PanelRows();
 }
 
 // scrolls one row down, only the new bottom row is scanned and drawn
@@ -241,10 +242,10 @@ void SetRows(void) {
   tb_rows = TextRows();
   Layout();
   if (osk_shown) {
-    if (!(sys_info & SYS_INFO_SGBFS)) OSKDraw(osk_layer, tb_rows);
+    if (!(sys_info & SYS_INFO_SGBFS)) OSKDraw(osk_layer, tb_rows + FIELD_ROWS);
     OSKSelect(osk_x, osk_y);
   }
-  OSKShow(osk_shown);
+  OSKShow(osk_shown && OSK_HAS_PAD());
   dirty = 1;
 }
 

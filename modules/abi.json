@@ -43,6 +43,9 @@
     ["List", "unsigned char", "const char* path, const char* find", 17],
     ["Entry", "unsigned char", "unsigned int index, void* entry", 17],
     ["Session", "unsigned char", "const char* folder, unsigned char mode", 17],
-    ["Wait", "unsigned char", "void", 17]
+    ["Wait", "unsigned char", "void", 17],
+    ["Panel", "unsigned char", "unsigned char state", 18, "far"],
+    ["Field", "void", "unsigned char row, unsigned int caret_anchor", 18],
+    ["Width", "unsigned char", "const char* text", 18]
   ]
 }

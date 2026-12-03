@@ -4,6 +4,7 @@
 #include "../editor/text_buffer.h"
 #include "render.h"
 #include "footer.h"
+#include "panel.h"
 
 unsigned char ring_top; // BG map row of text row 0
 unsigned char ring_pos; // index in ring_blocks of text row 0's block
@@ -12,9 +13,9 @@ unsigned char map_blocks[BG_MAP_ROWS + WIN_MAP_ROWS]; // block each BG map row, 
 unsigned char bars; // bars are shown now (not in menus)
 unsigned char font;
 
-static unsigned char IsOSKBlock(unsigned char block) {
+static unsigned char IsOSKBlock(unsigned char block, unsigned char rows) { // one of the panel's rows'
   unsigned char i;
-  for (i = 0; i < OSK_ROWS; ++i) if (osk_blocks[i] == block) return 1;
+  for (i = 0; i < rows; ++i) if (osk_blocks[i] == block) return 1;
   return 0;
 }
 
@@ -26,11 +27,11 @@ static unsigned char IsOSKBlock(unsigned char block) {
 // On GBC the ring has a spare block (18) for the row scrolling in or out (see src/ui/render.asm)
 // Text row 0 keeps its block, so rows that keep theirs aren't drawn again
 void Layout(void) {
-  unsigned char row, line, block, map_row, i = 0, osk = screen_rows - (bars << 1) - tb_rows;
+  unsigned char row, line, block, map_row, i = 0, osk = screen_rows - (bars << 1) - tb_rows; // the panel's rows (src/ui/panel.h)
   unsigned char length = tb_rows + render_gbc, first = ring_blocks[ring_pos];
   if (screen_rows == TB_ROWS) for (block = 0; block < screen_rows + render_gbc; ++block) {
     if (bars && (block == HEADER_BLOCK || block == STATUS_BLOCK)) continue;
-    if (osk && IsOSKBlock(block)) continue;
+    if (osk && IsOSKBlock(block, osk)) continue;
     if (block == first) ring_pos = i;
     ring_blocks[i++] = block;
   }
@@ -53,9 +54,9 @@ void Layout(void) {
         line = row ? STATUS_LINE : HEADER_LINE;
         render_row_fonts[row] = FONT_VWF;
       }
-      else {
+      else { // the panel: the fields' rows, then the keyboard's
         block = osk_blocks[line - tb_rows];
-        render_row_fonts[row] = FONT_MONO;
+        render_row_fonts[row] = line - tb_rows < FIELD_ROWS ? FONT_VWF : FONT_MONO;
       }
     }
     render_row_lines[row] = line;
@@ -96,6 +97,10 @@ void NoHighlight(void) {
   for (i = 0; i < (unsigned char)(screen_rows * 2); ++i) render_sel[i] = 0;
   for (i = 0; i < RENDER_SPANS * 3; ++i) render_spans[i] = 0xFF;
   if (bars) render_sel[1] = render_sel[(unsigned char)((screen_rows << 1) - 1)] = 0xFF;
+  for (i = 0; i < FIELD_ROWS; ++i) { // the panel's fields keep theirs (ModField)
+    render_sel[(render_text_top + tb_rows + i) << 1] = field_sel[i << 1];
+    render_sel[((render_text_top + tb_rows + i) << 1) + 1] = field_sel[(i << 1) + 1];
+  }
 }
 
 void ClearScreen(void) {

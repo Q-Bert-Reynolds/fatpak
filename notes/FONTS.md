@@ -29,3 +29,6 @@ img/ui_font.png is 256 tiles. Tile index matches the character code:
 - 32-126: ASCII
 - 160-255: Latin-1 (ISO-8859-1), only the accented characters used by translations so far
 - "\n" in engine strings is 128
+- 154-156 in the VWF: the text fields' find, replace and close icons, copied from ui_font.png's 141, 157 and 143
+  (155 in the mono font too: the OSK's shifted return key). 157 stays blank in both (`ICON_PAD`, menus' padding);
+  158 and 159 are row markers (`FIELD_DIM`, `FIELD_RIGHT`), blank with no width

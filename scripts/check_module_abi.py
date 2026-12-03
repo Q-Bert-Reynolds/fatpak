@@ -112,6 +112,7 @@ ASM = {
     'TBSyncState': ['TBLineStart', 'TBLineState', 'TBResetState', 'TBScanRow'], '_tb_LineStart': ['TBLineStartC'],
     'TBLineStartC': ['TBLineStart'], '_RenderCursorX': [], '_tb_GetChar': ['TBReadSeek'], '_HeadingCharWidth': [],
     '_tb_CountLines': ['TBCountLines'], 'TBCountLines': ['TBLogToPhys', 'TBMin', 'TBPhysRun'],
+    '_FieldCaret': ['gbdk_MoveSprite'], '_ModuleAPIField': ['_RowAddress', '_RenderTextWidth', '_FieldCaret', 'gbdk_MoveSprite'],
     '_EditorShowCursor': ['RenderCursorX', 'gbdk_MoveSprite'], 'RenderCursorX': ['RenderRowAddress'],
     'gbdk_MoveSprite': [], '_Redo': ['_undo_Redo'], '_log_Read': [],
     '_tb_DeleteRange': ['TBEdited', 'TBMin', 'TBMoveGap', 'TBPhysRun', 'mem_Set'], 'TBEdited': [],

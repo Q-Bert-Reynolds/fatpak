@@ -53,6 +53,7 @@ void Find(unsigned char mode) __naked {
     add sp, 6
     or a, a
     call nz, _ShowModuleError ;// a = the result
+    call _PanelClose        ;// (if the module didn't: the bars and keyboard as they were)
     call _CaretFound        ;// (none kept: nothing)
     ld a, 1
     ld [_dirty], a
@@ -60,11 +61,25 @@ void Find(unsigned char mode) __naked {
   __endasm;
 }
 
-// ModInput: a key after a frame, typed (BC = KBPopEvent's) or from the pad, the on-screen keyboard's (Select
-// shows it); 0 for none
+// ModInput: a key after a frame, typed (BC = KBPopEvent's) or from the pad (its modifiers: A held is Shift), the
+// on-screen keyboard's (Select shows it); 0 for none. The text is rendered again first if the layout changed (the
+// panel, the keyboard: SetRows) or ModType edited it while a text field is up, and the cursor goes back to it
 unsigned int ModuleAPIInput(void) __naked {
   __asm
+    ld a, [_panel_state]    ;// (src/ui/panel.h: a text field's, FIND.MOD's)
+    add a, a                ;// PANEL_OPEN
+    jr nc, .drawn
+    ld a, [_dirty]
+    ld hl, _render_text
+    and a, [hl]
+    jr z, .drawn
+    call _Refresh
+    xor a, a
+    ld [_dirty], a
+    ld [_edited], a
+.drawn:
     call _EditorDraw
+    call _FieldCaret
     call _WaitFrame
     call _KBPopEvent
     ld a, b
@@ -72,7 +87,11 @@ unsigned int ModuleAPIInput(void) __naked {
     ret nz
 	call _PadKey
     ld c, a
-    ld b, 0
+    ld b, a
+    or a, a
+    ret z
+    ld a, [_pad_mods]
+    ld b, a
     ret
   __endasm;
 }
@@ -112,6 +131,9 @@ void ModuleAPIGoto(unsigned int pos, unsigned int length_flags) __naked {
     ld [hl+], a
     ld [hl], d
 .refresh:
+    xor a, a
+    ld [_dirty], a          ;// (ModInput's Refresh: this is it)
+    ld [_edited], a
 	jp _Refresh
   __endasm;
 }

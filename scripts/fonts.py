@@ -29,6 +29,13 @@ FONTS = [ # png, asm, label, width (0 = proportional)
 ]
 EMPTY_WIDTH = 4
 MENU_PAD = 157 # an unused C1 code, blank in both fonts (src/ui/icons.h's ICON_PAD)
+# The text fields' icons (src/ui/panel.c, modules/lib/field.c): img/ui_font.png's tiles at C1 codes in the VWF
+# (constants.asm's ICON_FIND, ICON_REPLACE, ICON_CLOSE), 1bpp, and the replace icon in the mono font too (the OSK's
+# shifted return key). Tile 157 (the replace icon's art) is MENU_PAD's code, which stays blank in both, so menus
+# keep their padding (512x448 draws them in the mono font); FIELD_DIM and FIELD_RIGHT are a row's markers: no width
+FIELD_ICONS = {154: 141, 155: 157, 156: 143}
+MONO_ICONS = (155,)
+FIELD_MARKERS = (158, 159)
 
 STYLED = [ # png, asm, label
   ("img/fonts/heading1_font.png", "img/fonts/font_h1.asm", "FontH1"),
@@ -122,6 +129,30 @@ def font_glyphs(png, fixed_width):
         # the occupancy glyph these retain each original 2bpp color index.
         glyphs[132 + index] = icon_mask(pixels, lambda color: color == 2)
         glyphs[143 + index] = icon_mask(pixels, lambda color: color == 1)
+  if png in ("img/ui_font.png", "img/fonts/vwf_font.png"):
+    with Image.open("img/ui_font.png") as ui:
+      for code, tile in FIELD_ICONS.items():
+        if fixed_width and code not in MONO_ICONS:
+          continue
+        rows = glyph_rows(ui, tile)
+        if not fixed_width:
+          used = 0
+          for row in rows:
+            used |= row
+          left = 0
+          while not used & (0x80 >> left):
+            left += 1
+          rows = [(row << left) & 0xFF for row in rows]
+          right = 7
+          while not (used << left) & (0x80 >> right):
+            right -= 1
+          widths[code] = right + 2
+        glyphs[code] = rows
+    glyphs[MENU_PAD] = [0] * 8
+    if not fixed_width:
+      for code in FIELD_MARKERS:
+        glyphs[code] = [0] * 8
+        widths[code] = 0
   if not fixed_width:
     # A menu that marks its current option with ▶ (13) or ▲ ▼ (29, 28) starts its other lines with
     # MENU_PAD (src/app/dialogs.c's Choose): all four as wide, so the text lines up.

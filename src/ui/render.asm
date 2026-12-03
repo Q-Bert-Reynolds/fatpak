@@ -1226,9 +1226,11 @@ ENDC
 ENDR
 
 ;Return $80 only for the last text row above the visible keyboard.
-RenderKeyboardEdge:
-  ld a, [_osk_shown]
-  and a
+RenderKeyboardEdge:;(the panel's: the text fields' rows, then the keyboard's, src/ui/panel.c)
+  ld a, [_panel_state]
+  and a, PANEL_FIELDS
+  ld hl, _osk_shown
+  or a, [hl]
   ret z
   ld a, [render_line]
   inc a
@@ -1535,13 +1537,26 @@ RenderRow:
     ld a, [hli]
     ld c, a
     ST_HL_VAR render_src
-    ld a, c
-    cp a, FOOTER_MARKER;private footer marker: right-align the cached clock in pixels
-    jr nz, .ordinaryChar
-    ld a, [render_styled]
+    ld a, [render_styled];a row's markers (not a text row's, whose chars are the document's)
     and a
     jr nz, .ordinaryChar
+    ld a, c
+    cp a, FOOTER_MARKER;private footer marker: right-align the cached clock in pixels
+    jr z, .footer
+    cp a, FIELD_DIM;the rest in dim ink (a text field's hint)
+    jr z, .dim
+    cp a, FIELD_RIGHT;the rest at the right edge (a text field's close button)
+    jr nz, .ordinaryChar
+    ld a, [_screen_width]
+    sub a, FIELD_RIGHT_WIDTH
+    jr .markerX
+.dim
+    ld a, 2
+    ld [render_looks], a
+    jr .nextChar
+.footer
     ld a, [_footer_x]
+.markerX
     ld [render_x], a
     jr .nextChar
 .ordinaryChar
@@ -1563,7 +1578,12 @@ RenderRow:
     ld a, HIGH(_style_looks)
     adc a, 0
     ld h, a
+    ld a, [render_looks]
+    cp a, 2;after FIELD_DIM
     ld a, [hl]
+    jr nz, .look
+    ld a, LOOK_DIM
+  .look
     ld [render_look], a
     ld a, c
     push bc

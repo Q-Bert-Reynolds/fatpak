@@ -1,0 +1,100 @@
+// The panel under the text: a module's text fields, then the on screen keyboard (panel.h). ModPanel opens,
+// changes and closes it (ABI 18); ModField, which puts a field's selection and the cursor in its row, is in
+// src/editor/editor.asm.
+#include "panel.h"
+#include "render.h"
+#include "screen.h"
+#include "../editor/osk.h"
+#include "../editor/state.h"
+#include "../editor/text_buffer.h"
+#include "../editor/view.h"
+#include "../keyboard/keyboard.h"
+#include "../sgb/client.h"
+
+#define PANEL_BLOCK        9 // the panel's blocks if it can't have the rows' it covers (PanelBlocks), 9 to 15
+#define KB_TYPE_NONE       0 // kb_type (src/keyboard/keyboard.asm): no keyboard, the pad types with the OSK
+#define KB_TYPE_SNES_ONLY  5 // the SGB's SNES mouse without a keyboard
+
+unsigned char PanelRows(void) {
+  if (sys_info & SYS_INFO_SGBFS) return 0; // (the keyboard floats over the text there)
+  return FIELD_ROWS + (osk_shown ? OSK_ROWS : 0);
+}
+
+// the panel takes the blocks of the text rows it hides, the rows that stay keep theirs. If it would cover the
+// cursor the text scrolls up (the ring rotates, so those rows keep their blocks too). The bars' blocks can't be
+// taken, they'd clash when shown (then the panel uses 9-15 and Refresh scrolls). tb_rows is every text row's, n the panel's
+void PanelBlocks(unsigned char n) {
+  unsigned char i, j, row, length = tb_rows + render_gbc, rows = tb_rows - n, shift = 0;
+  if (render_text && tb_found_row != 0xFF && tb_found_row >= rows) shift = tb_found_row - rows + 1;
+  row = rows + shift; // hidden: the rows below the ones that stay, then the ones scrolled off the top
+  for (j = 0; j < n; ++j) {
+    if (row == tb_rows) row = 0;
+    i = ring_pos + row;
+    if (i >= length) i -= length;
+    osk_blocks[j] = ring_blocks[i];
+    if (osk_blocks[j] == HEADER_BLOCK || osk_blocks[j] == STATUS_BLOCK) {
+      for (j = 0; j < n; ++j) osk_blocks[j] = PANEL_BLOCK + j;
+      return;
+    }
+    ++row;
+  }
+  if (!shift) return;
+  ring_pos += shift;
+  if (ring_pos >= length) ring_pos -= length;
+  ring_top = (ring_top + shift) & (BG_MAP_ROWS - 1);
+  top = tb_row_starts[shift];
+}
+
+// every block back in the text's ring first, so a panel that grows (the fields under the keyboard) picks again
+void PanelLayout(void) {
+  unsigned char n = PanelRows();
+  if (!(sys_info & SYS_INFO_SGBFS)) {
+    bars = bars_on;
+    tb_rows = screen_rows - (bars << 1);
+    Layout();
+    if (n) PanelBlocks(n);
+  }
+  SetRows();
+}
+
+void PanelClose(void) {
+  if (!(panel_state & PANEL_OPEN)) return;
+  panel_state = 0;
+  field_caret[0] = 0;
+  if (panel_saved & 1) bars_on = 0;
+  if (panel_saved & 2) osk_shown = 0;
+  PanelLayout();
+}
+
+// ModPanel(state): PANEL_FIELDS rows (0 closes the panel), PANEL_KEYS, PANEL_REPLACE. Opening it shows the bars
+// (full screen ends) and, without a keyboard, the OSK, until it closes. Returns PANEL_ROWS (the fields have rows)
+// and PANEL_OSK (the keyboard is shown)
+unsigned char ModuleAPIPanel(unsigned char state) {
+  unsigned char old = panel_state, rows = state & PANEL_FIELDS;
+  if (!rows) {
+    PanelClose();
+    return 0;
+  }
+  if (sys_info & SYS_INFO_SGBFS) rows = 0;
+  if (!(old & PANEL_OPEN)) {
+    panel_saved = 0;
+    if (!bars_on) {
+      bars_on = 1;
+      panel_saved = 1;
+    }
+    if ((kb_type == KB_TYPE_NONE || kb_type == KB_TYPE_SNES_ONLY) && !osk_shown) {
+      osk_shown = 1;
+      panel_saved |= 2;
+    }
+  }
+  panel_state = PANEL_OPEN | rows | (state & (PANEL_KEYS | PANEL_REPLACE));
+  if (!(old & PANEL_OPEN) || rows != (old & PANEL_FIELDS)) PanelLayout();
+  else if (osk_shown && !(sys_info & SYS_INFO_SGBFS)) {
+    if ((old ^ panel_state) & PANEL_REPLACE) OSKDraw(osk_layer, tb_rows + rows); // the return key's icon
+    if ((old ^ panel_state) & PANEL_KEYS) {
+      OSKSelect(osk_x, osk_y);
+      OSKShow(OSK_HAS_PAD());
+    }
+  }
+  return (rows ? PANEL_ROWS : 0) | (osk_shown ? PANEL_OSK : 0);
+}

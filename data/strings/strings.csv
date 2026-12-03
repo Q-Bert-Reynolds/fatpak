@@ -274,14 +274,14 @@ THEME_HELP_NEXT,item,,<A>Next colour,<A>Siguiente color
 THEME_HELP_DONE,item,,<B>Close the box,<B>Cerrar el cuadro
 THEME_UNREADABLE,bar,a theme file that can't be read,Can't read the theme,No se puede leer el tema
 THEME_NAME_LONG,box,SAVE AS: a theme's name is its file's,Up to 12 characters,Hasta 12 caracteres
-FIND_PROMPT,bar,"FIND.MOD's prompts in the status bar, the text typed after them",FIND:,BUSCAR:
-REPLACE_PROMPT,bar,,REPLACE WITH:,REEMPLAZAR CON:
-FIND_NEXT,bar,"after a match: Enter/A finds the next one",ENTER: NEXT,ENTER: SIGUIENTE
-NOT_FOUND,bar,,NOT FOUND,NO ENCONTRADO
-REPLACED_N,bar,the number of replacements,{} REPLACED,{} REEMPLAZADOS
-REPLACE_THIS,item,"REPLACE's choices at each match: these 3 in order",REPLACE,REEMPLAZAR
-REPLACE_SKIP,item,,SKIP,OMITIR
-REPLACE_ALL,item,,ALL,TODOS
+FIND_HINT,bar,"FIND.MOD's fields: their hints, in dim ink, until something is typed",Find...,Buscar...
+REPLACE_HINT,bar,,Replace...,Reemplazar...
+MATCHES,bar,"the match selected, of how many",{} of {} matches,{} de {} coincidencias
+NOT_FOUND,bar,,No matches,Sin coincidencias
+REPLACED_N,bar,the number of replacements,{} replaced,{} reemplazados
+REPLACED_LEFT,bar,"Enter in REPLACE's fields: replaced so far, matches left","{} replaced, {} left","{} reemplazados, quedan {}"
+REPLACE_ALL,item,"Shift+Enter in REPLACE's fields: these 2 in order",REPLACE ALL,REEMPLAZAR TODO
+REPLACE_CANCEL,item,,CANCEL,CANCELAR
 FIND_PATH,row,"FIND.MOD's path (src/editor/find.c: Str's buffer is resident), the same in every language",/GBCSYS/MODULES/FIND.MOD,/GBCSYS/MODULES/FIND.MOD
 BROWSER_PATH,row,"BROWSER.MOD's path (src/browser/browser.c: Str's buffer is resident), the same in every language",/GBCSYS/MODULES/BROWSER.MOD,/GBCSYS/MODULES/BROWSER.MOD
 NAME_PATH,row,"NAME.MOD's path (src/editor/name.c: Str's buffer is resident), the same in every language",/GBCSYS/MODULES/NAME.MOD,/GBCSYS/MODULES/NAME.MOD

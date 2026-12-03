@@ -433,8 +433,8 @@ static void ScrollBarUI(const char* image, const char* symbols, const char* data
     printf("%s browser and HEXVIEW scroll bars passed\n",model); fflush(stdout);
 }
 // EDIT > FIND and REPLACE (FIND.MOD, src/editor/find.c), keys put straight in the OS's event queue: the matches
-// in turn without regard to case, wrapping; F3 again; REPLACE's REPLACE, SKIP and ALL, its count, one undo step a
-// replacement, the file as saved; a search that finds nothing
+// in turn without regard to case, wrapping, X of Y; F3 again; REPLACE's Enter and Shift+Enter (CANCEL, REPLACE
+// ALL), one undo step a replacement, the file as saved; a search that finds nothing
 static void FindUI(const char* image, const char* symbols, const char* data, bool color) {
     const char* text="apple Banana\napple cherry\nAPPLE pie\n";
     Session s(image,symbols,data,color,"Fruit.txt",text);
@@ -450,50 +450,51 @@ static void FindUI(const char* image, const char* symbols, const char* data, boo
     auto selected=[&](unsigned from,unsigned to){return Byte(s,"_selecting") && s.word("_anchor")==from && s.word("_cursor")==to;};
     auto saved=[&](){key('s',0x20,200);auto b=Read(s.root+"/Fruit.txt");return std::string(b.begin(),b.end());};
     key('f',0x20,10);
-    Check(wait("FIND: _"),"Ctrl+F asks in the status bar");
-    type("aPPle"); key(10);
-    Check(wait("ENTER: NEXT"),"a match: Enter for the next");
+    Check(wait("Find..."),"Ctrl+F: the find bar, its hint");
+    type("aPPle"); key(10,0,40);
     if(!selected(0,5)) fprintf(stderr,"anchor%u cursor%u sel%u\n",s.word("_anchor"),s.word("_cursor"),Byte(s,"_selecting"));
-    Check(selected(0,5),"the first match selected, whatever its case");
-    key(10); Check(selected(13,18),"Enter: the next");
-    key(10); Check(selected(26,31),"and APPLE");
-    key(10); Check(selected(0,5),"wrapping to the start");
-    key(27,0,60); Check(!Byte(s,"_module_busy") && selected(0,5),"Escape leaves the match selected");
+    Check(selected(0,5) && wait("1 of 3 matches"),"the first match selected, whatever its case: 1 of 3");
+    key(10,0,40); Check(selected(13,18) && wait("2 of 3 matches"),"Enter: the next");
+    key(10,0,40); Check(selected(26,31),"and APPLE");
+    key(10,0,40); Check(selected(0,5),"wrapping to the start");
+    key(27,0,60); Check(idle() && selected(0,5),"Escape leaves the match selected");
     key(0x92,0,60); // F3
-    Check(wait("ENTER: NEXT") && selected(13,18),"F3 finds the next one again, without asking");
-    key(27,0,60);
+    Check(idle() && selected(13,18) && wait("2 of 3 matches"),"F3 finds the next one again, without the bar");
     key('h',0x20,10);
-    Check(wait("FIND: apple_"),"Ctrl+H asks, the short selection to start with");
-    key(10); Check(wait("REPLACE WITH: _"),"then for the replacement");
-    type("pear"); key(10,0,40);
-    Check(s.lines().find("REPLACE|")!=std::string::npos && selected(13,18),"REPLACE, SKIP or ALL at the selected match first");
-    key(10,0,40); // REPLACE
-    Check(selected(25,30),"REPLACE: on to the next (APPLE, moved by the shorter text)");
-    key(0x83); key(10,0,40); // SKIP
-    Check(selected(0,5),"SKIP: then the first, wrapping");
-    key(0x83); key(0x83); key(10,0,40); // ALL
-    Check(wait("2 REPLACED"),"ALL: the count");
-    Check(idle(),"the module is done (its message gone after a while)");
+    Check(wait("apple") && wait("Replace..."),"Ctrl+H: the short selection in the find bar, the replace bar");
+    key(9); type("pear"); key(10,0,40);
+    Check(wait("1 replaced, 2 left"),"Enter replaces the selected match");
+    key(10,0x40,40); Check(s.lines().find("REPLACE ALL|")!=std::string::npos,"Shift+Enter asks: REPLACE ALL or CANCEL");
+    key(0x83); key(10,0,40); // CANCEL
+    key(27,0,60); Check(idle(),"Escape closes the bars");
     std::string after=saved();
-    if(after!="pear Banana\npear cherry\nAPPLE pie\n") fprintf(stderr,"saved '%s'\n",after.c_str());
-    Check(after=="pear Banana\npear cherry\nAPPLE pie\n","the replacements, the skipped one kept");
+    if(after!="apple Banana\npear cherry\nAPPLE pie\n") fprintf(stderr,"saved '%s'\n",after.c_str());
+    Check(after=="apple Banana\npear cherry\nAPPLE pie\n","the one replacement, CANCEL none");
+    key('h',0x20,10); Check(wait("Replace..."),"Ctrl+H again");
+    type("apple"); key(9); type("kiwi");
+    key(10,0x40,40); key(10,0,60); // REPLACE ALL
+    Check(wait("2 replaced"),"REPLACE ALL: the count");
+    key(27,0,60); Check(idle(),"Escape again");
+    after=saved();
+    Check(after=="kiwi Banana\npear cherry\nkiwi pie\n","every match replaced");
     key('z',0x20,60);
     after=saved();
-    Check(after=="apple Banana\npear cherry\nAPPLE pie\n","Ctrl+Z undoes the last replacement alone");
-    key('f',0x20,10); Check(wait("FIND:"),"Ctrl+F again");
-    for(unsigned i=0;i<5;++i) key(8);
+    Check(after=="kiwi Banana\npear cherry\nAPPLE pie\n","Ctrl+Z undoes the last replacement alone");
+    key('z',0x20,60);
+    after=saved();
+    Check(after=="apple Banana\npear cherry\nAPPLE pie\n","and the one before it");
+    key('f',0x20,10); Check(wait("Find..."),"Ctrl+F again");
     type("zzz"); key(10,0,10);
-    Check(wait("NOT FOUND"),"nothing found: NOT FOUND");
-    Check(idle(),"and back to the editor");
+    Check(wait("No matches"),"nothing found: No matches");
+    key(27,0,60); Check(idle(),"and back to the editor");
     // Ctrl+D on "apple Banana\npear cherry\nAPPLE pie\n", the cursor inside the first word, nothing selected
     s.memory->Write(s.syms.at("_cursor"),2); s.memory->Write(s.syms.at("_cursor")+1,0); s.memory->Write(s.syms.at("_selecting"),0);
     auto next=[&](){key('d',0x20,10);return idle();};
     Check(next() && selected(0,5),"Ctrl+D without a selection selects the word at the cursor");
     Check(next() && selected(25,30),"Ctrl+D: its next instance, whatever its case");
     Check(next() && selected(0,5),"Ctrl+D wraps to the start");
-    key(0x92,0,60); Check(wait("ENTER: NEXT") && selected(25,30),"F3 repeats Ctrl+D's text");
-    key(27,0,60); Check(idle(),"Escape: back to the editor");
-    printf("%s find, find again, replace (one, skip, all), undo, not found and Ctrl+D passed\n",model); fflush(stdout);
+    key(0x92,0,60); Check(idle() && selected(25,30) && wait("2 of 2 matches"),"F3 repeats Ctrl+D's text");
+    printf("%s find, find again, replace (one, cancel, all), undo, not found and Ctrl+D passed\n",model); fflush(stdout);
 }
 // column selection (src/editor/column.asm): Alt+Shift+arrows, typing, Backspace, undo, cut and paste on each line
 static void ColumnUI(const char* image, const char* symbols, const char* data, bool color) {

@@ -8,6 +8,7 @@
 #include "../ui/text.h"
 #include "../ui/screen.h"
 #include "../ui/footer.h"
+#include "../ui/panel.h"
 #include "../input.h"
 #include "../keyboard/keyboard.h"
 #include "../rtc/rtc.h"
@@ -222,11 +223,17 @@ void ModuleAPIText(unsigned char row, unsigned char col, const char* text) {
   unsigned char i = 0;
   if (row == MOD_HEADER) row = HEADER_LINE;
   else if (row == MOD_STATUS) row = STATUS_LINE;
+  else if (row >= MOD_FIELD) { // the panel's text fields (src/ui/panel.h)
+    if ((unsigned char)(row - MOD_FIELD) >= FIELD_ROWS) return;
+    row += tb_rows - MOD_FIELD;
+  }
   if (row > STATUS_LINE || col >= screen_stride) return; // text rows and both bars
   while (i < screen_stride && text[i]) { copy[i] = text[i]; ++i; }
   copy[i] = 0;
   DrawRow(row, col, copy);
 }
+// ABI 18: text's width in the variable width font (the bars' and the fields'), 4 a character at 512x448
+unsigned char ModuleAPIWidth(const char* text) { return RenderTextWidth(text); }
 unsigned char ModuleAPIKey(void) {
   EditorDraw();
   return MenuKey();

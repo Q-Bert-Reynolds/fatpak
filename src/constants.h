@@ -94,6 +94,19 @@
 #define MOD_HEADER 0xFE//ModText's rows for the file name and status bars (a list row can be TB_ROWS at 256x224)
 #define MOD_STATUS 0xFF
 #define MOD_SPAN 0x80//ModSelect's row | MOD_SPAN: the row's other selection (render_spans), the first kept
+#define MOD_FIELD 0xFC//ModText's rows for the panel's text fields, between the text and the OSK: MOD_FIELD (the first) and MOD_FIELD + 1
+#define PANEL_FIELDS  0b00000011//ModPanel(state): the text fields' rows (1 or 2// 0 closes the panel, the screen as it was)
+#define PANEL_KEYS    0b00000100//the OSK has the pad (else the fields do: its highlight hidden, the D-pad moves in them)
+#define PANEL_REPLACE 0b00001000//the OSK's shifted return key replaces all: its icon, and Shift+Enter
+#define PANEL_OPEN    0b10000000//(panel_state: the panel is up)
+#define PANEL_ROWS    1//ModPanel's result: the fields have rows (not in SGB fullscreen: the status bar instead)
+#define PANEL_OSK     2//and the OSK is shown
+#define FIELD_DIM     0x9E//in a row's text (not a text row's): what follows is in dim ink (a field's hint)
+#define FIELD_RIGHT   0x9F//and the rest at the row's right edge, FIELD_RIGHT_WIDTH pixels (a field's close button)
+#define FIELD_RIGHT_WIDTH 10
+#define ICON_FIND     0x9A//the fields' icons in the variable width font (img/ui_font.png's 141, 157 and 143: scripts/fonts.py)
+#define ICON_REPLACE  0x9B
+#define ICON_CLOSE    0x9C
 #define HEADER_LINE TB_ROWS//tile_buffer rows of the file name and status bars
 #define STATUS_LINE (TB_ROWS + 1)
 
@@ -133,7 +146,7 @@
 #define ASM_SECTOR_BLOCK 0x3A03u//a directory sector LINK.MOD reads (ModSector)
 #define ASM_OLD_BLOCK    0x307Eu//the last build.obj, loaded at the files' end (up to ASM_FILE_END) while it's used
 #define ASM_BUILD_BLOCK  0x2130u//the new build.obj, put together over the files after the link (FileWriteImage $2000)
-#define MODULE_ABI     17//newest ABI the host provides, modules built for older ones still load
+#define MODULE_ABI     18//newest ABI the host provides, modules built for older ones still load
 #define MODULE_FORMAT  1//one page, BSS after the code
 #define MODULE_FORMAT_WIDE 2//pages MODULE_PAGE and MODULE_PAGE2, BSS at MODULE_BSS
 #define MODULE_HEADER  32//bytes before the payload
@@ -223,6 +236,7 @@
 
 #define KEY_NONE      0
 #define KEY_BACKSPACE 8
+#define KEY_TAB       9
 #define KEY_ENTER     10
 #define KEY_ESCAPE    27
 #define KEY_DELETE    127

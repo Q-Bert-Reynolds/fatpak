@@ -429,6 +429,13 @@ help. The footer clock marker is `$7F`.
 
 ### On-screen keyboard (`src/editor/osk.asm`)
 
+The OSK is the bottom of the **panel** (`src/ui/panel.c`): a module's text fields (FIND.MOD's find and replace
+bars, `modules/lib/field.c`) go between the text and it, in the VWF, with the separator line above the first
+row. The panel's rows take the blocks of the text rows they cover (`PanelBlocks`, else blocks 9-15), its rows
+are tile_buffer rows `tb_rows` on, the fields' first. `panel_state` says who has the pad: the OSK, or (up off its
+top row) the fields, where the D-pad moves the cursor and A held selects. Shift shows tile 9 until it's pressed,
+then ▲ or ⇪.
+
 Five rows of ten keys in the bottom `tile_buffer` rows: lowercase, one-shot
 shift, caps lock and symbols layers; the last row has shift, symbols, menu,
 space, undo, redo and return. Sprite 1, behind the BG, highlights the key.

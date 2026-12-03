@@ -1,4 +1,4 @@
 # Code placement; feature ownership follows the source files. In asm for size: placed where pages have room
 *: 8
 7: ModuleAPIGoto
-9: ModuleAPIInput
+8: ModuleAPIInput

@@ -6,7 +6,7 @@
 unsigned char PadKey(void);
 void OpenKeyboard(void);
 
-extern unsigned char osk_blocks[OSK_ROWS]; // blocks the on screen keyboard's rows use
+extern unsigned char osk_blocks[OSK_ROWS + 2]; // blocks the panel's rows use: the text fields', then the keyboard's (src/ui/panel.h)
 extern unsigned char osk_shown;
 extern unsigned char osk_layer;
 extern unsigned char osk_x;
