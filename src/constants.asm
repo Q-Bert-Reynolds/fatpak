@@ -121,9 +121,9 @@ DEF PANEL_OSK     EQU 2;and the OSK is shown
 DEF FIELD_DIM     EQU $9E;in a row's text (not a text row's): what follows is in dim ink (a field's hint)
 DEF FIELD_RIGHT   EQU $9F;and the rest at the row's right edge, FIELD_RIGHT_WIDTH pixels (a field's close button)
 DEF FIELD_RIGHT_WIDTH EQU 10
-DEF ICON_FIND     EQU $9A;the fields' icons in the variable width font (img/ui_font.png's 141, 157 and 143: scripts/fonts.py)
-DEF ICON_REPLACE  EQU $9B
-DEF ICON_CLOSE    EQU $9C
+DEF ICON_FIND     EQU $9A;the fields' icons in the variable width font: img/ui_font.png's 141, 157 and 143 (the VWF's
+DEF ICON_REPLACE  EQU $9D;132-153 are the button icons' shading masks, so the other two move: scripts/fonts.py). The
+DEF ICON_CLOSE    EQU $9C;replace icon is the mono font's too (the OSK's shifted return key in the replace field)
 DEF HEADER_LINE EQU TB_ROWS;tile_buffer rows of the file name and status bars
 DEF STATUS_LINE EQU (TB_ROWS + 1)
 
@@ -322,6 +322,7 @@ DEF KB_MOD_ALT         EQU %00010000
 DEF KB_MOD_CTRL        EQU %00100000
 DEF KB_MOD_SHIFT       EQU %01000000
 DEF KB_MOD_FUNCTION    EQU %10000000
+DEF KB_MOD_PAD         EQU KB_MOD_FUNCTION;ModInput's key came from the pad (no driver sets Function)
 
 ;sizes
 DEF STACK_SIZE       EQU 1024;FatFs needs a deep stack

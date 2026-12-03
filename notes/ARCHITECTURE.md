@@ -476,8 +476,8 @@ each kind's half backwards. The host keeps `BrowseContext.sorted` (the key sorte
 again in the same folder, so a viewer's round trip doesn't sort again; a new folder, a count that changed, or
 PASTE, RENAME or DELETE sort again. Folders over `SORT_MAX` (1,792) keep their order.
 Option menus mark the setting in use: `Choose`'s `count | CHOOSE_RIGHT` (▶, or `CHOOSE_UP`/`CHOOSE_DOWN`
-for SORT's ▲ ▼), the other lines padded with `ICON_PAD` ($9D, a blank as wide as the marks: `scripts/fonts.py`)
-so the text lines up; KEYBOARD (`modules/keydriver.c`) marks its driver the same way.
+for SORT's ▲ ▼) and a space, the other lines padded with two spaces (the marks are a space wide in the VWF and
+draw over the space after them: `scripts/fonts.py`) so the text lines up; KEYBOARD (`modules/keydriver.c`) marks its driver the same way.
 RESOLUTION (saved, `SET6`) lists only what works: in the SGB's BIOS mode 160x144 (no takeover at
 boot) and 256x224 (takes over now), in fullscreen 256x224, and in a map 512x448 too.
 

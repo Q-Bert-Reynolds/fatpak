@@ -71,8 +71,9 @@ unsigned char KeyboardDriverMenu(void* menu) {
   type = type < sizeof(choices) ? choices[type] : 1; // (3, the former mouse-only choice: the iGKB)
   if (menu) { // the driver in use marked ▶ (src/app/dialogs.c's Choose)
     for (i = 0; i < 4; ++i) {
-      lines[i * BOX_STRIDE] = i == type ? MARK_RIGHT : ICON_PAD;
-      ModString(lines + i * BOX_STRIDE + 1, i == 3 ? S_SUB_KEYBOARD_TEST : S_DRIVER_NONE + i);
+      lines[i * BOX_STRIDE] = i == type ? MARK_RIGHT : ' ';
+      lines[i * BOX_STRIDE + 1] = ' ';
+      ModString(lines + i * BOX_STRIDE + 2, i == 3 ? S_SUB_KEYBOARD_TEST : S_DRIVER_NONE + i);
     }
     while (1) {
       ModMenu(lines, 4, type);

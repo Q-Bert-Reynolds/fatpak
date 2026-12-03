@@ -490,8 +490,9 @@ unsigned char fs_LoadData(const char* path) {
   if (result) return result;
   if (f_size(&file) < DATA_BLOCKS * 512UL) result = FR_INVALID_OBJECT;
   else if (!(sys_info & 1)) { // streamed, but not on an SGB yet: its game launch, the same reads, fails (TODO.md)
-    result = StreamBlocks(DATA_BLOCK, DATA_BLOCKS);
-    block = DATA_BLOCK + DATA_BLOCKS;
+    // A failed or bad stream (real GBC-mode hardware; Gearboy reads it) is read again sector by sector, as an SGB's
+    if (!StreamBlocks(DATA_BLOCK, DATA_BLOCKS) && (SetWindowBlock(DATA_BLOCK), !memcmp(WINDOW, "EDITOR.DAT", 10)))
+      block = DATA_BLOCK + DATA_BLOCKS;
   }
   while (!result && block != DATA_BLOCK + DATA_BLOCKS) {
     SetWindowBlock(block++);

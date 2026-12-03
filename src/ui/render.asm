@@ -2000,6 +2000,8 @@ RenderColumnX:
   jr .done
 .sum
     ld a, [hli]
+    cp a, FIELD_RIGHT;the rest at the right edge, as the row draws it (a text field's close button)
+    jr z, .right
     push hl
     ld e, a
     ld d, 0
@@ -2009,9 +2011,15 @@ RenderColumnX:
     pop hl
     add a, b
     jr c, .clamp
+.sumNext
     ld b, a
     dec c
     jr nz, .sum
+  jr .done
+.right
+    ld a, [_screen_width]
+    sub a, FIELD_RIGHT_WIDTH + 1;(the row's glyphs start 1 pixel in)
+    jr .sumNext
 .done
   ld a, b
   cp a, TB_WIDTH

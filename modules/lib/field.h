@@ -26,6 +26,7 @@ typedef struct {
 #define FIELD_ACTIVE 1 // the cursor is in it
 #define FIELD_CLOSE 2 // the close button at its right edge
 #define FIELD_STATUS 4 // in the status bar: the cursor a _, no selection shown
+#define FIELD_ON_CLOSE 8 // the close button highlighted (not FIELD_ACTIVE: the pad is on it)
 
 void FieldSet(Field* f, const char* text, unsigned char length); // the text, all of it selected
 unsigned char FieldKey(Field* f, unsigned char key, unsigned char mods); // 0 if it isn't the field's key

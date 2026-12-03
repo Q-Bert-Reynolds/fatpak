@@ -324,7 +324,7 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     pad(B_Key);settle();Check(byte("_render_box_top")==255,"B exits clock settings as advertised");
     // SETTINGS > LANGUAGE: Spanish from /GBCSYS/LANG/ES.DAT, then English again
     menu();pad(Down_Key);pad(Down_Key);pad(A_Key);pad(Down_Key);pad(Down_Key);pad(A_Key);
-    Check(Text(memory,syms.at("tile_buffer")+20*40)=="\rENGLISH" && Text(memory,syms.at("tile_buffer")+20*40+20)=="\x9D" "ESPA\xD1OL","LANGUAGE lists each language in its own, the current one marked");
+    Check(Text(memory,syms.at("tile_buffer")+20*40)=="\r ENGLISH" && Text(memory,syms.at("tile_buffer")+20*40+20)=="  ESPA\xD1OL","LANGUAGE lists each language in its own, the current one marked");
     pad(Down_Key);pad(A_Key);Frames(core,120);
     Check(byte("_language")==1 && row(19).find("Abrir")!=std::string::npos,"Spanish browser footer");
     pad(Start_Key);Check(Text(memory,syms.at("tile_buffer")+20*40)==" ARCHIVO" && Text(memory,syms.at("tile_buffer")+20*40+80)==" REINICIAR","Spanish browser menu");
@@ -335,7 +335,7 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     Check(byte("_language")==0 && row(19).find("Open")!=std::string::npos,"back to English");
     menu();pad(Down_Key);pad(Down_Key);pad(A_Key);
     pad(Down_Key);pad(Down_Key);pad(Down_Key);pad(Down_Key);pad(A_Key); // KEYBOARD
-    Check(byte("_render_box_rows")==6 && Text(memory,syms.at("tile_buffer")+20*40+60)=="\x9D" "TEST","keyboard submenu contains TEST");
+    Check(byte("_render_box_rows")==6 && Text(memory,syms.at("tile_buffer")+20*40+60)=="  TEST","keyboard submenu contains TEST");
     pad(Down_Key);pad(Down_Key);pad(A_Key);Frames(core,180);Check(row(0)=="KEYBOARD TEST","keyboard submenu launches test");pad(B_Key);
     Check(byte("_render_text")==0 && byte("_tb_rows")==16 && byte("_bars")==1,"settings restore browser layout");
     menu();pad(Down_Key);pad(Down_Key);pad(Down_Key);pad(A_Key); // HELP.MOD: wait for its page
@@ -366,7 +366,7 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     // SETTINGS > FONT > 8X8 TILES: the document in the mono font, a character an 8 pixel cell
     for(unsigned i=0;i<6;++i)pad(Down_Key);
     Check(Text(memory,syms.at("tile_buffer")+20*40+120)==" FONT","font is an editor setting");
-    pad(A_Key);Check(Text(memory,syms.at("tile_buffer")+20*40)=="\rSTANDARD" && Text(memory,syms.at("tile_buffer")+20*40+20)=="\x9D" "8X8 TILES","FONT: STANDARD (marked), 8X8 TILES");
+    pad(A_Key);Check(Text(memory,syms.at("tile_buffer")+20*40)=="\r STANDARD" && Text(memory,syms.at("tile_buffer")+20*40+20)=="  8X8 TILES","FONT: STANDARD (marked), 8X8 TILES");
     pad(Down_Key);pad(A_Key);Frames(core,60);
     Check(byte("_font_tiles")==1 && byte("_font")==0 && memory->Read(syms.at("_font_widths")+'a')==8,"8X8 TILES: the mono font, 8 pixels a character");
     menu();pad(Down_Key);pad(Down_Key);pad(A_Key);for(unsigned i=0;i<6;++i)pad(Down_Key);pad(A_Key);
@@ -1060,7 +1060,7 @@ static void HiddenFiles(const char* image,const char* symbols,const char* data,b
     auto hidden=[&](){pad(Start_Key);pad(Down_Key);pad(Down_Key);pad(A_Key);for(unsigned i=0;i<6;++i)pad(Down_Key);
         Check(line(6)==" HIDDEN FILES","HIDDEN FILES follows FONT in the browser's SETTINGS");pad(A_Key);
         unsigned on=byte("_show_hidden");
-        Check(line(0).substr(1)=="HIDE" && line(1).substr(1)=="SHOW" && line(on)[0]=='\r' && line(1-on)[0]=='\x9D' &&
+        Check(line(0).substr(2)=="HIDE" && line(1).substr(2)=="SHOW" && line(on)[0]=='\r' && line(1-on)[0]==' ' &&
             byte("_render_box_rows")==4,"HIDDEN FILES: HIDE, SHOW, the current one marked");};
     Frames(core,600);
     Check(byte("_show_hidden")==0 && listed("Visible.txt")>=0 && listed(".gitignore")<0,"dotfiles are hidden by default");
@@ -1102,7 +1102,7 @@ static void SortOrder(const char* image,const char* symbols,const char* data,boo
         Check(line(7)==" SORT" && line(6)==" HIDDEN FILES","SORT follows HIDDEN FILES in the browser's SETTINGS");pad(A_Key);
         unsigned mode=byte("_sort_mode"),cur=mode&7;
         Check(byte("_render_box_rows")==7 && byte("_render_box_sel")==cur+1,"SORT: five, on the one in use");
-        for(unsigned i=0;i<5;++i)Check(line(i).substr(1)==names[i] && line(i)[0]==(i!=cur?'\x9D':!cur?'\r':mode&0x80?'\x1C':'\x1D'),
+        for(unsigned i=0;i<5;++i)Check(line(i).substr(2)==names[i] && line(i)[0]==(i!=cur?' ':!cur?'\r':mode&0x80?'\x1C':'\x1D'),
             "SORT: NONE, NAME, CREATED, ACCESSED, MODIFIED, the one in use marked (NONE ▶, ▲ ascending, ▼ descending)");
         if(const char* dir=getenv("FATPAK_SCREENSHOT")){ // the menu, 160x144 RGB565: sort_<color>_<mode>.ppm
             char name[64];snprintf(name,sizeof name,"/sort_%s_%02x.ppm",color?"cgb":"dmg",mode);

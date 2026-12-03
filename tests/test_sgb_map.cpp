@@ -138,7 +138,7 @@ Check(box().find("| FILE| EDIT| SETTINGS| HELP| CLOSE|")!=std::string::npos,"FIL
     Check(model.mapMode==2 && !model.boxWidth,"Full screen: the map without the bars");
 
     pad(8,4);settings();key(0x82);key(10); // RESOLUTION: in a map, 256x224 and 512x448
-    Check(box().find("\r256x224|\x9D" "512x448|")!=std::string::npos,"RESOLUTION in the map viewer: 256x224 (marked), 512x448");
+    Check(box().find("\r 256x224|  512x448|")!=std::string::npos,"RESOLUTION in the map viewer: 256x224 (marked), 512x448");
     key(0x83);key(10);
     waited=0;
     for(;waited<3000 && !(model.mapMode==(2|SGBFS_MAP_HIRES) && matches(false));++waited)Frames(core,1);

@@ -76,9 +76,35 @@ _FieldCaret::;the cursor sprite at a text field's caret (src/ui/panel.c's field_
   ld c, CURSOR_SPRITE
   jp gbdk_MoveSprite
 
-;ModField (ABI 18, src/ui/panel.h): a = MOD_FIELD + n, e = the cursor's column (0xFF: none, nothing selected),
-;d = the selection's other end. The field row's columns between them selected (field_sel, render_sel: NoHighlight
-;keeps them), the cursor sprite at its column (field_caret: x the width of the row's text before it)
+;a = the screen row of a mouse event (c bit 0: a press, src/keyboard/driver_mouse.asm): carry if it pressed the
+;find bar's close button (FIND.MOD's, src/ui/panel.h: the panel's first row; SGB fullscreen's is the status bar)
+FieldClick::
+  ld hl, _render_text_top
+  sub a, [hl]
+  ld hl, _tb_rows
+  sub a, [hl]
+  jr nz, .no
+  ld a, [_panel_state]
+  and a, PANEL_FIELDS
+  jr z, .no
+  bit 0, c
+  jr z, .no
+  ld a, [sys_info]
+  and a, SYS_INFO_SGBFS
+  jr nz, .no
+  ld a, [_screen_width]
+  sub a, FIELD_RIGHT_WIDTH + 1
+  ld hl, _mouse_x
+  cp a, [hl]
+  ret
+.no
+  and a, a
+  ret
+
+;ModField (ABI 18, src/ui/panel.h): a = MOD_FIELD + n, e = the cursor's column, d = the selection's other end;
+;or e = 0xFF: no cursor, d the one column selected (the close button), 0 for none. The field row's columns
+;between them selected (field_sel, render_sel: NoHighlight keeps them), the cursor sprite at its column
+;(field_caret: x the width of the row's text before it)
 _ModuleAPIField::
   sub a, MOD_FIELD
   ld c, a
@@ -138,11 +164,17 @@ _ModuleAPIField::
   cp a, b
   jr nz, .unselected
   ld [hl], 0
+  push de
   ld de, 0
   ld c, CURSOR_SPRITE
   call gbdk_MoveSprite
-.unselected
-  ld de, 0
+  pop de
+.unselected;d: the one column selected (its close button), 0 none
+  ld e, d
+  ld a, d
+  and a
+  jr z, .select
+  inc d
 .select
   pop bc
   ld hl, _field_sel

@@ -29,6 +29,7 @@ void OpenKeyboard(void) {
 #define SHIFT_DOUBLE_TAP 30 // frames: a second shift tap this soon locks capitals
 
 static unsigned char shift_timer; // frames left for a double tap, counted down by PadKey
+static unsigned char field_tap; // A pressed in a field, no D-pad yet: Enter when it's let go
 
 // Only the keyboard rows change, so draw them now: the editor doesn't need a
 // Refresh, and modal prompts (AskName) don't draw until a key is typed.
@@ -99,6 +100,16 @@ unsigned char PadKey(void) {
     OSKMove(held);
     return KEY_NONE;
   }
+  if (FIELD_ROWS) { // the fields have the pad: B deletes, a tap of A is Enter (A held with the D-pad selects)
+    if (pressed & PADF_B) return KEY_BACKSPACE;
+    if (pressed & PADF_A) field_tap = 1;
+    if (button_state & (PADF_UP | PADF_DOWN | PADF_LEFT | PADF_RIGHT)) field_tap = 0;
+    else if (field_tap && !(button_state & PADF_A)) {
+      field_tap = 0;
+      return KEY_ENTER;
+    }
+  }
+  else field_tap = 0;
 
   if (button_state & PADF_B) {
     if (button_state & PADF_UP) return KEY_PAGE_UP;

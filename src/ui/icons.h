@@ -15,11 +15,11 @@
 #define ICON_LR     "\201"
 #define ICON_UD     "\202"
 #define ICON_DPAD   "\203"
-// A menu's current option (src/app/dialogs.c's Choose): ▶, or ▲ ▼ for a sort's direction; the other
-// lines start with ICON_PAD, a blank as wide (scripts/fonts.py), so their text lines up.
+// A menu's current option (src/app/dialogs.c's Choose): ▶, or ▲ ▼ for a sort's direction, then a space; the
+// other lines start with two spaces. The marks are a space wide in the VWF and drawn over the space after them
+// (scripts/fonts.py), so the text lines up in every font.
 #define MARK_RIGHT  13
 #define MARK_DOWN   28
 #define MARK_UP     29
-#define ICON_PAD    157
 
 #endif

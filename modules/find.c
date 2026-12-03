@@ -5,8 +5,9 @@
 // move the cursor and select (A held is Shift). The text is looked for in the text buffer from the cursor on,
 // wrapping at its end, without regard to case (ASCII and Latin-1 letters). Enter selects the next match (FIND,
 // "X of Y matches"); in REPLACE it types the replacement over it (ModType: an undo step each) and leaves the cursor
-// after it, Shift+Enter (the OSK's shifted return) replaces them all after asking. Escape, Start or the OSK's menu
-// key close the panel: the screen as it was, the last match selected. F3 finds the last search again without the
+// after it, Shift+Enter (the OSK's shifted return) replaces them all after asking. With the pad B deletes and a tap
+// of A is Enter; right from the find bar's end goes to its close button. Escape, Start, the OSK's menu key, the
+// close button (A on it, a click) close the panel: the screen as it was, the last match selected. F3 finds the last search again without the
 // panel, Ctrl+D selects the next instance of the selection (none: the word at the cursor is selected first). The
 // last texts are kept in PSRAM at FIND_BLOCK. A large document's text is its window's.
 #include "../build/modules/sdk.h"
@@ -20,7 +21,7 @@
 static Field fields[2]; // the find bar's, the replace bar's
 static FieldHistory history;
 static char folded[FIELD_MAX];
-static unsigned char find_length, count, active, keys, panel;
+static unsigned char find_length, count, active, keys, panel, on_close; // on_close: the pad on the close button
 static char chunk[MODULE_SOURCE_CHUNK], probe[MODULE_SOURCE_CHUNK];
 static char line[MAX_ROW_STRIDE + 1];
 static unsigned int window; // the PSRAM window as the host had it: the text buffer's blocks are chosen by its low
@@ -229,7 +230,8 @@ static void Draw(void) {
               FIELD_STATUS);
     return;
   }
-  FieldDraw(MOD_FIELD, &fields[0], ICON_FIND, S_FIND_HINT, (active ? 0 : FIELD_ACTIVE) | FIELD_CLOSE);
+  FieldDraw(MOD_FIELD, &fields[0], ICON_FIND, S_FIND_HINT,
+            (on_close ? FIELD_ON_CLOSE : active ? 0 : FIELD_ACTIVE) | FIELD_CLOSE);
   if (count == 2) FieldDraw((unsigned char)(MOD_FIELD + 1), &fields[1], ICON_REPLACE, S_REPLACE_HINT, active ? FIELD_ACTIVE : 0);
 }
 
@@ -239,6 +241,7 @@ static void Bars(void) {
   unsigned char key, mods, result, redraw = 1;
   FieldStart(&history, fields, count, 0);
   keys = 1; // the keyboard has the pad, if it's shown
+  on_close = 0;
   while (1) {
     panel = ModPanel(count | (keys ? PANEL_KEYS : 0) | (count == 2 ? PANEL_REPLACE : 0));
     if (!(panel & PANEL_OSK)) keys = 0;
@@ -253,6 +256,12 @@ static void Bars(void) {
       else if ((key | 0x20) == 'y') key = KEY_REDO;
     }
     if (key == KEY_ESCAPE || key == KEY_MENU) break;
+    if (on_close) { // A (Enter) presses the close button, left or up goes back to the find bar
+      if (key == KEY_ENTER) break;
+      if (key == KEY_RIGHT) continue;
+      on_close = 0;
+      if (key == KEY_LEFT || key == KEY_UP) continue;
+    }
     if (key == KEY_UNDO || key == KEY_REDO) {
       if ((result = FieldUndo(&history, fields, count, key == KEY_REDO)) != 0xFF) active = result;
     }
@@ -272,6 +281,9 @@ static void Bars(void) {
       else ReplaceNext();
       redraw = 0;
     }
+    else if (key == KEY_RIGHT && mods == KB_MOD_PAD && !active && !keys && (panel & PANEL_ROWS) &&
+             fields[0].caret == fields[0].length && fields[0].anchor == fields[0].caret)
+      on_close = 1; // the pad right from the find bar's end: to its close button
     else if ((result = FieldKey(&fields[active], key, mods)) == FIELD_EDITED) FieldPush(&history, fields, count, active);
     else if (!result) redraw = 0;
   }

@@ -74,11 +74,11 @@ static unsigned char Column(unsigned char pos, unsigned char left, unsigned char
 }
 
 // icon, a space, then the text's part that fits around the cursor, or the hint (a string) in dim ink while it's
-// empty; FIELD_CLOSE: the close button at the right edge. Its cursor and selection go to ModField (FIELD_ACTIVE;
-// else none), or in the status bar a _ at the cursor
+// empty; FIELD_CLOSE: the close button at the right edge (FIELD_ON_CLOSE: highlighted). Its cursor and selection go
+// to ModField (FIELD_ACTIVE; else none), or in the status bar a _ at the cursor
 void FieldDraw(unsigned char row, Field* f, unsigned char icon, unsigned int hint, unsigned char flags) {
   char one[2], *p = out + 2;
-  unsigned char i, left = f->left, end = 0, caret = f->caret;
+  unsigned char i, left = f->left, end = 0, caret = f->caret, close = 0;
   unsigned int used = 0, room;
   out[0] = icon;
   out[1] = ' ';
@@ -109,12 +109,14 @@ void FieldDraw(unsigned char row, Field* f, unsigned char icon, unsigned int hin
   f->left = left;
   if (flags & FIELD_CLOSE) {
     *p++ = FIELD_RIGHT;
+    if (flags & FIELD_ON_CLOSE) close = p - out;
     *p++ = ICON_CLOSE;
   }
   *p = 0;
   ModText(row, row == MOD_STATUS, out);
   if (!(flags & FIELD_STATUS))
-    ModField(row, (flags & FIELD_ACTIVE ? Column(caret, left, end) : 0xFF) | (unsigned int)Column(f->anchor, left, end) << 8);
+    ModField(row, flags & FIELD_ACTIVE ? Column(caret, left, end) | (unsigned int)Column(f->anchor, left, end) << 8
+                                       : 0xFF | (unsigned int)close << 8);
 }
 
 // the fields as they are into history slot index (or out of it, index | 0x100): their text and cursor, and which

@@ -268,6 +268,18 @@ static void MouseUI(const char* image, const char* symbols, const char* data, bo
     s.memory->Write(s.syms.at("kb_modifiers"),0);
     Mouse(s,6,8,1,20); Mouse(s,6,8,0,20);
     Check(!Byte(s,"_carets") && !Byte(s,"_selecting"),"a click without Alt drops them");
+    { // the find bar's close button (FIND.MOD): a click on it is Escape
+        unsigned w=Byte(s,"kb_event_write"),at=s.syms.at("kb_event_buffer")+w*2;
+        s.memory->Write(at,'f'); s.memory->Write(at+1,0x20); s.memory->Write(s.syms.at("kb_event_write"),(w+1)&15);
+        Frames(s.core,60);
+        Check(Byte(s,"_panel_state")&0x80,"Ctrl+F opens the find bar");
+        unsigned row=Byte(s,"_render_text_top")+Byte(s,"_tb_rows");
+        Click(s,40,row*8+2); Frames(s.core,20);
+        Check(Byte(s,"_panel_state")&0x80,"a click on the find bar's text leaves it open");
+        Click(s,154,row*8+2); Frames(s.core,60);
+        Check(!Byte(s,"_panel_state") && !Byte(s,"_module_busy"),"a click on its close button closes it");
+        Mouse(s,24,8,0,60); // (the editor back before the next click)
+    }
     Click(s,24,8,2);
     for(unsigned n=0;n<60 && s.lines().empty();++n) Frames(s.core,1); // (after the redraw the click above started)
     Check(!s.lines().empty(),"editor right click opens the menu");
@@ -556,6 +568,7 @@ static void CaretUI(const char* image, const char* symbols, const char* data, bo
     Check(Byte(s,"_carets")==2 && s.word("_anchor")==12 && s.word("_cursor")==15,"the word, then each next instance, the ones before kept");
     unsigned sel=s.syms.at("_render_sel")+2*Byte(s,"_bars");
     unsigned spans=s.syms.at("_render_spans");
+    Frames(s.core,30); // (the kept selections drawn after the module returns)
     Check(s.memory->Read(sel)==0 && s.memory->Read(sel+1)==3,"a kept selection is drawn");
     Check(s.memory->Read(spans)==Byte(s,"_bars") && s.memory->Read(spans+1)==8 && s.memory->Read(spans+2)==11 && s.memory->Read(spans+3)==0xFF,
         "two on a row: the second in render_spans");

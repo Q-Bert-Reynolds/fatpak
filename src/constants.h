@@ -104,9 +104,9 @@
 #define FIELD_DIM     0x9E//in a row's text (not a text row's): what follows is in dim ink (a field's hint)
 #define FIELD_RIGHT   0x9F//and the rest at the row's right edge, FIELD_RIGHT_WIDTH pixels (a field's close button)
 #define FIELD_RIGHT_WIDTH 10
-#define ICON_FIND     0x9A//the fields' icons in the variable width font (img/ui_font.png's 141, 157 and 143: scripts/fonts.py)
-#define ICON_REPLACE  0x9B
-#define ICON_CLOSE    0x9C
+#define ICON_FIND     0x9A//the fields' icons in the variable width font: img/ui_font.png's 141, 157 and 143 (the VWF's
+#define ICON_REPLACE  0x9D//132-153 are the button icons' shading masks, so the other two move: scripts/fonts.py). The
+#define ICON_CLOSE    0x9C//replace icon is the mono font's too (the OSK's shifted return key in the replace field)
 #define HEADER_LINE TB_ROWS//tile_buffer rows of the file name and status bars
 #define STATUS_LINE (TB_ROWS + 1)
 
@@ -266,6 +266,8 @@
 #define KB_MOD_ALT         0b00010000
 #define KB_MOD_CTRL        0b00100000
 #define KB_MOD_SHIFT       0b01000000
+#define KB_MOD_FUNCTION    0b10000000
+#define KB_MOD_PAD         KB_MOD_FUNCTION//ModInput's key came from the pad (no driver sets Function)
 
 //sizes
 #define BUFFER_SIZE      1024//32x32 tiles

@@ -61,7 +61,7 @@ void Find(unsigned char mode) __naked {
   __endasm;
 }
 
-// ModInput: a key after a frame, typed (BC = KBPopEvent's) or from the pad (its modifiers: A held is Shift), the
+// ModInput: a key after a frame, typed (BC = KBPopEvent's) or from the pad (KB_MOD_PAD, A held is Shift), the
 // on-screen keyboard's (Select shows it); 0 for none. The text is rendered again first if the layout changed (the
 // panel, the keyboard: SetRows) or ModType edited it while a text field is up, and the cursor goes back to it
 unsigned int ModuleAPIInput(void) __naked {
@@ -91,6 +91,7 @@ unsigned int ModuleAPIInput(void) __naked {
     or a, a
     ret z
     ld a, [_pad_mods]
+    or a, KB_MOD_PAD
     ld b, a
     ret
   __endasm;
