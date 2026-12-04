@@ -50,9 +50,9 @@
 #define SORT_ORDER         0x3A78u//the records' indexes sorted, 2 bytes each, 7 blocks
 #define SORT_META          0x3A7Fu//the entries sorted and how many are folders (2 bytes each)
 #define SORT_MAX           1792//entries sorted at most, 112 blocks of records (a bigger folder is listed as it is)
-#define SORT_NAME          1
-#define SORT_ACCESSED      3
-#define SORT_MODIFIED      4
+#define SORT_TYPE          2//the extension, then the name
+#define SORT_ACCESSED      4
+#define SORT_MODIFIED      5
 #define SORT_KEY           7
 #define SORT_DESCENDING    0x80
 // Long-lived fullscreen image/overlay backup must survive modules and snapshots.

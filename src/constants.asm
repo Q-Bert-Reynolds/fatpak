@@ -57,9 +57,10 @@ DEF SORT_META          EQU $3A7F;the entries sorted and how many are folders (2 
 DEF SORT_MAX           EQU 1792;entries sorted at most, 112 blocks of records (a bigger folder is listed as it is)
 DEF SORT_NONE          EQU 0;sort_mode's keys (SETTINGS > SORT, its strings' order)
 DEF SORT_NAME          EQU 1
-DEF SORT_CREATED       EQU 2
-DEF SORT_ACCESSED      EQU 3
-DEF SORT_MODIFIED      EQU 4
+DEF SORT_TYPE          EQU 2;the extension, then the name
+DEF SORT_CREATED       EQU 3
+DEF SORT_ACCESSED      EQU 4
+DEF SORT_MODIFIED      EQU 5
 DEF SORT_KEY           EQU 7
 DEF SORT_DESCENDING    EQU $80
 ; Long-lived fullscreen image/overlay backup must survive modules and snapshots.

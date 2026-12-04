@@ -1077,7 +1077,7 @@ static void HiddenFiles(const char* image,const char* symbols,const char* data,b
     printf("%s hidden files passed\n",color?"CGB":"DMG");
 }
 
-// SETTINGS > SORT: NONE (the folder's order), NAME, CREATED, ACCESSED, MODIFIED, folders always first; the one in
+// SETTINGS > SORT: NONE (the folder's order), NAME, TYPE, CREATED, ACCESSED, MODIFIED, folders always first; the one in
 // use chosen again reverses it, marked ▲ or ▼ (NONE ▶); saved. Coming back out of a folder selects it in the order
 static void SortOrder(const char* image,const char* symbols,const char* data,bool color) {
     char folder[]="/tmp/fatpak-sort-XXXXXX";Check(mkdtemp(folder),"sort SD");
@@ -1085,9 +1085,11 @@ static void SortOrder(const char* image,const char* symbols,const char* data,boo
     Write(root+"/GBCSYS/EDITOR.DAT",Read(data));InstallModules(root,data);
     mkdir((root+"/Adir").c_str(),0700);mkdir((root+"/Zdir").c_str(),0700);
     Write(root+"/a.txt",{'a'});Write(root+"/b.txt",{'b'});Write(root+"/c.txt",{'c'});
+    Write(root+"/d.c",{'d'});Write(root+"/e",{'e'}); // TYPE: no extension first, then .c, then .txt
     const time_t day=86400,t0=time(nullptr)-30*day; // VirtualFat dates every entry with its modification time
     auto age=[&](const char* name,time_t t){struct timeval tv[2]={{t,0},{t,0}};Check(!utimes((root+"/"+name).c_str(),tv),"set a time");};
-    age("Zdir",t0);age("c.txt",t0+day);age("Adir",t0+2*day);age("b.txt",t0+3*day);age("a.txt",t0+5*day); // GBCSYS: now
+    age("Zdir",t0);age("c.txt",t0+day);age("Adir",t0+2*day);age("b.txt",t0+3*day);age("a.txt",t0+5*day);
+    age("d.c",t0+6*day);age("e",t0+7*day); // GBCSYS: now
     GearboyCore core;core.Init();core.SetEverdriveFolder(folder);
     Check(core.LoadROM(image,!color),"sort OS");auto memory=core.GetMemory();auto syms=Symbols(symbols);
     auto byte=[&](const char* name){return memory->Read(syms.at(name));};
@@ -1095,31 +1097,33 @@ static void SortOrder(const char* image,const char* symbols,const char* data,boo
     auto row=[&](unsigned n){std::string s;for(unsigned i=0;i<40;++i){unsigned c=memory->Read(syms.at("tile_buffer")+n*40+i);if(!c)break;s+=char(c);}
         while(!s.empty() && s.back()==' ')s.pop_back();return s;};
     auto line=[&](unsigned n){return Text(memory,syms.at("tile_buffer")+20*40+n*20);};
-    auto list=[&](){std::string s;for(unsigned r=0;r<6;++r)s+=row(r).substr(1)+"|";return s;};
-    const char* names[]={"NONE","NAME","CREATED","ACCESSED","MODIFIED"};
+    auto list=[&](){std::string s;for(unsigned r=0;r<8;++r)s+=row(r).substr(1)+"|";return s;};
+    const char* names[]={"NONE","NAME","TYPE","CREATED","ACCESSED","MODIFIED"};
     auto sort=[&](unsigned item){ // SETTINGS > SORT, the current one's mark checked, then item chosen
         pad(Start_Key);pad(Down_Key);pad(Down_Key);pad(A_Key);for(unsigned i=0;i<7;++i)pad(Down_Key);
         Check(line(7)==" SORT" && line(6)==" HIDDEN FILES","SORT follows HIDDEN FILES in the browser's SETTINGS");pad(A_Key);
         unsigned mode=byte("_sort_mode"),cur=mode&7;
-        Check(byte("_render_box_rows")==7 && byte("_render_box_sel")==cur+1,"SORT: five, on the one in use");
-        for(unsigned i=0;i<5;++i)Check(line(i).substr(2)==names[i] && line(i)[0]==(i!=cur?' ':!cur?'\r':mode&0x80?'\x1C':'\x1D'),
-            "SORT: NONE, NAME, CREATED, ACCESSED, MODIFIED, the one in use marked (NONE ▶, ▲ ascending, ▼ descending)");
+        Check(byte("_render_box_rows")==8 && byte("_render_box_sel")==cur+1,"SORT: six, on the one in use");
+        for(unsigned i=0;i<6;++i)Check(line(i).substr(2)==names[i] && line(i)[0]==(i!=cur?' ':!cur?'\r':mode&0x80?'\x1C':'\x1D'),
+            "SORT: NONE, NAME, TYPE, CREATED, ACCESSED, MODIFIED, the one in use marked (NONE ▶, ▲ ascending, ▼ descending)");
         if(const char* dir=getenv("FATPAK_SCREENSHOT")){ // the menu, 160x144 RGB565: sort_<color>_<mode>.ppm
             char name[64];snprintf(name,sizeof name,"/sort_%s_%02x.ppm",color?"cgb":"dmg",mode);
             FILE* f=fopen((std::string(dir)+name).c_str(),"wb");fprintf(f,"P6 160 144 255\n");
             for(unsigned i=0;i<160*144;++i){u16 p=frame[i];u8 rgb[3]={u8((p>>11)<<3),u8(((p>>5)&63)<<2),u8((p&31)<<3)};fwrite(rgb,1,3,f);}
             fclose(f);}
-        for(unsigned i=cur;i!=item;i=(i+1)%5)pad(Down_Key);
+        for(unsigned i=cur;i!=item;i=(i+1)%6)pad(Down_Key);
         pad(A_Key);Frames(core,60);Check(byte("_render_box_top")==255,"the menu closes");};
     Frames(core,600);
-    const std::string none="Adir/|GBCSYS/|Zdir/|a.txt|b.txt|c.txt|";
+    const std::string none="Adir/|GBCSYS/|Zdir/|a.txt|b.txt|c.txt|d.c|e|";
     Check(byte("_sort_mode")==0 && list()==none,"NONE by default: the folder's order");
     sort(1);Check(byte("_sort_mode")==1 && list()==none,"NAME ascending");
-    sort(1);Check(byte("_sort_mode")==0x81 && list()=="Zdir/|GBCSYS/|Adir/|c.txt|b.txt|a.txt|","NAME again: descending, folders first");
-    sort(4);Check(byte("_sort_mode")==4 && list()=="Zdir/|Adir/|GBCSYS/|c.txt|b.txt|a.txt|","MODIFIED: oldest first");
-    sort(4);Check(byte("_sort_mode")==0x84 && list()=="GBCSYS/|Adir/|Zdir/|a.txt|b.txt|c.txt|","MODIFIED again: newest first");
+    sort(1);Check(byte("_sort_mode")==0x81 && list()=="Zdir/|GBCSYS/|Adir/|e|d.c|c.txt|b.txt|a.txt|","NAME again: descending, folders first");
+    sort(2);Check(byte("_sort_mode")==2 && list()=="Adir/|GBCSYS/|Zdir/|e|d.c|a.txt|b.txt|c.txt|","TYPE: no extension, .c, .txt, by name within one");
+    sort(2);Check(byte("_sort_mode")==0x82 && list()=="Zdir/|GBCSYS/|Adir/|c.txt|b.txt|a.txt|d.c|e|","TYPE again: descending");
+    sort(5);Check(byte("_sort_mode")==5 && list()=="Zdir/|Adir/|GBCSYS/|c.txt|b.txt|a.txt|d.c|e|","MODIFIED: oldest first");
+    sort(5);Check(byte("_sort_mode")==0x85 && list()=="GBCSYS/|Adir/|Zdir/|e|d.c|a.txt|b.txt|c.txt|","MODIFIED again: newest first");
     pad(Down_Key);pad(Down_Key);pad(A_Key);Frames(core,60);Check(row(18)==" /Zdir","Zdir opens");
-    pad(B_Key);Frames(core,60);Check(list()=="GBCSYS/|Adir/|Zdir/|a.txt|b.txt|c.txt|","back out: the same order");
+    pad(B_Key);Frames(core,60);Check(list()=="GBCSYS/|Adir/|Zdir/|e|d.c|a.txt|b.txt|c.txt|","back out: the same order");
     pad(A_Key);Frames(core,60);Check(row(18)==" /Zdir","back out of Zdir, Zdir selected");pad(B_Key);Frames(core,60);
     sort(0);Check(byte("_sort_mode")==0 && list()==none,"NONE again");
     sort(0);Check(byte("_sort_mode")==0,"NONE twice stays NONE");

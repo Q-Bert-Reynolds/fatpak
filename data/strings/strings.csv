@@ -232,8 +232,9 @@ CC_PASS,box,"compile progress: CC's pass, 1 to 3, above the file and line",Compi
 MODULE_CRASHED,bar,"a module crashed before the last restart (operation:block, FE: an RST $38); /GBCSYS/CRASH.LOG has the details",CRASH LOGGED {}:{},FALLO ANOTADO {}:{}
 HIDDEN_HIDE,item,"HIDDEN FILES: these 2 in order",HIDE,OCULTAR
 HIDDEN_SHOW,item,,SHOW,MOSTRAR
-SORT_NONE,item,"SORT: these 5 in order (SORT_* in src/constants.h); NONE is the folder's own order",NONE,NINGUNO
+SORT_NONE,item,"SORT: these 6 in order (SORT_* in src/constants.h); NONE is the folder's own order",NONE,NINGUNO
 SORT_NAME,item,,NAME,NOMBRE
+SORT_TYPE,item,the file's extension,TYPE,TIPO
 SORT_CREATED,item,,CREATED,CREACIÓN
 SORT_ACCESSED,item,,ACCESSED,ACCESO
 SORT_MODIFIED,item,,MODIFIED,MODIFICACIÓN

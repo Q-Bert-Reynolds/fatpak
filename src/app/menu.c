@@ -63,12 +63,12 @@ static unsigned char HiddenMenu(void) {
   return item;
 }
 
-// SETTINGS > SORT: the browser's order (folders first, then files): NONE (the folder's), NAME, CREATED, ACCESSED
-// or MODIFIED, ▲ ascending, ▼ descending; the one in use again reverses it (NONE stays). Saved; BROWSER.MOD
+// SETTINGS > SORT: the browser's order (folders first, then files): NONE (the folder's), NAME, TYPE, CREATED,
+// ACCESSED or MODIFIED, ▲ ascending, ▼ descending; the one in use again reverses it (NONE stays). Saved; BROWSER.MOD
 // sorts when it lists the folder again after the menu
 static unsigned char SortMenu(void) {
   unsigned char key = sort_mode & SORT_KEY, item = Choose(0, S_SORT_NONE,
-    5 | (!key ? CHOOSE_RIGHT : sort_mode & SORT_DESCENDING ? CHOOSE_DOWN : CHOOSE_UP), key);
+    6 | (!key ? CHOOSE_RIGHT : sort_mode & SORT_DESCENDING ? CHOOSE_DOWN : CHOOSE_UP), key);
   if (item >= BACK) return item;
   sort_mode = item == key && item ? sort_mode ^ SORT_DESCENDING : item;
   SettingsSave();

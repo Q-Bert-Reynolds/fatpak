@@ -53,7 +53,8 @@ static unsigned char Length(const char* text) {
 }
 
 // SETTINGS > SORT. Each entry's record at SORT_BLOCK: 0 for a folder (they stay first) or 1, its key (the
-// name in capitals and a 0, at most 28 characters, or a FAT date and time, high bytes first), then its index
+// name in capitals and a 0, at most 28 characters; for TYPE a file's extension in capitals and a 0, at most 8,
+// first; or a FAT date and time, high bytes first), then its index
 // in the folder, high byte first, so no two are the same. SORT_ORDER has their indexes sorted by record.
 // The host keeps c->sorted (the key it's for) while it runs the module again in the same folder.
 
@@ -84,18 +85,27 @@ static unsigned char After(unsigned int n) {
   return r[i] > key[i];
 }
 
+// text in capitals and a 0 at d, at most n characters, returns the end
+static unsigned char* Caps(unsigned char* d, const unsigned char* s, unsigned char n) {
+  unsigned char ch;
+  while (n-- && (ch = *s++)) *d++ = ch >= 'a' && ch <= 'z' ? ch - 32 : ch;
+  *d++ = 0;
+  return d;
+}
+
 // key: entry si's record (its entry read into c->entry)
 static unsigned int si, sj, gap, sn, sm; // Sort's (statics: smaller code than locals)
-static const unsigned char dates[] = {0, 0, 73, 77, 69}; // each key's FAT date's offset in FileEntry (the time after
-// it): cdate, adate, date after the 65-byte name and the size (src/fatfs/file_api.h)
+static const unsigned char dates[] = {0, 0, 0, 73, 77, 69}; // each key's FAT date's offset in FileEntry (the time
+// after it): cdate, adate, date after the 65-byte name and the size (src/fatfs/file_api.h)
 static void Key(void) {
-  unsigned char k, ch, *d = key;
+  unsigned char k, dot = 0, *d = key;
   const unsigned char* s = (const unsigned char*)c->entry;
   *d++ = !c->entry->dir;
-  if (order == SORT_NAME) {
-    for (k = 0; k < 28 && (ch = s[k]); ++k) *d++ = ch >= 'a' && ch <= 'z' ? ch - 32 : ch;
-    *d++ = 0;
+  if (order == SORT_TYPE) { // a file's extension (after its last dot, not a dotfile's first): none sorts first
+    if (!c->entry->dir) for (k = 1; s[k]; ++k) if (s[k] == '.') dot = k;
+    d = dot ? Caps(d, s + dot + 1, 8) : (*d = 0, d + 1);
   }
+  if (order <= SORT_TYPE) d = Caps(d, s, (unsigned char)(key + 29 - d)); // the name: at most 28 characters
   else {
     s += dates[order];
     *d++ = s[1]; *d++ = s[0];

@@ -469,9 +469,10 @@ keep theirs. The helpers (`Utf8Scan`, `Utf8Decode`, `Utf8Encode`) are ROM0 asm i
 HIDDEN FILES (saved, `SET8`, `show_hidden` in WRAMX) is HIDE or SHOW: SHOW lists dotfiles and files
 with the hidden attribute (`NextEntry`); system files stay out either way.
 SORT (saved, `SET9`, `sort_mode` in WRAMX: a `SORT_*` key, `| SORT_DESCENDING`) is NONE (the folder's own
-order), NAME, CREATED, ACCESSED or MODIFIED; the key in use chosen again reverses it. Folders stay first.
+order), NAME, TYPE (a file's extension after its last dot, then its name; none first, folders by name),
+CREATED, ACCESSED or MODIFIED; the key in use chosen again reverses it. Folders stay first.
 BROWSER.MOD sorts (`Sort`): a 32-byte record per entry at `SORT_BLOCK` (folder or file, the name in capitals
-or the FAT date and time, then the folder index, so none tie), Shellsorted into `SORT_ORDER`; descending reads
+(TYPE: up to 8 of the extension's first) or the FAT date and time, then the folder index, so none tie), Shellsorted into `SORT_ORDER`; descending reads
 each kind's half backwards. The host keeps `BrowseContext.sorted` (the key sorted on) while it runs the module
 again in the same folder, so a viewer's round trip doesn't sort again; a new folder, a count that changed, or
 PASTE, RENAME or DELETE sort again. Folders over `SORT_MAX` (1,792) keep their order.

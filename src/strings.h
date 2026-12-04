@@ -4,8 +4,8 @@
 // PutStr(dest, id) and Str(id) (src/strings.asm), ModString in modules; S_PART(id, n) is the
 // text after its nth {}, up to the next
 #define S_PART(id, n) ((id) | ((n) << 12))
-#define STR_COUNT 286
-#define STR_HASH 0x4002u
+#define STR_COUNT 287
+#define STR_HASH 0x2054u
 #define LANGUAGES 2
 #define LANG_CODES "ENES" // 2 characters each: /GBCSYS/LANG/<code>.DAT
 #define S_MENU_FILE 0 // FILE
@@ -243,55 +243,56 @@
 #define S_HIDDEN_SHOW 232 // SHOW
 #define S_SORT_NONE 233 // NONE
 #define S_SORT_NAME 234 // NAME
-#define S_SORT_CREATED 235 // CREATED
-#define S_SORT_ACCESSED 236 // ACCESSED
-#define S_SORT_MODIFIED 237 // MODIFIED
-#define S_THEME_HEADER 238 // Theme: {}
-#define S_THEME_E_TEXT 239 // Text
-#define S_THEME_E_BOLD 240 // Bold
-#define S_THEME_E_ITALIC 241 // Italic
-#define S_THEME_E_BOLD_ITALIC 242 // Bold italic
-#define S_THEME_E_MARK 243 // # * _ ` markers
-#define S_THEME_E_CODE 244 // `code`
-#define S_THEME_E_HEAD 245 // # Headings
-#define S_THEME_E_HEAD_BOLD 246 // ##### Headings 5 and 6
-#define S_THEME_E_COMMENT 247 // // comments
-#define S_THEME_E_KEYWORD 248 // keywords
-#define S_THEME_E_TYPE 249 // types
-#define S_THEME_E_STRING 250 // "strings"
-#define S_THEME_E_NUMBER 251 // 123456789
-#define S_THEME_E_PREPROC 252 // #directives
-#define S_THEME_E_LABEL 253 // labels:
-#define S_THEME_E_BARS 254 // Header and footer
-#define S_THEME_E_THEME 255 // Theme
-#define S_THEME_E_PALETTE 256 // Palette {}
-#define S_THEME_P_PALETTE 257 // PALETTE {}
-#define S_THEME_P_INK 258 // INK: COLOR {}
-#define S_THEME_P_BOLD 259 // BOLD: {}
-#define S_THEME_P_ITALIC 260 // ITALIC: {}
-#define S_THEME_P_FONT 261 // FONT: {}
-#define S_THEME_V_TEXT 262 // TEXT
-#define S_THEME_V_CODE 263 // CODE
-#define S_THEME_P_COLOR 264 // {}  R{}  G{}  B{}
-#define S_THEME_BOX_HINT 265 // <LR>Change <B>Done
-#define S_THEME_COLOR_HINT 266 // <LR>Change <A>Next <B>Done
-#define S_THEME_KEEP 267 // KEEP EDITING
-#define S_THEME_DISCARD 268 // DISCARD EDITS
-#define S_THEME_HELP 269 // <UD>Pick <A>Edit
-#define S_THEME_HELP_CHANGE 270 // <LR>Change a value
-#define S_THEME_HELP_NEXT 271 // <A>Next colour
-#define S_THEME_HELP_DONE 272 // <B>Close the box
-#define S_THEME_UNREADABLE 273 // Can't read the theme
-#define S_THEME_NAME_LONG 274 // Up to 12 characters
-#define S_FIND_HINT 275 // Find...
-#define S_REPLACE_HINT 276 // Replace...
-#define S_MATCHES 277 // {} of {} matches
-#define S_NOT_FOUND 278 // No matches
-#define S_REPLACED_N 279 // {} replaced
-#define S_REPLACED_LEFT 280 // {} replaced, {} left
-#define S_REPLACE_ALL 281 // REPLACE ALL
-#define S_REPLACE_CANCEL 282 // CANCEL
-#define S_FIND_PATH 283 // /GBCSYS/MODULES/FIND.MOD
-#define S_BROWSER_PATH 284 // /GBCSYS/MODULES/BROWSER.MOD
-#define S_NAME_PATH 285 // /GBCSYS/MODULES/NAME.MOD
+#define S_SORT_TYPE 235 // TYPE
+#define S_SORT_CREATED 236 // CREATED
+#define S_SORT_ACCESSED 237 // ACCESSED
+#define S_SORT_MODIFIED 238 // MODIFIED
+#define S_THEME_HEADER 239 // Theme: {}
+#define S_THEME_E_TEXT 240 // Text
+#define S_THEME_E_BOLD 241 // Bold
+#define S_THEME_E_ITALIC 242 // Italic
+#define S_THEME_E_BOLD_ITALIC 243 // Bold italic
+#define S_THEME_E_MARK 244 // # * _ ` markers
+#define S_THEME_E_CODE 245 // `code`
+#define S_THEME_E_HEAD 246 // # Headings
+#define S_THEME_E_HEAD_BOLD 247 // ##### Headings 5 and 6
+#define S_THEME_E_COMMENT 248 // // comments
+#define S_THEME_E_KEYWORD 249 // keywords
+#define S_THEME_E_TYPE 250 // types
+#define S_THEME_E_STRING 251 // "strings"
+#define S_THEME_E_NUMBER 252 // 123456789
+#define S_THEME_E_PREPROC 253 // #directives
+#define S_THEME_E_LABEL 254 // labels:
+#define S_THEME_E_BARS 255 // Header and footer
+#define S_THEME_E_THEME 256 // Theme
+#define S_THEME_E_PALETTE 257 // Palette {}
+#define S_THEME_P_PALETTE 258 // PALETTE {}
+#define S_THEME_P_INK 259 // INK: COLOR {}
+#define S_THEME_P_BOLD 260 // BOLD: {}
+#define S_THEME_P_ITALIC 261 // ITALIC: {}
+#define S_THEME_P_FONT 262 // FONT: {}
+#define S_THEME_V_TEXT 263 // TEXT
+#define S_THEME_V_CODE 264 // CODE
+#define S_THEME_P_COLOR 265 // {}  R{}  G{}  B{}
+#define S_THEME_BOX_HINT 266 // <LR>Change <B>Done
+#define S_THEME_COLOR_HINT 267 // <LR>Change <A>Next <B>Done
+#define S_THEME_KEEP 268 // KEEP EDITING
+#define S_THEME_DISCARD 269 // DISCARD EDITS
+#define S_THEME_HELP 270 // <UD>Pick <A>Edit
+#define S_THEME_HELP_CHANGE 271 // <LR>Change a value
+#define S_THEME_HELP_NEXT 272 // <A>Next colour
+#define S_THEME_HELP_DONE 273 // <B>Close the box
+#define S_THEME_UNREADABLE 274 // Can't read the theme
+#define S_THEME_NAME_LONG 275 // Up to 12 characters
+#define S_FIND_HINT 276 // Find...
+#define S_REPLACE_HINT 277 // Replace...
+#define S_MATCHES 278 // {} of {} matches
+#define S_NOT_FOUND 279 // No matches
+#define S_REPLACED_N 280 // {} replaced
+#define S_REPLACED_LEFT 281 // {} replaced, {} left
+#define S_REPLACE_ALL 282 // REPLACE ALL
+#define S_REPLACE_CANCEL 283 // CANCEL
+#define S_FIND_PATH 284 // /GBCSYS/MODULES/FIND.MOD
+#define S_BROWSER_PATH 285 // /GBCSYS/MODULES/BROWSER.MOD
+#define S_NAME_PATH 286 // /GBCSYS/MODULES/NAME.MOD
 #endif
