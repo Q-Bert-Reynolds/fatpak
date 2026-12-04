@@ -50,9 +50,10 @@ RES_512,item,,512x448,512x448
 VFILE_REBUILD,item,"viewer FILE: these 3 in order (REBUILD only in the map viewer)",REBUILD,RECONSTRUIR
 VFILE_OPEN_AS,item,,OPEN AS,ABRIR COMO
 VFILE_INFO,item,,INFO,INFORMACIÓN
-BEDIT_CUT,item,browser EDIT: these 3 in order,CUT,CORTAR
+BEDIT_CUT,item,browser EDIT: these 4 in order,CUT,CORTAR
 BEDIT_COPY,item,,COPY,COPIAR
 BEDIT_PASTE,item,,PASTE,PEGAR
+BEDIT_FIND,item,filters the list by name,FIND,BUSCAR
 NO,item,these 2 in order,NO,NO
 YES,item,,YES,SÍ
 LANG_EN,item,"LANGUAGE: one per language, in the CSV's column order, each in its own language",ENGLISH,ENGLISH
@@ -283,6 +284,7 @@ REPLACED_N,bar,the number of replacements,{} replaced,{} reemplazados
 REPLACED_LEFT,bar,"Enter in REPLACE's fields: replaced so far, matches left","{} replaced, {} left","{} reemplazados, quedan {}"
 REPLACE_ALL,item,"Shift+Enter in REPLACE's fields: these 2 in order",REPLACE ALL,REEMPLAZAR TODO
 REPLACE_CANCEL,item,,CANCEL,CANCELAR
+SEARCH_PATH,row,"SEARCH.MOD's path (src/browser/browser.c), the same in every language",/GBCSYS/MODULES/SEARCH.MOD,/GBCSYS/MODULES/SEARCH.MOD
 FIND_PATH,row,"FIND.MOD's path (src/editor/find.c: Str's buffer is resident), the same in every language",/GBCSYS/MODULES/FIND.MOD,/GBCSYS/MODULES/FIND.MOD
 BROWSER_PATH,row,"BROWSER.MOD's path (src/browser/browser.c: Str's buffer is resident), the same in every language",/GBCSYS/MODULES/BROWSER.MOD,/GBCSYS/MODULES/BROWSER.MOD
 NAME_PATH,row,"NAME.MOD's path (src/editor/name.c: Str's buffer is resident), the same in every language",/GBCSYS/MODULES/NAME.MOD,/GBCSYS/MODULES/NAME.MOD

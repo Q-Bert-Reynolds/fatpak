@@ -476,6 +476,14 @@ BROWSER.MOD sorts (`Sort`): a 32-byte record per entry at `SORT_BLOCK` (folder o
 each kind's half backwards. The host keeps `BrowseContext.sorted` (the key sorted on) while it runs the module
 again in the same folder, so a viewer's round trip doesn't sort again; a new folder, a count that changed, or
 PASTE, RENAME or DELETE sort again. Folders over `SORT_MAX` (1,792) keep their order.
+EDIT > FIND (or a character typed in the list) filters the list by name: BROWSER.MOD clears its filter, sorts the
+whole folder into `SORT_ORDER` and returns `BROWSE_FIND` (the character in `view`); the host runs `SEARCH.MOD`
+(`modules/search.c`): the find bar (`lib/field.c`, `ModPanel`: the OSK under it without a keyboard; the status bar
+in SGB fullscreen, and the host keeps the browser's bars while `module_busy` is 2) and, as it's typed, the rows of
+the entries whose names have the text in them, without regard to case, in that order. Enter writes the text at
+`SORT_META + FILTER_TEXT` and sets `SORTED_FILTER`; BROWSER.MOD then lists (and sorts) only the matches (`Matches`,
+in `Sort`) and shows the filter in the status bar. B in the list, another folder or a new browser drop it; PASTE,
+RENAME and DELETE keep it.
 Option menus mark the setting in use: `Choose`'s `count | CHOOSE_RIGHT` (▶, or `CHOOSE_UP`/`CHOOSE_DOWN`
 for SORT's ▲ ▼) and a space, the other lines padded with two spaces (the marks are a space wide in the VWF and
 draw over the space after them: `scripts/fonts.py`) so the text lines up; KEYBOARD (`modules/keydriver.c`) marks its driver the same way.

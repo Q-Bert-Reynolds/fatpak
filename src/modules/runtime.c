@@ -109,7 +109,7 @@ unsigned char RunModule(const char* path, unsigned char id) {
       module_ie = ie = INTERRUPT_ENABLE;
       progress_at = render_frames;
       if (module_wide) INTERRUPT_ENABLE = ie & IEF_LCD_ONLY;
-      if (id == MODULE_BROWSER) module_busy = 2; // its list, once loaded: clicks are the browser's, no BUSY, the SGB log flushes
+      if (id == MODULE_BROWSER || id == MODULE_SEARCH) module_busy = 2; // its list, once loaded: clicks are the browser's, no BUSY, the SGB log flushes
       module_status = ModuleEnter();
       module_busy = 1;
       INTERRUPT_ENABLE = ie;

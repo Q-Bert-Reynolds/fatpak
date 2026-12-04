@@ -41,7 +41,9 @@ FatPak reopens whatever you had open when the power went off. HELP in either men
 controls on the Game Boy.
 
 **File browser.** The D-pad moves, A opens a file or folder, B goes up a folder, SELECT shows file
-info and START opens the menu (rename, cut, copy, paste, settings, help, restart). Text files open in
+info and START opens the menu (rename, cut, copy, paste, find, settings, help, restart). EDIT > FIND, or typing
+a letter on a keyboard, filters the list as you type to the names with the text in them (any case); Enter keeps
+the filter (the footer shows it) until B, another folder or Escape in the find bar. Text files open in
 the editor, `.gb` and `.gbc` files launch, `.tiles`, `.tile` and `.2bpp` files open in the tile viewer, `.gbmap` maps in the map viewer (the
 D-pad scrolls, B held runs, the header and footer say where you are, START opens its menu: Rebuild, Full screen, Close; in SGB fullscreen the SNES draws it at 256x224, or 512x448 with the menu's Hi-res) and other binary files in the hex viewer. The viewers are read only; B goes back (from a map, its menu's Close). On a keyboard, Escape is START everywhere.
 

@@ -128,20 +128,18 @@ _ModuleAPIField::
   call _RowAddress
   pop bc;c = the cursor's column, b = the other end
   push bc
-  ld de, _buffer;the text before the cursor, measured
-  inc c
-  jr .count
-.copy
-    ld a, [hli]
-    ld [de], a
-    inc de
-.count
-    dec c
-    jr nz, .copy
-  xor a
-  ld [de], a
-  ld de, _buffer
+  ld d, h;the row's text before the cursor measured in place, a 0 at the cursor meanwhile (not in _buffer: it
+  ld e, l;holds the folder's list marks while SEARCH.MOD lists it)
+  ld b, 0
+  add hl, bc
+  ld b, [hl]
+  ld [hl], 0
+  push hl
+  push bc
   call _RenderTextWidth
+  pop bc
+  pop hl
+  ld [hl], b
   pop de
   pop bc
   push bc

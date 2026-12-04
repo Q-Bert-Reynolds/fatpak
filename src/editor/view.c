@@ -1,4 +1,5 @@
 // Text layout, selection, cursor visibility and status bars.
+#include "../modules/runtime.h"
 #include "view.h"
 #include "../browser/paths.h"
 #include "editor.h"
@@ -238,7 +239,7 @@ void Draw(void) {
 
 // sets the text rows and lays out the screen for bars_on and osk_shown
 void SetRows(void) {
-  bars = bars_on;
+  bars = bars_on | (module_busy == 2); // (the browser keeps its bars: SEARCH.MOD's find bar)
   tb_rows = TextRows();
   Layout();
   if (osk_shown) {

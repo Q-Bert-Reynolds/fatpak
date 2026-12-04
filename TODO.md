@@ -43,6 +43,13 @@
 # File Browser
 
 - Sort: try a 1,000-entry folder on hardware (the names are all read and Shellsorted in BROWSER.MOD).
+- Find (EDIT > FIND, or type in the list; SEARCH.MOD): test on hardware with the OSK and in SGB fullscreen (the bar is the status bar there); a 1,000-entry folder (each key reads names until the rows are full, Enter filters and sorts all of them); how long the module loads take (BROWSER.MOD, SEARCH.MOD, BROWSER.MOD again). Up/Down can't move through the matches while the bar is open. The filter lasts until B, a new folder or a new browser. BROWSER.MOD has 73 bytes left: new search features go in SEARCH.MOD (4.3 KB of 7.25).
+- Find, next steps:
+  - Wildcards: `*` and `?` in a name (`*.gb`), matched whole rather than as a part of the name; no wildcard keeps today's "name contains".
+  - Paths and `**`: `beisbolgb/**/*.asm` walks the folders under the one it names; results are listed with their paths relative to where the search started, and opening one opens it there.
+  - Exclusions: patterns to leave out (`!*.o`, `!build/**`), typed after the pattern, and maybe a saved default list (hidden files and `.git` out unless HIDDEN FILES shows them).
+  - Scope: this folder (today), this folder and its subfolders, or the whole card. A walk needs a results list in PSRAM, progress and cancel (Start), and a limit on results.
+  - Keep the last searches (FIND_BLOCK-style history) and the filter between browser sessions.
 - File > Create > folder, text, tileset, map.
 - Move FatFs helpers out of ROM0.
 - Delete to trash (unless deleting from trash).

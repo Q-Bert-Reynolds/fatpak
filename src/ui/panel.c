@@ -1,6 +1,7 @@
 // The panel under the text: a module's text fields, then the on screen keyboard (panel.h). ModPanel opens,
 // changes and closes it (ABI 18); ModField, which puts a field's selection and the cursor in its row, is in
 // src/editor/editor.asm.
+#include "../modules/runtime.h"
 #include "panel.h"
 #include "render.h"
 #include "screen.h"
@@ -49,7 +50,7 @@ void PanelBlocks(unsigned char n) {
 void PanelLayout(void) {
   unsigned char n = PanelRows();
   if (!(sys_info & SYS_INFO_SGBFS)) {
-    bars = bars_on;
+    bars = bars_on | (module_busy == 2); // (the browser keeps its bars: SEARCH.MOD's find bar)
     tb_rows = screen_rows - (bars << 1);
     Layout();
     if (n) PanelBlocks(n);

@@ -1130,6 +1130,66 @@ static void SortOrder(const char* image,const char* symbols,const char* data,boo
     printf("%s sort passed\n",color?"CGB":"DMG");
 }
 
+// EDIT > FIND, or a character typed in the list: SEARCH.MOD's bar under the list, which it filters as the text is
+// typed to the names with it in them (any case; folders first, the sort kept). Enter keeps it (shown in the status bar), B then
+// lists the whole folder; Escape drops it. Without a keyboard EDIT > FIND shows the OSK under the bar, Start closes it
+static void FileSearch(const char* image,const char* symbols,const char* data,bool color) {
+    char folder[]="/tmp/fatpak-search-XXXXXX";Check(mkdtemp(folder),"search SD");
+    std::string root(folder);mkdir((root+"/GBCSYS").c_str(),0700);
+    Write(root+"/GBCSYS/EDITOR.DAT",Read(data));InstallModules(root,data);
+    mkdir((root+"/Adir").c_str(),0700);mkdir((root+"/Bigdir").c_str(),0700);
+    for(const char* name:{"apple.txt","banana.gb","Cherry.GB","grape.txt"})Write(root+"/"+name,{'x'});
+    GearboyCore core;core.Init();core.SetEverdriveFolder(folder);core.SetPS2KeyboardEnabled(true);
+    Check(core.LoadROM(image,!color),"search OS");auto memory=core.GetMemory();auto syms=Symbols(symbols);
+    auto byte=[&](const char* name){return memory->Read(syms.at(name));};
+    auto pad=[&](Gameboy_Keys key){bool menu=key==Start_Key && memory->Read(syms.at("_render_box_top"))==255;core.KeyPressed(key);Frames(core,4);core.KeyReleased(key);Frames(core,70);for(unsigned n=0;menu && n<150 && memory->Read(syms.at("_render_box_top"))==255;++n)Frames(core,1);};
+    auto key=[&](u8 code){Check(core.QueuePS2KeyboardScanCode(code),"key down");Frames(core,4);
+        core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(code);Frames(core,60);};
+    auto row=[&](unsigned n){std::string s;for(unsigned i=0;i<40;++i){unsigned c=memory->Read(syms.at("tile_buffer")+n*40+i);if(!c)break;s+=char(c);}
+        while(!s.empty() && s.back()==' ')s.pop_back();return s;};
+    auto list=[&](){std::string s;for(unsigned r=0;r<9;++r)if(row(r).size()>1)s+=row(r).substr(1)+"|";return s;};
+    auto dump=[&](const char* what){fprintf(stderr,"%s: rows %u osk %u\n",what,byte("_tb_rows"),byte("_osk_shown"));
+        for(unsigned r=0;r<20;++r)fprintf(stderr,"%2u|%s\n",r,row(r).c_str());};
+    auto expect=[&](const std::string& want,const char* message){if(list()!=want){dump(message);fprintf(stderr,"want %s\n",want.c_str());}Check(list()==want,message);};
+    auto shot=[&](const char* name){if(const char* dir=getenv("FATPAK_SCREENSHOT")){ // 160x144 RGB565: search_<color>_<name>.ppm
+        char path[256];snprintf(path,sizeof path,"%s/search_%s_%s.ppm",dir,color?"cgb":"dmg",name);
+        FILE* f=fopen(path,"wb");fprintf(f,"P6 160 144 255\n");
+        for(unsigned i=0;i<160*144;++i){u16 p=frame[i];u8 rgb[3]={u8((p>>11)<<3),u8(((p>>5)&63)<<2),u8((p&31)<<3)};fwrite(rgb,1,3,f);}
+        fclose(f);}};
+    Frames(core,600);
+    const std::string all="Adir/|Bigdir/|GBCSYS/|apple.txt|banana.gb|Cherry.GB|grape.txt|";
+    expect(all,"the whole folder");
+    unsigned rows=byte("_tb_rows");
+    key(0x34);Frames(core,120);shot("g"); // g
+    Check(byte("_tb_rows")==rows-1,"typing opens the bar under the list (a keyboard: no OSK)");
+    expect("Bigdir/|GBCSYS/|banana.gb|Cherry.GB|grape.txt|","g: the names with a g, any case, folders first");
+    key(0x32); // b
+    expect("GBCSYS/|banana.gb|Cherry.GB|","gb");
+    key(0x66); // Backspace
+    expect("Bigdir/|GBCSYS/|banana.gb|Cherry.GB|grape.txt|","Backspace: g again");
+    key(0x5A); // Enter
+    Frames(core,60);shot("kept");Check(byte("_tb_rows")==rows,"Enter closes the bar (the status bar shows the filter: shot)");
+    expect("Bigdir/|GBCSYS/|banana.gb|Cherry.GB|grape.txt|","Enter keeps the filter");
+    for(unsigned i=0;i<4;++i)pad(Down_Key);pad(A_Key);Frames(core,60);
+    Check(byte("_render_text")==1 && Text(memory,syms.at("_file_name"))=="grape.txt","a filtered entry opens");
+    pad(Start_Key);pad(A_Key);pad(A_Key);Frames(core,120); // FILE > OPEN: the browser again
+    expect(all,"FILE > OPEN: a new browser, no filter");
+    key(0x34);key(0x5A);expect("Bigdir/|GBCSYS/|banana.gb|Cherry.GB|grape.txt|","g again");pad(B_Key);expect(all,"B: the whole folder again");
+    key(0x1C);key(0x76);Frames(core,120); // a, Escape (then BROWSER.MOD loads again)
+    Check(byte("_tb_rows")==rows,"Escape closes the bar");expect(all,"Escape drops the filter");
+    pad(Start_Key);pad(Down_Key);pad(A_Key);pad(Down_Key);pad(Down_Key);pad(Down_Key);pad(A_Key);Frames(core,60);
+    Check(byte("_tb_rows")==rows-1 && byte("_osk_shown")==0,"EDIT > FIND: the bar (a keyboard: no OSK)");
+    pad(Start_Key);Frames(core,120);Check(byte("_tb_rows")==rows,"Start closes it");expect(all,"nothing typed: the whole folder");
+    memory->Write(syms.at("_kb_type"),0); // no keyboard: the pad and the OSK
+    pad(Start_Key);pad(Down_Key);pad(A_Key);pad(Down_Key);pad(Down_Key);pad(Down_Key);pad(A_Key);Frames(core,60);shot("osk");
+    Check(byte("_osk_shown")==1 && byte("_tb_rows")==rows-1-5,"EDIT > FIND without a keyboard: the bar, the OSK under it");
+    pad(A_Key);Frames(core,30); // the OSK's first key
+    Check(list()!=all || row(rows-1).size()>3,"A types the OSK's key in the bar");
+    pad(Start_Key);Frames(core,120);
+    Check(byte("_osk_shown")==0 && byte("_tb_rows")==rows,"Start closes them");expect(all,"Start drops the filter");
+    printf("%s file search passed\n",color?"CGB":"DMG");
+}
+
 int main(int argc,char** argv) {
     Check(argc==4,"usage: test GBCOS.BIN GBCOS.sym EDITOR.DAT");
     Operations(argv[1],argv[2]);UI(argv[1],argv[2],argv[3],false);UI(argv[1],argv[2],argv[3],true);
@@ -1143,4 +1203,5 @@ int main(int argc,char** argv) {
     FileMenu(argv[1],argv[2],argv[3],false);FileMenu(argv[1],argv[2],argv[3],true);
     HiddenFiles(argv[1],argv[2],argv[3],false);HiddenFiles(argv[1],argv[2],argv[3],true);
     SortOrder(argv[1],argv[2],argv[3],false);SortOrder(argv[1],argv[2],argv[3],true);
+    FileSearch(argv[1],argv[2],argv[3],false);FileSearch(argv[1],argv[2],argv[3],true);
 }

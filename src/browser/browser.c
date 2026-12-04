@@ -193,6 +193,10 @@ unsigned char Browse(void) {
       }
     }
     else if (request == BROWSE_HELP) ShowBrowserHelp();
+    else if (request == BROWSE_FIND) { // the find bar over the list: its filter, then the list again
+      module_context = &c;
+      if ((result = RunModule(Str(S_SEARCH_PATH), MODULE_SEARCH))) ShowModuleError(result);
+    }
     else if (request == BROWSE_MENU || request == BROWSE_INFO) {
       result = request == BROWSE_INFO ? ShowFileInfo(c.path, &entry, &c) : MenuAction(&c, c.result);
       if (result == MENU_SETTINGS) { // its B: the menu again, on SETTINGS

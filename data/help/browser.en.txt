@@ -25,8 +25,8 @@ Browse to the destination
 EDIT > PASTE move/copy here
 Folders include their contents
 Existing names are protected
+EDIT > FIND or type: filter
+Return keeps it, <BTN_B> clears
 
 SETTINGS > CLOCK set time
-SETTINGS > LANGUAGE
-HELP show browser controls
 RESTART full hardware reset

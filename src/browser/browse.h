@@ -4,9 +4,9 @@
 // The file browser: BROWSER.MOD (modules/browser.c) runs the list (folders, the selection, scrolling, keys
 // and the mouse); its host, src/browser/browser.c's Browse, carries out what it asks for, whatever runs another
 // module or needs page 13 (the module's): opening a file, a game, a viewer, help, renaming, and what Start's
-// menu chose that needs the host (pasting, deleting, settings). Then it runs the module again, which lists the
-// folder again and comes back to the same place (notes/MULTISELECT.md). A viewer's Start runs the module for its
-// menu alone (BROWSE_START_MENU), over the view.
+// menu chose that needs the host (pasting, deleting, settings), and SEARCH.MOD's find bar (EDIT > FIND). Then it
+// runs the module again, which lists the folder again and comes back to the same place (notes/MULTISELECT.md).
+// A viewer's Start runs the module for its menu alone (BROWSE_START_MENU), over the view.
 #include "../fatfs/file_api.h"
 
 typedef struct {
@@ -27,8 +27,14 @@ typedef struct {
   unsigned char mode; // the menu's MENU_* (src/browser/viewer.h)
   unsigned char menu; // the line of Start's box it opens on (SETTINGS after its B)
   unsigned char sort; // SETTINGS > SORT's sort_mode (src/constants.h's SORT_*)
-  unsigned char sorted; // the SORT_* key the module's order at SORT_BLOCK is for, 0 none: kept between its runs
+  unsigned char sorted; // the SORT_* key the module's order at SORT_ORDER is for, SORTED_*: kept between its runs
 } BrowseContext;
+
+// BrowseContext.sorted: 0 at first (no filter, nothing sorted), and after PASTE, RENAME, DELETE (the filter kept)
+#define SORTED_FILTER 0x40 // the list is filtered (EDIT > FIND: SEARCH.MOD), its text at SORT_META + FILTER_TEXT
+#define SORTED_VALID  0x80 // SORT_ORDER's list is whole, for the low bits' SORT_* key (and the filter, if there's one)
+#define FILTER_TEXT   8 // SORT_META's: entries, folders and listed (2 bytes each), then the filter's text and a 0
+#define FILTER_MAX    40 // its characters (FIELD_MAX)
 
 #define BROWSE_LIST   0 // start: list the folder, back on the selection
 #define BROWSE_ACT    1 // and open the selection at once with view (a menu's or a viewer's OPEN, OPEN AS)
@@ -41,6 +47,8 @@ typedef struct {
 #define BROWSE_INFO   3 // Select (path: the selection's file)
 #define BROWSE_HELP   4 // F1
 #define BROWSE_ERROR  5 // the card can't be read: result
+#define BROWSE_FIND   6 // EDIT > FIND or a character typed (view: it, else 0): SEARCH.MOD, the list unfiltered in
+                        // SORT_ORDER (sorted: SORTED_VALID) for it
 // BROWSE_RENAME: path is the selection's file, row its row, entry its name
 
 #endif

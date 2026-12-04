@@ -1,7 +1,8 @@
 // BROWSER.MOD: the file browser's list (src/browser/browse.h). Up, down, page up/down, home, end and the
 // mouse move; Enter, Right or A opens (a folder here, a file through the host); Left, Backspace or B goes up a
 // folder; Start (and Escape) is the menu (here: what needs the host goes back to it), Select and F1 are the
-// host's: INFO, help. Paths start with / ("" is the root). Each row's kind is kept here: the screen's rows are
+// host's: INFO, help; a character typed is EDIT > FIND's (SEARCH.MOD's, the host's), whose filter is listed
+// here until B. Paths start with / ("" is the root). Each row's kind is kept here: the screen's rows are
 // the list's only copy of the names. A viewer's Start runs it for the menu alone (BROWSE_START_MENU).
 #include "../build/modules/sdk.h"
 #include "../src/browser/browse.h"
@@ -24,8 +25,12 @@ static unsigned char kinds[MAX_SCREEN_ROWS];
 static char line[MAX_ROW_STRIDE + 1];
 static unsigned long range[2]; // the scroll bar's
 static char lines[BOX_STRIDE * 5]; // the menu's
-static unsigned int entries, folders; // the folder's (no ..), sorted: and its folders, which come first
+static unsigned int entries, folders; // listed (no ..), and how many are folders, which come first
+static unsigned int total; // the folder's entries (no ..)
 static unsigned char order; // the SORT_* key the list is in, 0 the folder's own
+static unsigned char listed; // the list is SORT_ORDER's (sorted or filtered), else the folder's
+static char filter[FILTER_MAX + 1]; // EDIT > FIND's text (SEARCH.MOD's, at SORT_META + FILTER_TEXT), "" none
+static unsigned char filter_length, search; // search: EDIT > FIND chose it (Menu)
 static unsigned char key[32]; // a record (Sort)
 static const unsigned int gaps[] = {701, 301, 132, 57, 23, 10, 4, 1}; // Shellsort's (Ciura's)
 
@@ -56,7 +61,8 @@ static unsigned char Length(const char* text) {
 // name in capitals and a 0, at most 28 characters; for TYPE a file's extension in capitals and a 0, at most 8,
 // first; or a FAT date and time, high bytes first), then its index
 // in the folder, high byte first, so no two are the same. SORT_ORDER has their indexes sorted by record.
-// The host keeps c->sorted (the key it's for) while it runs the module again in the same folder.
+// The host keeps c->sorted (the key it's for, and whether there's a filter) while it runs the module again in
+// the same folder; it starts at 0.
 
 // the order's place p (its window)
 static unsigned int* Place(unsigned int p) {
@@ -114,42 +120,70 @@ static void Key(void) {
   *d++ = si >> 8; *d = (unsigned char)si;
 }
 
-// the records and their order (the folder's entries in c->sort's key), result set if an entry can't be read;
-// a folder of more than SORT_MAX keeps its own order
+// a Latin-1 character in capitals
+static unsigned char Upper(unsigned char ch) {
+  return (ch >= 'a' && ch <= 'z') || (ch >= 0xE0 && ch != 0xF7 && ch != 0xFF) ? ch - 32 : ch;
+}
+// whether the entry's name (code page 850) has the filter in it, without regard to case
+static unsigned char Matches(void) {
+  const unsigned char* s = (const unsigned char*)c->entry->name;
+  unsigned char j, ch;
+  if (!filter_length) return 1;
+  for (; *s; ++s) {
+    for (j = 0; j < filter_length; ++j) {
+      if (!(ch = s[j])) return 0;
+      if (ch >= 0x80) ch = cp850[ch - 0x80];
+      if (Upper(ch) != Upper(filter[j])) break;
+    }
+    if (j == filter_length) return 1;
+  }
+  return 0;
+}
+
+// the list: the entries that match the filter, in c->sort's key, their indexes at SORT_ORDER (result set if an
+// entry can't be read). A folder of more than SORT_MAX keeps its own order (and lists SORT_MAX matches at most)
 static void Sort(void) {
   const unsigned int* g;
   order = c->sort & SORT_KEY;
-  if (order > SORT_MODIFIED || entries > SORT_MAX) order = 0;
-  if (!order) return;
-  Window(SORT_META); // entries and folders, for the same key
-  if (c->sorted == order && ((unsigned int*)WINDOW)[0] == entries) {
+  if (order > SORT_MODIFIED || total > SORT_MAX) order = 0;
+  entries = total;
+  if (!(listed = order || filter_length)) return;
+  Window(SORT_META); // entries, folders and how many are listed, for the same key and filter
+  if ((c->sorted & (SORTED_VALID | SORT_KEY)) == (SORTED_VALID | order) && ((unsigned int*)WINDOW)[0] == total) {
     folders = ((unsigned int*)WINDOW)[1];
+    entries = ((unsigned int*)WINDOW)[2];
     return;
   }
-  c->sorted = 0;
-  folders = 0;
-  for (si = 0; si < entries; ++si) {
+  c->sorted &= SORTED_FILTER;
+  folders = sn = 0;
+  for (si = 0; si < total; ++si) {
     if ((result = ModEntry(si, c->entry))) return;
+    if (!Matches()) continue;
+    if (sn == SORT_MAX) break;
     folders += c->entry->dir;
-    Key();
-    Copy(si, 0);
-    *Place(si) = si;
+    if (order) {
+      Key();
+      Copy(si, 0);
+    }
+    *Place(sn++) = si;
   }
-  for (g = gaps; (gap = *g); ++g) for (si = gap; si < entries; ++si) { // Shellsort: few moves, no stack
+  entries = sn;
+  if (order) for (g = gaps; (gap = *g); ++g) for (si = gap; si < entries; ++si) { // Shellsort: few moves, no stack
     Copy(sn = *Place(si), 1);
     for (sj = si; sj >= gap && After(sm = *Place(sj - gap)); sj -= gap) *Place(sj) = sm;
     *Place(sj) = sn;
   }
   Window(SORT_META);
-  ((unsigned int*)WINDOW)[0] = entries;
+  ((unsigned int*)WINDOW)[0] = total;
   ((unsigned int*)WINDOW)[1] = folders;
-  c->sorted = order;
+  ((unsigned int*)WINDOW)[2] = entries;
+  c->sorted |= SORTED_VALID | order;
 }
 
 // the folder's index of the list's place p (no ..): ▼ reads each kind's order backwards
 static unsigned int Entry(unsigned int p) {
-  if (!order) return p;
-  if (c->sort & SORT_DESCENDING) p = p < folders ? folders - 1 - p : entries + folders - 1 - p;
+  if (!listed) return p;
+  if (order && (c->sort & SORT_DESCENDING)) p = p < folders ? folders - 1 - p : entries + folders - 1 - p;
   return *Place(p);
 }
 
@@ -163,11 +197,11 @@ static unsigned int ListFolder(unsigned char moved) {
   // host wrote the first one, so a run's start doesn't write the card again (about 10 frames)
   if (moved) {
     ModSession(c->path, 0);
-    c->sorted = 0;
+    c->sorted = filter_length = 0;
   }
   if ((result = ModList(c->path, c->find[0] ? c->find : 0))) return 0;
   if (c->dir) while ((c->dir[i] = c->path[i])) ++i; // (a new text's folder, as Save As starts in)
-  entries = c->counts[0];
+  total = c->counts[0];
   found = c->counts[1];
   Sort();
   if (result) return 0;
@@ -175,7 +209,7 @@ static unsigned int ListFolder(unsigned char moved) {
   if (!c->find[0] || found == 0xFFFF) return 0;
   c->find[0] = 0;
   for (p = 0; p < folders && Entry(p) != found; ++p);
-  return (order ? p : found) + up;
+  return (listed ? p : found) + up;
 }
 
 // the entry at index into the host's entry, returns its kind, or 0xFF and sets result if it can't be read
@@ -236,9 +270,18 @@ static void Header(unsigned char row) {
   }
   ModText(MOD_HEADER, 1, end);
 }
+// the header, and the status bar: the hint, or the filter in use
 static void Bars(void) {
   Header(0xFF);
-  ModString(line, S_BROWSER_HINT);
+  char* p = line;
+  unsigned char i;
+  if (filter_length) {
+    *p++ = ICON_FIND;
+    *p++ = ' ';
+    for (i = 0; i < filter_length; ++i) *p++ = filter[i];
+    *p = 0;
+  }
+  else ModString(line, S_BROWSER_HINT);
   ModText(MOD_STATUS, 1, line);
 }
 // the header, an empty status bar and the Loading box, before the folder is read
@@ -267,6 +310,22 @@ static unsigned char Join(const char* name, unsigned char size) {
   if (size) return 1;
   c->path[c->length] = 0;
   return 0;
+}
+
+// the filter in use (or none), the list again from the top
+static void Filter(void) {
+  c->sorted = filter_length ? SORTED_FILTER : 0;
+  Sort();
+  count = entries + (c->path[0] != 0);
+  c->first = 0;
+}
+// EDIT > FIND, or key typed in the list: SEARCH.MOD's turn, with the whole folder in SORT_ORDER
+static unsigned char Find(unsigned char key) {
+  filter_length = 0;
+  Filter();
+  c->view = key;
+  c->selected = 0;
+  return BROWSE_FIND;
 }
 
 // the strings from first as a menu, on line sel; returns the line chosen, PICK_BACK or PICK_CANCEL
@@ -310,9 +369,9 @@ static unsigned char Menu(void) {
     if (menu == 3) return MENU_HELP;
     if (menu == 2) return MENU_SETTINGS;
     // FILE: OPEN, OPEN AS, INFO, RENAME, DELETE; a viewer's OPEN AS, INFO (the map's REBUILD first, at
-    // OPEN's index). EDIT: CUT, COPY, PASTE; a viewer's COPY
+    // OPEN's index). EDIT: CUT, COPY, PASTE, FIND; a viewer's COPY
     first = menu ? S_BEDIT_CUT : S_FILE_OPEN;
-    count = menu ? 3 : 5;
+    count = menu ? 4 : 5;
     off = 0;
     if (viewer) {
       off = 1;
@@ -331,7 +390,11 @@ static unsigned char Menu(void) {
     if (item == PICK_CANCEL || view == PICK_CANCEL) return 0;
     break;
   }
-  if (menu ? item == 2 : item >= 3) c->sorted = 0; // PASTE, RENAME, DELETE: sorted again after
+  if (menu && item == 3) { // FIND: SEARCH.MOD's (ModuleMain)
+    search = 1;
+    return 0;
+  }
+  if (menu ? item == 2 : item >= 3) c->sorted &= SORTED_FILTER; // PASTE, RENAME, DELETE: sorted again after
   if (menu && item == 2) { // PASTE: into this folder, the clipboard's name
     if (!c->clipboard[0]) {
       Message(S_CLIPBOARD_EMPTY);
@@ -366,6 +429,11 @@ unsigned char ModuleMain(BrowseContext* context) {
   c = context;
   start = c->start;
   c->length = Length(c->path);
+  filter_length = 0;
+  if (c->sorted & SORTED_FILTER) { // the filter in use, from the last run
+    Window(SORT_META);
+    while ((filter[filter_length] = WINDOW[FILTER_TEXT + filter_length])) ++filter_length;
+  }
   if (start == BROWSE_START_MENU && c->mode != MENU_BROWSER) { // a viewer's, over it
     c->result = Menu();
     return BROWSE_MENU;
@@ -436,6 +504,13 @@ unsigned char ModuleMain(BrowseContext* context) {
     else if (key == KEY_PAGE_DOWN && count) selected = selected + c->rows < count ? selected + c->rows : count - 1;
     else if (key == KEY_HOME) selected = 0;
     else if (key == KEY_END && count) selected = count - 1;
+    else if (key >= ' ' && key < KEY_DELETE) return Find(key); // typed: EDIT > FIND
+    else if (key == KEY_BACKSPACE && filter_length) { // B: the whole folder again
+      filter_length = 0;
+      Filter();
+      selected = 0;
+      drawn = LIST_ALL;
+    }
     else if ((key == KEY_ENTER || key == KEY_RIGHT) && count && kind != KIND_UP) {
       if (ListEntry(selected) == 0xFF) continue; // its full name
       if (kind == KIND_FOLDER) Loading(row);
@@ -472,7 +547,10 @@ unsigned char ModuleMain(BrowseContext* context) {
         continue;
       }
       c->mode = MENU_BROWSER;
-      if (!(c->result = Menu())) continue;
+      if (!(c->result = Menu())) {
+        if (search) return Find(0);
+        continue;
+      }
       if (c->result >= ACTION_OPEN && c->result < ACTION_CLOSE) { // OPEN, OPEN AS: here
         start = BROWSE_ACT;
         c->view = c->result - ACTION_OPEN;

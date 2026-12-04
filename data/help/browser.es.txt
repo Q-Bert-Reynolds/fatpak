@@ -25,8 +25,8 @@ Ve a la carpeta de destino
 EDITAR > PEGAR lo deja aquí
 Carpetas: con su contenido
 No se sobrescriben nombres
+EDITAR > BUSCAR o escribe
+Intro filtra, <BTN_B> lo quita
 
 AJUSTES > RELOJ fija la hora
-AJUSTES > IDIOMA
-AYUDA controles del explorador
 REINICIAR reinicio completo
