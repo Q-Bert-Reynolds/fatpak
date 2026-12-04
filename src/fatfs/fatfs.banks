@@ -41,3 +41,4 @@ FIXED: fs_WriteImage
 4: Signature
 6: SnapshotPath
 4: StreamBlocks
+13: DumpBlocks

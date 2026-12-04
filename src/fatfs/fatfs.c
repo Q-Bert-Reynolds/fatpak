@@ -2230,6 +2230,21 @@ unsigned char fs_GameOpen(const char* path) {
   return FR_OK;
 }
 
+// DIAG: after a header mismatch, PSRAM blocks 0-7 and the copy's parameters to /GBCSYS/BLOCKS.BIN, returns 24
+static unsigned char DumpBlocks(void) {
+  FATFS* fs = file.obj.fs;
+  UINT b, done;
+  if (!f_open(&save_file, "/GBCSYS/BLOCKS.BIN", FA_WRITE | FA_CREATE_ALWAYS)) {
+    for (b = 0; b < 8; ++b) { SetWindowBlock(b); memcpy(buffer, WINDOW, 512); SetWindowBlock(TB_PSRAM_HIGH << 8); f_write(&save_file, buffer, 512, &done); }
+    memset(buffer, 0, 512);
+    st_16(buffer, game_blocks); st_32(buffer + 2, file.obj.sclust); st_32(buffer + 6, clst2sect(fs, file.obj.sclust)); st_16(buffer + 10, fs->csize);
+    memcpy(buffer + 16, game_header, 32);
+    f_write(&save_file, buffer, 512, &done);
+    f_close(&save_file);
+  }
+  return 24;
+}
+
 unsigned char fs_GameCopy(void) {
   FATFS* fs = file.obj.fs;
   unsigned long next = game_clst, last;
@@ -2251,7 +2266,7 @@ unsigned char fs_GameCopy(void) {
     check = memcmp(WINDOW + 0x134, game_header, sizeof(game_header)) != 0;
   }
   SetWindowBlock(TB_PSRAM_HIGH << 8);
-  if (check) return 24; // DIAG (SD ERROR 2: the copy's header isn't the file's, apart from a failed read's 1)
+  if (check) return DumpBlocks(); // DIAG (24)
   if (game_block != game_blocks && (game_clst = get_fat(&file.obj, next)) < 2) return 25; // DIAG
   return FR_OK;
 }

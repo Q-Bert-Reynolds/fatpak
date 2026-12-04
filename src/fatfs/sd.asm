@@ -405,6 +405,12 @@ ENDR
 DEF SD_CMD12 EQU $40+12;STOP_TRANSMISSION
 DEF SD_CMD18 EQU $40+18;READ_MULTIPLE_BLOCK
 
+;Nothing runs from $3D00-$3DFF: on a CGB in double speed, a fetch there is also decoded as the
+;EverDrive's registers at $BD00-$BDFF (only A15 differs). The stream loop there sent one extra SPI
+;clock every 8 bytes, dropping a byte (on a GBA SP, not in Gearboy; DMG speed is clean)
+SECTION "Not $BDxx", ROM0[$3D00]
+  DS $100
+
 SECTION "SD Stream Writes", ROM0
 ;Execute the eight-write inner loop from resident memory, as stock does. The
 ;caller has stopped DMA. Retain the caller's CPU speed, including CGB double speed.
