@@ -11,6 +11,34 @@ PAGE FOOTER_PAGE
 ; Compose the right-aligned clock without a row-sized temporary. The marker
 ; and seven clock characters occupy the last eight cells of either stride.
 FooterCompose:
+  push de;the hints' button icons as the last input's (input_keys): the pad's buttons, or the keyboard's keys
+  ld hl, FooterPadIcons
+  ldh a, [input_keys]
+  and a
+  jr z, .icons
+  ld hl, FooterKeyIcons
+.icons
+  ld a, [_screen_stride]
+  sub 8
+  ld b, a
+.iconChar
+    push hl
+  .pair
+      ld a, [hli]
+      and a
+      jr z, .iconNext
+      ld c, a
+      ld a, [de]
+      cp a, c
+      ld a, [hli]
+      jr nz, .pair
+    ld [de], a
+  .iconNext
+    pop hl
+    inc de
+    dec b
+    jr nz, .iconChar
+  pop de
   ld a, [_footer_ready]
   and a
   jr nz, .ready
@@ -88,4 +116,10 @@ FooterCompose:
   ld [de], a
   inc de
   jr .time
+
+;the hints' icons, each another's: a button's and the key that does the same (A: Enter, Start: Escape's menu), 0 ends
+FooterKeyIcons:
+  DB 1, 30, 4, 31, 0
+FooterPadIcons:
+  DB 30, 1, 31, 4, 0
 END_PAGE

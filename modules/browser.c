@@ -187,8 +187,8 @@ static unsigned int Entry(unsigned int p) {
   return *Place(p);
 }
 
-// lists the folder (".." below the root, folders, then files), returns the index of the folder named
-// c->find in it, else 0; result is set if it can't be read
+// lists the folder (".." below the root, folders, then files), returns the index of the entry named c->find in it,
+// else 0 (not moved: c->selected); result is set if it can't be read
 static unsigned int ListFolder(unsigned char moved) {
   unsigned char up = c->path[0] != 0, i = 0;
   unsigned int found, p;
@@ -206,9 +206,9 @@ static unsigned int ListFolder(unsigned char moved) {
   Sort();
   if (result) return 0;
   count = entries + up;
-  if (!c->find[0] || found == 0xFFFF) return 0;
+  if (!c->find[0] || found == 0xFFFF) return moved ? 0 : c->selected; // (a run's start: where it was)
   c->find[0] = 0;
-  for (p = 0; p < folders && Entry(p) != found; ++p);
+  for (p = 0; p < entries && Entry(p) != found; ++p); // (a folder or, from SEARCH.MOD's results, a file)
   return (listed ? p : found) + up;
 }
 
@@ -439,8 +439,7 @@ unsigned char ModuleMain(BrowseContext* context) {
     return BROWSE_MENU;
   }
   Loading(0xFF);
-  ListFolder(0);
-  selected = c->selected; // (back from a request: the same place)
+  selected = ListFolder(0); // c->find (SEARCH.MOD's result), else back from a request: the same place
   if (selected >= count) selected = count ? count - 1 : 0;
   while (1) {
     if (result) {

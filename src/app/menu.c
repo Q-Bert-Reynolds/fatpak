@@ -23,7 +23,7 @@
 
 // FILE and EDIT's items: the strings from S_SUB_OPEN (SETTINGS: the editor's 9 from S_SUB_LINE_WRAP,
 // the browser's and viewers' 8 from S_SUB_FULL_SCREEN; an SGB adds RESOLUTION to each)
-static const unsigned char submenu_starts[] = {0, 6, 14};
+static const unsigned char submenu_starts[] = {0, 6, 15};
 
 // SETTINGS > RESOLUTION (an SGB's): its BIOS's 160x144, the fullscreen 256x224 and 512x448 (maps, and the
 // text in characters whatever the font). Saved; from the BIOS's, 256x224 and 512x448 take over now; from
@@ -134,7 +134,7 @@ static void FileMenu(void) {
     if ((item = Choose(0, S_SUB_OPEN + item, submenu_starts[menu + 1] - item, 0)) == CANCEL) return;
     if (item != BACK) break;
   }
-  switch ((menu << 3) | item) {
+  switch ((menu << 3) + item) { // (+: EDIT has 9)
     case 0: OpenFile(); break;
     case 1: SaveFile(0); break;
     case 2: SaveFile(1); break;
@@ -149,6 +149,7 @@ static void FileMenu(void) {
     case 13: SelectAll(); break;
     case 14: Find(FIND_SEARCH); break;
     case 15: Find(FIND_REPLACE); break;
+    case 16: Find(FIND_REPLACE_ALL); break; // (EDIT's 9th: SETTINGS, menu 2, never gets here)
   }
 }
 

@@ -3,7 +3,7 @@ INCLUDE "src/fatpak.inc"
 ;FatFs lives in its own bank (src/fatfs/fatfs.c), C in other banks calls it through these
 ;C functions (src/fatfs/file_api.h)
 ;   FileMount                   mounts the card if it isn't, returns FRESULT in a
-;   FileList                    de = UTF-8 path ("" = root), bc = name of a folder in it to find or 0,
+;   FileList                    de = UTF-8 path ("" = root), bc = name of an entry in it to find or 0,
 ;                               lists it for FileListEntry (sets fs_count and fs_found), returns FRESULT in a
 ;   FileListEntry               de = index, bc = FileEntry (src/fatfs/file_api.h), returns FRESULT in a
 ;   FileLoad                    de = path, replaces the text buffer, returns FRESULT in a

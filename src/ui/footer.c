@@ -4,11 +4,12 @@
 #include "render.h"
 #include "text.h"
 #include "../rtc/rtc.h"
+#include "../input.h"
 
 char footer_time[8];
 unsigned char footer_x;
 unsigned char footer_ready;
-static unsigned char frames;
+static unsigned char frames, keys; // keys: input_keys as the hints were last composed
 
 // Called once per frame by either the editor UI or the suspended-game menu.
 unsigned char footer_Poll(void) {
@@ -50,7 +51,9 @@ void footer_Tick(void) {
   // the clock's text first (a change at most once a minute): the rows are looked at only then. In SGB
   // fullscreen each RowAddress stages a row from PSRAM, written back later: scanning every row each
   // frame cost most of a browser key's frames (2026-11-25)
-  if (!footer_Poll()) return;
+  // the hints' icons change with the input (FooterCompose), as the clock does
+  if (!footer_Poll() && keys == input_keys) return;
+  keys = input_keys;
   for (row = 0; row < screen_rows; ++row) {
     line = render_row_lines[row];
     if (line == STATUS_LINE || (!render_text && RowAddress(line)[screen_stride - 8] == FOOTER_MARKER)) {

@@ -102,6 +102,8 @@ KBPopEvent::;returns key in c (KEY_NONE if queue is empty), modifiers in b
   ld a, [hli]
   ld c, a
   ld b, [hl]
+  ld a, 1;the keyboard's hints
+  ldh [input_keys], a
   ret
 
 _KBListen::;selected drivers start themselves; diagnostics must not change the selection

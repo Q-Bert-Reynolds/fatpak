@@ -5,8 +5,7 @@
 ;
 ;C functions (src/editor/osk.h)
 ;   OSKShow                     a = show, the highlight goes back on [_osk_x], [_osk_y]
-;   OSKDraw                     a = layer (shift shows its state: 9, ▲ or ⇪; shifted, the panel's replace
-;                               field's return key is ICON_REPLACE), e = first tile_buffer row
+;   OSKDraw                     a = layer (shift shows its state: 9, ▲ or ⇪), e = first tile_buffer row
 ;   OSKSelect                   a = x, e = y, moves the highlight sprite
 ;   OSKGetKey                   a = layer, e = key index, returns char in a (0 = no key)
 
@@ -114,16 +113,9 @@ _OSKDraw::;a = layer, e = first tile_buffer row
   cp a, OSK_CAPS
   ret nz
   ld [hl], '⇪'
-  jr .shifted
+  ret
 .shift
   ld [hl], '▲'
-.shifted;the panel's replace field: shifted return replaces all (src/editor/osk.c's OSKPress)
-  ld a, [_panel_state]
-  and a, PANEL_REPLACE
-  ret z
-  ld de, OSK_COLS*2 - 2;the return key
-  add hl, de
-  ld [hl], ICON_REPLACE
   ret
 
 _OSKSelect::;a = x, e = y

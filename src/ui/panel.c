@@ -11,6 +11,7 @@
 #include "../editor/view.h"
 #include "../keyboard/keyboard.h"
 #include "../sgb/client.h"
+#include "../input.h"
 
 #define PANEL_BLOCK        9 // the panel's blocks if it can't have the rows' it covers (PanelBlocks), 9 to 15
 #define KB_TYPE_NONE       0 // kb_type (src/keyboard/keyboard.asm): no keyboard, the pad types with the OSK
@@ -67,9 +68,9 @@ void PanelClose(void) {
   PanelLayout();
 }
 
-// ModPanel(state): PANEL_FIELDS rows (0 closes the panel), PANEL_KEYS, PANEL_REPLACE. Opening it shows the bars
-// (full screen ends) and, without a keyboard, the OSK, until it closes. Returns PANEL_ROWS (the fields have rows)
-// and PANEL_OSK (the keyboard is shown)
+// ModPanel(state): PANEL_FIELDS rows (0 closes the panel), PANEL_KEYS. Opening it shows the bars (full screen ends)
+// and, without a keyboard or when the pad opened it (input_keys), the OSK, until it closes. Returns PANEL_ROWS (the
+// fields have rows) and PANEL_OSK (the keyboard is shown)
 unsigned char ModuleAPIPanel(unsigned char state) {
   unsigned char old = panel_state, rows = state & PANEL_FIELDS;
   if (!rows) {
@@ -83,19 +84,16 @@ unsigned char ModuleAPIPanel(unsigned char state) {
       bars_on = 1;
       panel_saved = 1;
     }
-    if ((kb_type == KB_TYPE_NONE || kb_type == KB_TYPE_SNES_ONLY) && !osk_shown) {
+    if ((kb_type == KB_TYPE_NONE || kb_type == KB_TYPE_SNES_ONLY || !input_keys) && !osk_shown) {
       osk_shown = 1;
       panel_saved |= 2;
     }
   }
-  panel_state = PANEL_OPEN | rows | (state & (PANEL_KEYS | PANEL_REPLACE));
+  panel_state = PANEL_OPEN | rows | (state & PANEL_KEYS);
   if (!(old & PANEL_OPEN) || rows != (old & PANEL_FIELDS)) PanelLayout();
-  else if (osk_shown && !(sys_info & SYS_INFO_SGBFS)) {
-    if ((old ^ panel_state) & PANEL_REPLACE) OSKDraw(osk_layer, tb_rows + rows); // the return key's icon
-    if ((old ^ panel_state) & PANEL_KEYS) {
-      OSKSelect(osk_x, osk_y);
-      OSKShow(OSK_HAS_PAD());
-    }
+  else if (osk_shown && !(sys_info & SYS_INFO_SGBFS) && ((old ^ panel_state) & PANEL_KEYS)) {
+    OSKSelect(osk_x, osk_y);
+    OSKShow(OSK_HAS_PAD());
   }
   return (rows ? PANEL_ROWS : 0) | (osk_shown ? PANEL_OSK : 0);
 }

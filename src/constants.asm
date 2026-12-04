@@ -24,10 +24,12 @@ DEF DATA_VERSION       EQU 5;block 0 starts with "EDITOR.DAT" and this
 DEF NAME_HISTORY_BLOCK EQU DATA_BLOCK+DATA_BLOCKS;16 scratch blocks, separate from document undo
 DEF SYNTAX_BLOCK       EQU NAME_HISTORY_BLOCK+16;the open file's syntax definition (/GBCSYS/SYNTAX, fs_LoadSyntax)
 DEF SYNTAX_BLOCKS      EQU 3;up to MODULE_BSS_BACKUP
-DEF FIND_SEARCH        EQU 0;FIND.MOD's modes (its context's first word): EDIT > FIND, EDIT > REPLACE, F3 (the last search again), Ctrl+D
+DEF FIND_SEARCH        EQU 0;FIND.MOD's modes (its context's first word): EDIT > FIND, EDIT > REPLACE, F3 (the last search again), Ctrl+D,
+;EDIT > REPLACE ALL
 DEF FIND_REPLACE       EQU 1
 DEF FIND_AGAIN         EQU 2
 DEF FIND_NEXT          EQU 3;Ctrl+D: the next instance of the selection (none: the word at the cursor selected)
+DEF FIND_REPLACE_ALL   EQU 4
 DEF FIND_TOP           EQU 1;ModGoto's flags: the match's row at the top, and selected without drawing it
 DEF FIND_QUIET         EQU 2
 DEF COLUMN_KEYS        EQU 1;column selection (src/editor/column.c): its columns in col_a and col_c
@@ -115,7 +117,6 @@ DEF MOD_SPAN EQU $80;ModSelect's row | MOD_SPAN: the row's other selection (rend
 DEF MOD_FIELD EQU $FC;ModText's rows for the panel's text fields, between the text and the OSK: MOD_FIELD (the first) and MOD_FIELD + 1
 DEF PANEL_FIELDS  EQU %00000011;ModPanel(state): the text fields' rows (1 or 2; 0 closes the panel, the screen as it was)
 DEF PANEL_KEYS    EQU %00000100;the OSK has the pad (else the fields do: its highlight hidden, the D-pad moves in them)
-DEF PANEL_REPLACE EQU %00001000;the OSK's shifted return key replaces all: its icon, and Shift+Enter
 DEF PANEL_OPEN    EQU %10000000;(panel_state: the panel is up)
 DEF PANEL_ROWS    EQU 1;ModPanel's result: the fields have rows (not in SGB fullscreen: the status bar instead)
 DEF PANEL_OSK     EQU 2;and the OSK is shown
@@ -123,8 +124,8 @@ DEF FIELD_DIM     EQU $9E;in a row's text (not a text row's): what follows is in
 DEF FIELD_RIGHT   EQU $9F;and the rest at the row's right edge, FIELD_RIGHT_WIDTH pixels (a field's close button)
 DEF FIELD_RIGHT_WIDTH EQU 10
 DEF ICON_FIND     EQU $9A;the fields' icons in the variable width font: img/ui_font.png's 141, 157 and 143 (the VWF's
-DEF ICON_REPLACE  EQU $9D;132-153 are the button icons' shading masks, so the other two move: scripts/fonts.py). The
-DEF ICON_CLOSE    EQU $9C;replace icon is the mono font's too (the OSK's shifted return key in the replace field)
+DEF ICON_REPLACE  EQU $9D;132-153 are the button icons' shading masks, so the other two move: scripts/fonts.py)
+DEF ICON_CLOSE    EQU $9C
 DEF HEADER_LINE EQU TB_ROWS;tile_buffer rows of the file name and status bars
 DEF STATUS_LINE EQU (TB_ROWS + 1)
 
@@ -299,6 +300,8 @@ DEF KEY_MENU      EQU $89;file menu (Escape, on screen keyboard)
 DEF KEY_UNDO      EQU $8A
 DEF KEY_REDO      EQU $8B
 DEF KEY_INFO      EQU $8C;Select in the file browser
+DEF KEY_CLOSE     EQU $8E;a click on a text field's close button (src/keyboard/driver_mouse.asm): the module's CANCEL
+DEF KEY_LAYOUT    EQU $8D;ModInput: Select showed or hid the OSK under a module's text fields, which moved: draw them again
 DEF KEY_SCROLL    EQU $8F; the scroll bar dragged and let go: ScrollTo (src/ui/scrollbar.asm)
 DEF KEY_MOUSE_ROW EQU $A0; browser rows 0..15, direct selection events ($A0..$AF)
 DEF KEY_F1        EQU $90;function keys are KEY_F1 + n - 1

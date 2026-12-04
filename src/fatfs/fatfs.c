@@ -309,7 +309,7 @@ static FRESULT List(const char* path, const char* find) {
   fs_found = 0xFFFF;
   while ((kind = NextEntry(0))) {
     n = list_counts[--kind]++;
-    if (list_slot == find_slot) fs_found = n; // a folder, so n is its index
+    if (list_slot == find_slot) fs_found = kind ? n | 0x8000 : n; // (a file's: after the folders, below)
     if (!(n & mark_mask)) {
       if (n >> mark_shift == MARKS) HalveMarks();
       MARK(kind)[n >> mark_shift] = list_start;
@@ -317,11 +317,12 @@ static FRESULT List(const char* path, const char* find) {
     NextSlot();
   }
   fs_count = list_counts[0] + list_counts[1];
+  if (fs_found != 0xFFFF && (fs_found & 0x8000)) fs_found = (fs_found & 0x7FFF) + list_counts[0];
   return list_error;
 }
 
 // lists the folder at path (UTF-8, "" for the root) for fs_ListEntry, sets fs_count, and fs_found to the
-// index of the folder named find in it (find can be 0), returns an FRESULT
+// index of the entry named find in it (find can be 0; a file is after the folders), returns an FRESULT
 unsigned char fs_List(const char* path, const char* find) {
   FRESULT result = List(path, find);
   if (result == FR_DISK_ERR) result = List(path, find); // mounts the card again (it may have been swapped)

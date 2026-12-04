@@ -6,6 +6,8 @@ button_state:: DB
 kb_button_state:: DB
 pad_latch: DB;buttons pressed since PadPressed was last called
 pad_latch_last: DB
+_input_keys::;1: the last input came from the keyboard (or mouse), 0 from the pad: the hints' button icons (FooterCompose)
+input_keys:: DB
 
 SECTION "Input Code", ROM0
 ;macros
@@ -164,5 +166,10 @@ PadPressed::;returns gamepad buttons pressed since the last call in a, keyboard 
   xor a
   ldh [pad_latch], a
   ei
+  ld a, b
+  and a
+  ret z
+  xor a;a press: the pad's hints
+  ldh [input_keys], a
   ld a, b
   ret

@@ -212,7 +212,7 @@ void UpdateBars(void) {
   if (modified) *end++ = '*';
   *end = 0;
   DrawRow(HEADER_LINE, 1, text);
-  if (tb_found_row == 0xFF) return; // cursor isn't on screen
+  if (tb_found_row == 0xFF || (panel_state & PANEL_OPEN)) return; // cursor isn't on screen; FIND.MOD's status bar
   if (GetSelection()) {
     end = PutStr(text, S_PART(S_SELECTED, 0));
     end = PutNumber(end, sel_end - sel_start);

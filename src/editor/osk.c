@@ -57,13 +57,7 @@ unsigned char OSKPress(void) {
     else if (osk_x == 2) return KEY_MENU;
     else if (osk_x == OSK_COLS - 3) return KEY_UNDO;
     else if (osk_x == OSK_COLS - 2) return KEY_REDO;
-    else if (osk_x == OSK_COLS - 1) { // shifted, in the panel's replace field: Shift+Enter (FIND.MOD's REPLACE ALL)
-      if ((panel_state & PANEL_REPLACE) && (osk_layer == OSK_SHIFT || osk_layer == OSK_CAPS)) {
-        pad_mods = KB_MOD_SHIFT;
-        if (osk_layer == OSK_SHIFT) SetOSKLayer(OSK_LOWER);
-      }
-      return KEY_ENTER;
-    }
+    else if (osk_x == OSK_COLS - 1) return KEY_ENTER;
     else return ' ';
     return KEY_NONE;
   }
@@ -85,7 +79,10 @@ unsigned char PadKey(void) {
   unsigned char held;
   pad_mods = 0;
   if (shift_timer) --shift_timer; // once per frame: the editor and AskName call this every frame
-  if (pressed & PADF_SELECT) OSKToggle();
+  if (pressed & PADF_SELECT) {
+    OSKToggle();
+    if (panel_state & PANEL_OPEN) return KEY_LAYOUT; // (a module's fields moved)
+  }
   if (pressed & PADF_START) return KEY_MENU;
   
   held = DpadRepeat(pressed);

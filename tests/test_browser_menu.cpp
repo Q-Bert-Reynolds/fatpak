@@ -262,7 +262,11 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     Frames(core,10);
     Check(row(18).find("Document.txt")!=std::string::npos,"Select directly opens file info");
     Check(row(19).find("Esc")==std::string::npos,"info footer has no keyboard shortcut hints");
-    pad(B_Key);Check(row(0)==" Type: Plain Text","B doesn't leave the info page");
+    Check(row(19).find(" \001Open \002Exit \004Menu")==0,"info footer: A, B and Start");
+    pad(B_Key);settle();Check(row(0)!=" Type: Plain Text" && row(19).find(" \001Open \003Info \004Menu")==0,"B leaves the info page");
+    core.KeyPressed(Select_Key);Frames(core,4);core.KeyReleased(Select_Key);
+    for(unsigned waited=0;row(0)!=" Type: Plain Text" && waited<300;++waited)Frames(core,1);
+    Frames(core,10);
     pad(Start_Key);Check(byte("_render_box_rows")==7 && Text(memory,syms.at("tile_buffer")+20*40)==" FILE",
         "the info page's Start: the standard menu");
     pad(Up_Key);Check(Text(memory,syms.at("tile_buffer")+20*40+80)==" CLOSE" && byte("_render_box_sel")==5,"the viewer menu's CLOSE");
@@ -280,7 +284,7 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     Check(row(0)==" Type: Plain Text" && row(1)==" Size: 3B","info type and byte size");
     Check(row(7)==" Words: 1" && row(8)==" Lines: 1","info counts text without trailing empty line");
     Check(row(3).find(" Created: ")==0 && row(4).find(" Accessed: ")==0 && row(5).find(" Modified: ")==0,"info displays all FAT timestamps");
-    Check(row(19).find("\001Open \004Menu")!=std::string::npos && memory->Read(syms.at("tile_buffer")+19*40+32)==127,"info footer includes open and menu hints and clock");
+    Check(row(19).find("\001Open \002Exit \004Menu")!=std::string::npos && memory->Read(syms.at("tile_buffer")+19*40+32)==127,"info footer includes open and menu hints and clock");
     pad(Start_Key);pad(Up_Key);pad(A_Key);Frames(core,60);
     Check(byte("_render_text")==0 && byte("_render_box_top")==255 && row(0)!=" Type: Plain Text","the info page's menu: CLOSE leaves it");
     menu();pad(A_Key);for(unsigned i=0;i<3;++i)pad(Down_Key);pad(A_Key); // rename prompt
@@ -1131,14 +1135,17 @@ static void SortOrder(const char* image,const char* symbols,const char* data,boo
 }
 
 // EDIT > FIND, or a character typed in the list: SEARCH.MOD's bar under the list, which it filters as the text is
-// typed to the names with it in them (any case; folders first, the sort kept). Enter keeps it (shown in the status bar), B then
-// lists the whole folder; Escape drops it. Without a keyboard EDIT > FIND shows the OSK under the bar, Start closes it
+// typed to the names with it in them (any case; folders first, the sort kept). Enter or the menu's DIRECTORY keeps it (shown in
+// the status bar), B then lists the whole folder; Escape or Start opens the menu, whose CANCEL drops it. Without a keyboard, or
+// opened with the pad, EDIT > FIND shows the OSK under the bar; Select hides and shows it. The hints' icons follow the last
+// input (the pad's buttons, the keyboard's keys); Tab opens INFO, B leaves it
 static void FileSearch(const char* image,const char* symbols,const char* data,bool color) {
     char folder[]="/tmp/fatpak-search-XXXXXX";Check(mkdtemp(folder),"search SD");
     std::string root(folder);mkdir((root+"/GBCSYS").c_str(),0700);
     Write(root+"/GBCSYS/EDITOR.DAT",Read(data));InstallModules(root,data);
     mkdir((root+"/Adir").c_str(),0700);mkdir((root+"/Bigdir").c_str(),0700);
     for(const char* name:{"apple.txt","banana.gb","Cherry.GB","grape.txt"})Write(root+"/"+name,{'x'});
+    mkdir((root+"/Bigdir/Deep").c_str(),0700);Write(root+"/Bigdir/Deep/gold.txt",{'a','u','\n'});
     GearboyCore core;core.Init();core.SetEverdriveFolder(folder);core.SetPS2KeyboardEnabled(true);
     Check(core.LoadROM(image,!color),"search OS");auto memory=core.GetMemory();auto syms=Symbols(symbols);
     auto byte=[&](const char* name){return memory->Read(syms.at(name));};
@@ -1160,8 +1167,15 @@ static void FileSearch(const char* image,const char* symbols,const char* data,bo
     const std::string all="Adir/|Bigdir/|GBCSYS/|apple.txt|banana.gb|Cherry.GB|grape.txt|";
     expect(all,"the whole folder");
     unsigned rows=byte("_tb_rows");
+    auto footer=[&](const char* want,const char* message){if(row(19).find(want)==std::string::npos){dump(message);for(char ch:row(19))fprintf(stderr,"%02x ",(unsigned char)ch);fprintf(stderr,"keys %u\n",byte("input_keys"));}Check(row(19).find(want)!=std::string::npos,message);};
+    footer("\x01Open \x03Info \x04Menu","the browser's hints: the pad's buttons");
+    for(unsigned i=0;i<4;++i)pad(Down_Key);key(0x0D);Frames(core,120); // Tab: apple.txt's INFO
+    footer("\x1EOpen \x02" "Exit \x1FMenu","Tab: INFO, its hints in the keyboard's keys (B has none)");
+    pad(B_Key);Frames(core,120);footer("\x01Open \x03Info \x04Menu","B leaves INFO; the pad's hints again");
+    for(unsigned i=0;i<4;++i)pad(Up_Key);
     key(0x34);Frames(core,120);shot("g"); // g
     Check(byte("_tb_rows")==rows-1,"typing opens the bar under the list (a keyboard: no OSK)");
+    footer("Keyboard \x1FSubmit","the bar's hints in the status bar");
     expect("Bigdir/|GBCSYS/|banana.gb|Cherry.GB|grape.txt|","g: the names with a g, any case, folders first");
     key(0x32); // b
     expect("GBCSYS/|banana.gb|Cherry.GB|","gb");
@@ -1174,19 +1188,48 @@ static void FileSearch(const char* image,const char* symbols,const char* data,bo
     Check(byte("_render_text")==1 && Text(memory,syms.at("_file_name"))=="grape.txt","a filtered entry opens");
     pad(Start_Key);pad(A_Key);pad(A_Key);Frames(core,120); // FILE > OPEN: the browser again
     expect(all,"FILE > OPEN: a new browser, no filter");
-    key(0x34);key(0x5A);expect("Bigdir/|GBCSYS/|banana.gb|Cherry.GB|grape.txt|","g again");pad(B_Key);expect(all,"B: the whole folder again");
-    key(0x1C);key(0x76);Frames(core,120); // a, Escape (then BROWSER.MOD loads again)
-    Check(byte("_tb_rows")==rows,"Escape closes the bar");expect(all,"Escape drops the filter");
+    key(0x34);pad(Start_Key);
+    Check(byte("_render_box_rows")==6 && byte("_render_box_sel")==1,"Start: DIRECTORY, RECURSIVE, ALL FILES, CANCEL, on DIRECTORY");
+    pad(A_Key);Frames(core,120);expect("Bigdir/|GBCSYS/|banana.gb|Cherry.GB|grape.txt|","DIRECTORY keeps g");pad(B_Key);expect(all,"B: the whole folder again");
+    key(0x1C);key(0x76);Check(byte("_render_box_rows")==6,"Escape: the menu");
+    pad(B_Key);Check(byte("_render_box_top")==255 && byte("_tb_rows")==rows-1,"B: back to the bar");
+    key(0x76);pad(Up_Key);pad(A_Key);Frames(core,120); // a, Escape, CANCEL (then BROWSER.MOD loads again)
+    Check(byte("_tb_rows")==rows,"CANCEL closes the bar");expect(all,"CANCEL drops the filter");
     pad(Start_Key);pad(Down_Key);pad(A_Key);pad(Down_Key);pad(Down_Key);pad(Down_Key);pad(A_Key);Frames(core,60);
-    Check(byte("_tb_rows")==rows-1 && byte("_osk_shown")==0,"EDIT > FIND: the bar (a keyboard: no OSK)");
-    pad(Start_Key);Frames(core,120);Check(byte("_tb_rows")==rows,"Start closes it");expect(all,"nothing typed: the whole folder");
+    Check(byte("_tb_rows")==rows-1-5 && byte("_osk_shown")==1,"EDIT > FIND with the pad: the bar and the OSK (a keyboard too)");
+    pad(Select_Key);Frames(core,60);
+    if((unsigned char)row(rows-1)[0]!=0x9A)dump("Select");
+    Check(byte("_tb_rows")==rows-1 && byte("_osk_shown")==0 && (unsigned char)row(rows-1)[0]==0x9A,"Select hides the OSK: the bar drawn in its row again");
+    pad(Select_Key);Frames(core,60);
+    Check(byte("_tb_rows")==rows-6 && (unsigned char)row(rows-6)[0]==0x9A && byte("_osk_shown")==1,"Select shows it: the bar above it again");
+    pad(Start_Key);pad(Up_Key);pad(A_Key);Frames(core,120);Check(byte("_tb_rows")==rows && !byte("_osk_shown"),"CANCEL closes them");expect(all,"nothing typed: the whole folder");
     memory->Write(syms.at("_kb_type"),0); // no keyboard: the pad and the OSK
     pad(Start_Key);pad(Down_Key);pad(A_Key);pad(Down_Key);pad(Down_Key);pad(Down_Key);pad(A_Key);Frames(core,60);shot("osk");
     Check(byte("_osk_shown")==1 && byte("_tb_rows")==rows-1-5,"EDIT > FIND without a keyboard: the bar, the OSK under it");
     pad(A_Key);Frames(core,30); // the OSK's first key
     Check(list()!=all || row(rows-1).size()>3,"A types the OSK's key in the bar");
-    pad(Start_Key);Frames(core,120);
-    Check(byte("_osk_shown")==0 && byte("_tb_rows")==rows,"Start closes them");expect(all,"Start drops the filter");
+    pad(Start_Key);pad(Up_Key);pad(A_Key);Frames(core,120);
+    Check(byte("_osk_shown")==0 && byte("_tb_rows")==rows,"CANCEL closes them");expect(all,"CANCEL drops the filter");
+    memory->Write(syms.at("_kb_type"),1);
+    // RECURSIVE (1) or ALL FILES (2) for gold: one match, Bigdir/Deep/gold.txt, listed with its path from where it started
+    auto gold=[&](unsigned item,const char* want,const char* message){
+        key(0x34);key(0x44);key(0x4B);key(0x23);pad(Start_Key);for(unsigned i=0;i<item;++i)pad(Down_Key);pad(A_Key);
+        for(unsigned n=0;n<900 && row(19).find("found")==std::string::npos;++n)Frames(core,1);
+        Frames(core,30);if(row(0)!=want || row(19).find("1 found")==std::string::npos)dump(message);
+        Check(byte("_tb_rows")==rows && row(0)==want && row(1).empty() && row(19).find("1 found")!=std::string::npos,message);};
+    gold(1," Bigdir/Deep/gold.txt","RECURSIVE from the root: the match in Bigdir/Deep, its path, the count");shot("recursive");
+    pad(A_Key);Frames(core,150);
+    if(row(18)!=" /Bigdir/Deep")dump("to it");
+    Check(row(18)==" /Bigdir/Deep","A takes the browser to its folder");
+    pad(A_Key);Frames(core,60);
+    Check(byte("_render_text")==1 && Text(memory,syms.at("_file_name"))=="gold.txt","it's selected there: A opens it");
+    pad(Start_Key);pad(A_Key);pad(A_Key);Frames(core,120); // FILE > OPEN: the browser again, in Deep
+    pad(B_Key);Frames(core,120);pad(B_Key);Frames(core,120);pad(Up_Key);pad(A_Key);Frames(core,120); // up to the root, into Adir
+    Check(row(18)==" /Adir","Adir");
+    gold(2," Bigdir/Deep/gold.txt","ALL FILES from Adir: from the root");
+    pad(B_Key);Frames(core,60);if(byte("_tb_rows")!=rows-6)dump("B");
+    Check(byte("_tb_rows")==rows-6 && byte("_osk_shown") && (unsigned char)row(rows-6)[0]==0x9A,"B: back to the bar (the pad's B: the OSK too)");
+    pad(Start_Key);pad(Up_Key);pad(A_Key);Frames(core,120);Check(row(18)==" /Adir" && byte("_tb_rows")==rows,"CANCEL: Adir as it was");
     printf("%s file search passed\n",color?"CGB":"DMG");
 }
 

@@ -23,6 +23,7 @@ SUB_PASTE,item,,PASTE,PEGAR
 SUB_SELECT_ALL,item,,SELECT ALL,SELECCIONAR TODO
 SUB_FIND,item,,FIND,BUSCAR
 SUB_REPLACE,item,,REPLACE,REEMPLAZAR
+SUB_REPLACE_ALL,item,,REPLACE ALL,REEMPLAZAR TODO
 SUB_LINE_WRAP,item,"editor SETTINGS: these 9, then RESOLUTION on SGB",LINE WRAP,AJUSTE DE LÍNEA
 SUB_FULL_SCREEN,item,"browser and viewer SETTINGS: these 8, then RESOLUTION on SGB",FULL SCREEN,PANTALLA COMPLETA
 SUB_THEME,item,,THEME,TEMA
@@ -90,7 +91,7 @@ SELECT_FILE,bar,,Select file/folder,Elige archivo/carpeta
 PATH_TOO_LONG,bar,,Path is too long,Ruta demasiado larga
 LANGUAGE_MISSING,bar,/GBCSYS/LANG/xx.DAT couldn't be loaded,Language file missing,Falta el idioma
 BROWSER_HINT,bar,browser footer,<A>Open <SELECT>Info <START>Menu,<A>Abrir <SELECT>Info <START>Menú
-INFO_HINT,bar,file info footer,<A>Open <START>Menu,<A>Abrir <START>Menú
+INFO_HINT,bar,file info footer,<A>Open <B>Exit <START>Menu,<A>Abrir <B>Salir <START>Menú
 LOADING,box,busy boxes,Loading...,Cargando...
 DELETING,box,,Deleting...,Eliminando...
 RESTARTING,box,,Restarting...,Reiniciando...
@@ -278,12 +279,22 @@ THEME_UNREADABLE,bar,a theme file that can't be read,Can't read the theme,No se 
 THEME_NAME_LONG,box,SAVE AS: a theme's name is its file's,Up to 12 characters,Hasta 12 caracteres
 FIND_HINT,bar,"FIND.MOD's fields: their hints, in dim ink, until something is typed",Find...,Buscar...
 REPLACE_HINT,bar,,Replace...,Reemplazar...
+REPLACE_ALL_HINT,bar,"the replace bar in REPLACE ALL, empty",Replace All,Reemplazar todo
+FIND_FOOTER,bar,"FIND.MOD's and SEARCH.MOD's status bar while their bars are open, until Start's menu (submit)",<SELECT>Keyboard <START>Submit,<SELECT>Teclado <START>Enviar
 MATCHES,bar,"the match selected, of how many",{} of {} matches,{} de {} coincidencias
 NOT_FOUND,bar,,No matches,Sin coincidencias
 REPLACED_N,bar,the number of replacements,{} replaced,{} reemplazados
 REPLACED_LEFT,bar,"Enter in REPLACE's fields: replaced so far, matches left","{} replaced, {} left","{} reemplazados, quedan {}"
-REPLACE_ALL,item,"Shift+Enter in REPLACE's fields: these 2 in order",REPLACE ALL,REEMPLAZAR TODO
+FMENU_FIND,item,"Escape or Start in FIND.MOD's bars: these 4 in order; REPLACE ALL and CANCEL also Enter's confirmation in REPLACE ALL",FIND,BUSCAR
+FMENU_REPLACE,item,,REPLACE,REEMPLAZAR
+REPLACE_ALL,item,,REPLACE ALL,REEMPLAZAR TODO
 REPLACE_CANCEL,item,,CANCEL,CANCELAR
+SEARCH_DIRECTORY,item,"Escape or Start in the browser's find bar (SEARCH.MOD): these 4 in order",DIRECTORY,CARPETA
+SEARCH_RECURSIVE,item,and its subfolders,RECURSIVE,CON SUBCARPETAS
+SEARCH_ALL_FILES,item,the whole card,ALL FILES,TODA LA TARJETA
+SEARCH_CANCEL,item,,CANCEL,CANCELAR
+SEARCHING,box,"RECURSIVE and ALL FILES while they look: the matches so far (Start stops it)",Searching... {},Buscando... {}
+SEARCH_FOUND,bar,their matches' list,{} found,{} encontrados
 SEARCH_PATH,row,"SEARCH.MOD's path (src/browser/browser.c), the same in every language",/GBCSYS/MODULES/SEARCH.MOD,/GBCSYS/MODULES/SEARCH.MOD
 FIND_PATH,row,"FIND.MOD's path (src/editor/find.c: Str's buffer is resident), the same in every language",/GBCSYS/MODULES/FIND.MOD,/GBCSYS/MODULES/FIND.MOD
 BROWSER_PATH,row,"BROWSER.MOD's path (src/browser/browser.c: Str's buffer is resident), the same in every language",/GBCSYS/MODULES/BROWSER.MOD,/GBCSYS/MODULES/BROWSER.MOD

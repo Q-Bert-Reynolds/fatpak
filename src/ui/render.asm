@@ -1545,8 +1545,10 @@ RenderRow:
     jr z, .footer
     cp a, FIELD_DIM;the rest in dim ink (a text field's hint)
     jr z, .dim
-    cp a, FIELD_RIGHT;the rest at the right edge (a text field's close button)
+    cp a, FIELD_RIGHT;the rest at the right edge (a text field's close button), in the row's ink after a hint's dim
     jr nz, .ordinaryChar
+    ld a, [render_bar]
+    ld [render_looks], a
     ld a, [_screen_width]
     sub a, FIELD_RIGHT_WIDTH
     jr .markerX

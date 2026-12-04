@@ -5,13 +5,13 @@ FILE BROWSER
 <BTN_B> / <BTN_LEFT> parent folder
 Esc return to editor
 <BTN_START> browser menu
-<BTN_SELECT> file info
+<BTN_SELECT> / Tab file info
 .tiles show tiles, binary hex
 
 FILE > OPEN same as <BTN_A>
 FILE > OPEN AS text/hex/tiles
 FILE > INFO file details
-<BTN_A> on the info page opens it
+Info: <BTN_A> opens it, <BTN_B> exits
 FILE > RENAME edit name
 FILE > DELETE file/empty folder
 Rename opens the keyboard

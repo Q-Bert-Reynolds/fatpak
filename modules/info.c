@@ -113,7 +113,7 @@ unsigned char ModuleMain(InfoContext* info) {
     }
     else Value(7, S_INFO_COUNTS, details->status == 2 ? S_BINARY_FILE : S_SKIPPED);
   }
-  do { key = ModKey(); } while (key != KEY_MENU && key != KEY_ENTER); // A opens it, Start (or Escape) the host's menu, B stays
-  info->open = key == KEY_ENTER;
-  return info->open ? 0 : VIEW_MENU;
+  do { key = ModKey(); } while (key != KEY_MENU && key != KEY_ENTER && key != KEY_BACKSPACE); // A opens it, Start
+  info->open = key == KEY_ENTER; // (or Escape) the host's menu, B (Backspace) back to the browser
+  return key == KEY_MENU ? VIEW_MENU : 0;
 }

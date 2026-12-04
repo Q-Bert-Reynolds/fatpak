@@ -100,6 +100,7 @@ static void Keyboard(const char* image, const char* symbols, const char* data, b
     Check(f.byte("_tb_rows") == 15 && f.byte("_panel_state") == (0x80 | 1), "Ctrl+F: the find bar takes a row above the footer");
     Check(f.row(15) == Bar("\x9A", "\x9E" "Find...", true), "the find bar: its icon, the hint in dim ink, the close button");
     Check(f.byte("_field_caret") == 16, "the cursor in the find bar");
+    Check(f.row(19).find("\x03Keyboard \x1FSubmit") != std::string::npos, "the footer: Select and Start (the keyboard's Escape)");
     f.shot(color ? "cgb_hint" : "dmg_hint");
     f.key(0x21); f.key(0x1C); f.key(0x2C); // c a t
     Check(f.row(15) == Bar("\x9A", "cat", true), "typed: the text replaces the hint");
@@ -117,7 +118,9 @@ static void Keyboard(const char* image, const char* symbols, const char* data, b
     f.with(0x14, 0x35); // Ctrl+Y
     Check(f.row(15) == Bar("\x9A", "ca", true), "Ctrl+Y redoes it");
     f.key(0x76); // Escape
-    Check(!f.byte("_panel_state") && f.byte("_tb_rows") == 16 && f.row(19).find("of 4") == std::string::npos, "Escape: the bar goes, the footer's line and column back");
+    Check(f.byte("_render_box_rows") == 6 && f.byte("_render_box_sel") == 1, "Escape: FIND, REPLACE, REPLACE ALL, CANCEL, on FIND");
+    f.key(0x75, true); f.key(0x5A); // up to CANCEL
+    Check(!f.byte("_panel_state") && f.byte("_tb_rows") == 16 && f.row(19).find("of 4") == std::string::npos, "CANCEL: the bar goes, the footer's line and column back");
     Check(f.byte("_selecting") && f.word("_anchor") == 12, "the last match stays selected");
 
     f.key(0x78); // F11: full screen
@@ -134,12 +137,34 @@ static void Keyboard(const char* image, const char* symbols, const char* data, b
     if (f.row(19).find("1 replaced, 3 left") == std::string::npos) f.dump();
     Check(f.row(19).find("1 replaced, 3 left") != std::string::npos, "Enter replaces the selected match");
     Check(!f.byte("_selecting") && f.word("_cursor") == 15, "the cursor after the replacement");
-    f.scan({0x12}); f.key(0x5A); f.scan({0xF0, 0x12}, 60); // Shift+Enter
-    Check(f.byte("_render_box_rows") == 4, "Shift+Enter asks: REPLACE ALL or CANCEL");
-    f.key(0x5A);
-    Check(f.row(19).find("3 replaced") != std::string::npos, "REPLACE ALL replaces the rest");
+    f.scan({0x12}); f.key(0x5A); f.scan({0xF0, 0x12}, 60); // Shift+Enter: no different
+    Check(f.byte("_render_box_top") == 255 && f.row(19).find("2 replaced, 2 left") != std::string::npos, "Shift+Enter replaces one, as Enter");
+    f.key(0x76); // Escape
+    Check(f.byte("_render_box_sel") == 2, "the menu on REPLACE");
+    f.key(0x72, true); f.key(0x5A); // down to REPLACE ALL
+    Check(f.row(19).find("2 replaced") != std::string::npos && f.byte("_render_box_top") == 255, "the menu's REPLACE ALL replaces the rest at once");
     f.key(0x76);
-    Check(!f.byte("_bars_on") && f.byte("_tb_rows") == 18 && !f.byte("_panel_state"), "Escape: full screen again");
+    Check(f.byte("_render_box_sel") == 3, "the menu on REPLACE ALL now");
+    f.key(0x72, true); f.key(0x5A); // CANCEL
+    Check(!f.byte("_bars_on") && f.byte("_tb_rows") == 18 && !f.byte("_panel_state"), "CANCEL: full screen again");
+    f.pad(Start_Key); f.pad(Down_Key); f.pad(A_Key); // EDIT
+    for (unsigned i = 0; i < 8; ++i) f.pad(Down_Key);
+    f.pad(A_Key); Frames(f.core, 60); // REPLACE ALL, with the pad: the OSK too
+    const std::string find = Bar("\x9A", "\x9E" "Find...", true), all = Bar("\x9D", "\x9E" "Replace All", false);
+    if (f.row(10) != all) f.dump();
+    Check(f.byte("_osk_shown") && f.row(9) == find && f.row(10) == all,
+          "EDIT > REPLACE ALL with the pad: the OSK, the empty replace bar says Replace All");
+    Check(f.row(19).find("\x03Keyboard \x04Submit") != std::string::npos, "the footer in the pad's buttons");
+    f.pad(Select_Key); Frames(f.core, 60);
+    Check(!f.byte("_osk_shown") && f.row(14) == find && f.row(15) == all,
+          "Select hides the OSK: the bars drawn in their rows again");
+    f.pad(Select_Key); Frames(f.core, 60);
+    Check(f.byte("_osk_shown") && f.row(9) == find && f.row(10) == all,
+          "Select shows it: the bars above it again");
+    f.pad(Start_Key);
+    Check(f.byte("_render_box_sel") == 3, "Start: the menu on REPLACE ALL");
+    f.pad(Down_Key); f.pad(A_Key); // CANCEL
+    Check(!f.byte("_osk_shown") && !f.byte("_panel_state"), "CANCEL closes the bars and the OSK");
     printf("%s find and replace with a keyboard passed\n", color ? "CGB" : "DMG");
 }
 

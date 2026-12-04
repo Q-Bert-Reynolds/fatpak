@@ -10,6 +10,11 @@
 - Encodings: UTF-8 in large documents, CP437/CP1252, and a way to see or change a file's encoding.
 - `tb_Load` scans up to 64 KB at boot (~0.9 s on DMG): tighten the loop; profile large gap moves.
 
+# Pad, keyboard and the find bars
+
+- Hints follow the last input (`input_keys`, `FooterCompose`): A shows ⏎ and Start ≡ after a key, but Select (Tab) and B (Backspace) keep the pad's icons: the VWF has no free UI slot for a Tab or Backspace glyph (`img/ui_font.png`'s 129 and 144 are blank but the VWF uses them). With a keyboard the find bars' footer still says `<SELECT>Keyboard`.
+- Test on hardware: the footer's icons flipping, Tab for INFO and B leaving it, Select moving the find/replace bars, the pad opening FIND with the OSK, the close button's ink (DMG, GBC, SGB), the bars' menus.
+
 # Text Editor
 
 - Find and replace, Ctrl+D: test on hardware (Ctrl+D loads FIND.MOD each press: check it feels quick enough); a large document's search covers only its loaded window; no whole-word or match-case option; REPLACE ALL is an undo step per replacement; a pad needs the on-screen keyboard (Select) to type and confirm the text.
@@ -43,12 +48,13 @@
 # File Browser
 
 - Sort: try a 1,000-entry folder on hardware (the names are all read and Shellsorted in BROWSER.MOD).
-- Find (EDIT > FIND, or type in the list; SEARCH.MOD): test on hardware with the OSK and in SGB fullscreen (the bar is the status bar there); a 1,000-entry folder (each key reads names until the rows are full, Enter filters and sorts all of them); how long the module loads take (BROWSER.MOD, SEARCH.MOD, BROWSER.MOD again). Up/Down can't move through the matches while the bar is open. The filter lasts until B, a new folder or a new browser. BROWSER.MOD has 73 bytes left: new search features go in SEARCH.MOD (4.3 KB of 7.25).
+- Find (EDIT > FIND, or type in the list; SEARCH.MOD): test on hardware with the OSK and in SGB fullscreen (the bar is the status bar there); a 1,000-entry folder (each key reads names until the rows are full, Enter filters and sorts all of them); how long the module loads take (BROWSER.MOD, SEARCH.MOD, BROWSER.MOD again). Up/Down can't move through the matches while the bar is open. The filter lasts until B, a new folder or a new browser. BROWSER.MOD has 52 bytes left, SEARCH.MOD (6.75 KB of 7.25) 223.
+- RECURSIVE and ALL FILES (SEARCH.MOD's `Walk`, `Results`): test on hardware with a full card (time, the box's count); each folder costs a frame (`ModFrame` for Start); 224 folders and 224 matches at most (`+` after the count when it stops); the results are gone after B or opening one (the next search walks again); long paths are cut at the row's end, not shown from their tail; no INFO or OPEN AS from the results.
 - Find, next steps:
   - Wildcards: `*` and `?` in a name (`*.gb`), matched whole rather than as a part of the name; no wildcard keeps today's "name contains".
   - Paths and `**`: `beisbolgb/**/*.asm` walks the folders under the one it names; results are listed with their paths relative to where the search started, and opening one opens it there.
   - Exclusions: patterns to leave out (`!*.o`, `!build/**`), typed after the pattern, and maybe a saved default list (hidden files and `.git` out unless HIDDEN FILES shows them).
-  - Scope: this folder (today), this folder and its subfolders, or the whole card. A walk needs a results list in PSRAM, progress and cancel (Start), and a limit on results.
+  - Scope: done (DIRECTORY, RECURSIVE, ALL FILES); room for more folders and matches (SEARCH.MOD's own module page is nearly full, PSRAM isn't).
   - Keep the last searches (FIND_BLOCK-style history) and the filter between browser sessions.
 - File > Create > folder, text, tileset, map.
 - Move FatFs helpers out of ROM0.

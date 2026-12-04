@@ -452,7 +452,7 @@ full screen, theme, language, clock, keyboard, font, hidden files, sort, resolut
 CLOSE. Browser menu: FILE (open, open as, info, rename, delete), EDIT (cut, copy, paste), SETTINGS
 (full screen, which only hides the bars and keeps the browser's, theme, language, clock, keyboard,
 font, hidden files, sort, resolution), HELP, RESTART (saves the swap, then `$BD06=$10` for a full cartridge reset through the
-boot ROM). Select opens file info directly. The viewers' (and the info page's) Start is the same
+boot ROM). Select (Tab) opens file info directly; B there goes back to the list. The viewers' (and the info page's) Start is the same
 `BrowserMenu` (`MENU_VIEWER`, `MENU_INFO`, `MENU_MAP`): FILE (open as, info; the map's rebuild), EDIT
 (copy), CLOSE; the module returns `VIEW_MENU` and runs again where it was (`ShowFileView`).
 FONT (saved, `SET7`, `font_tiles` in HRAM) is STANDARD or 8X8 TILES: `TEXT_FONT` gives the mono
@@ -483,7 +483,19 @@ in SGB fullscreen, and the host keeps the browser's bars while `module_busy` is 
 the entries whose names have the text in them, without regard to case, in that order. Enter writes the text at
 `SORT_META + FILTER_TEXT` and sets `SORTED_FILTER`; BROWSER.MOD then lists (and sorts) only the matches (`Matches`,
 in `Sort`) and shows the filter in the status bar. B in the list, another folder or a new browser drop it; PASTE,
-RENAME and DELETE keep it.
+RENAME and DELETE keep it. Escape or Start in the bar is a menu: DIRECTORY (Enter's), RECURSIVE, ALL FILES, CANCEL.
+RECURSIVE and ALL FILES walk the folders under the current one or the root breadth first (`Walk`: `ModList` and
+`ModEntry` each folder, a box counting the matches, Start or Escape stops it), keeping the folders to visit and the
+matches as paths at `SORT_BLOCK` (BROWSER.MOD's sort records, scratch once `SORT_ORDER` is written), 224 of each;
+`Results` lists them, and A sets `path` to a match's folder and `find` to its name: BROWSER.MOD lists that folder
+sorted again and starts on it (`fs_List`'s `find` index is a file's too now, after the folders).
+The find bars' status bar says `<SELECT>Keyboard <START>Submit` until a result (FIND.MOD's and SEARCH.MOD's: the
+editor's `UpdateBars` leaves the status bar to a module while its panel is open). Opening a panel with the pad
+(`input_keys` 0) shows the OSK even with a keyboard; Select showing or hiding it makes `ModInput` return
+`KEY_LAYOUT`, and the module draws its bars in their new rows.
+Hints follow the last input: `input_keys` (HRAM) is 1 when `KBPopEvent` returns a key, 0 when `PadPressed` sees a
+press. `FooterCompose`, which every status bar draw goes through, swaps the hints' button icons for the keys
+that do the same (A ⏎, Start ≡) or back, and `footer_Tick` composes the status rows again when it changes.
 Option menus mark the setting in use: `Choose`'s `count | CHOOSE_RIGHT` (▶, or `CHOOSE_UP`/`CHOOSE_DOWN`
 for SORT's ▲ ▼) and a space, the other lines padded with two spaces (the marks are a space wide in the VWF and
 draw over the space after them: `scripts/fonts.py`) so the text lines up; KEYBOARD (`modules/keydriver.c`) marks its driver the same way.

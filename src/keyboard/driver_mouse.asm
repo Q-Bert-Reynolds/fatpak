@@ -174,10 +174,10 @@ IGKBMouseAction:
   jp nz, .menu
   call ScrollBarHit ; the scroll bar's press or drag, not the text's (src/ui/scrollbar.asm)
   ret c
-  ld a, [_mouse_y] ; a click on the find bar's close button is Escape (src/editor/editor.asm's FieldClick)
+  ld a, [_mouse_y] ; a click on the find bar's close button is KEY_CLOSE (src/editor/editor.asm's FieldClick)
   call MouseRow
   call FieldClick
-  ld a, KEY_ESCAPE
+  ld a, KEY_CLOSE
   jp c, KBHandleEditorKey
   ld a, [_module_busy] ; a module's own screen (2 is BROWSER.MOD's list: clicks are the browser's)
   dec a

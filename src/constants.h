@@ -21,10 +21,12 @@
 #define NAME_HISTORY_BLOCK DATA_BLOCK+DATA_BLOCKS//16 scratch blocks, separate from document undo
 #define SYNTAX_BLOCK       NAME_HISTORY_BLOCK+16//the open file's syntax definition (/GBCSYS/SYNTAX, fs_LoadSyntax)
 #define SYNTAX_BLOCKS      3//up to MODULE_BSS_BACKUP
-#define FIND_SEARCH        0//FIND.MOD's modes (its context's first word): EDIT > FIND, EDIT > REPLACE, F3 (the last search again), Ctrl+D
+#define FIND_SEARCH        0//FIND.MOD's modes (its context's first word): EDIT > FIND, EDIT > REPLACE, F3 (the last search again), Ctrl+D,
+//EDIT > REPLACE ALL
 #define FIND_REPLACE       1
 #define FIND_AGAIN         2
 #define FIND_NEXT          3//Ctrl+D: the next instance of the selection (none: the word at the cursor selected)
+#define FIND_REPLACE_ALL   4
 #define FIND_TOP           1//ModGoto's flags: the match's row at the top, and selected without drawing it
 #define FIND_QUIET         2
 #define COLUMN_KEYS        1//column selection (src/editor/column.c): its columns in col_a and col_c
@@ -97,7 +99,6 @@
 #define MOD_FIELD 0xFC//ModText's rows for the panel's text fields, between the text and the OSK: MOD_FIELD (the first) and MOD_FIELD + 1
 #define PANEL_FIELDS  0b00000011//ModPanel(state): the text fields' rows (1 or 2// 0 closes the panel, the screen as it was)
 #define PANEL_KEYS    0b00000100//the OSK has the pad (else the fields do: its highlight hidden, the D-pad moves in them)
-#define PANEL_REPLACE 0b00001000//the OSK's shifted return key replaces all: its icon, and Shift+Enter
 #define PANEL_OPEN    0b10000000//(panel_state: the panel is up)
 #define PANEL_ROWS    1//ModPanel's result: the fields have rows (not in SGB fullscreen: the status bar instead)
 #define PANEL_OSK     2//and the OSK is shown
@@ -105,8 +106,8 @@
 #define FIELD_RIGHT   0x9F//and the rest at the row's right edge, FIELD_RIGHT_WIDTH pixels (a field's close button)
 #define FIELD_RIGHT_WIDTH 10
 #define ICON_FIND     0x9A//the fields' icons in the variable width font: img/ui_font.png's 141, 157 and 143 (the VWF's
-#define ICON_REPLACE  0x9D//132-153 are the button icons' shading masks, so the other two move: scripts/fonts.py). The
-#define ICON_CLOSE    0x9C//replace icon is the mono font's too (the OSK's shifted return key in the replace field)
+#define ICON_REPLACE  0x9D//132-153 are the button icons' shading masks, so the other two move: scripts/fonts.py)
+#define ICON_CLOSE    0x9C
 #define HEADER_LINE TB_ROWS//tile_buffer rows of the file name and status bars
 #define STATUS_LINE (TB_ROWS + 1)
 
@@ -253,6 +254,8 @@
 #define KEY_UNDO      0x8A
 #define KEY_REDO      0x8B
 #define KEY_INFO      0x8C//Select in the file browser
+#define KEY_CLOSE     0x8E//a click on a text field's close button (src/keyboard/driver_mouse.asm): the module's CANCEL
+#define KEY_LAYOUT    0x8D//ModInput: Select showed or hid the OSK under a module's text fields, which moved: draw them again
 #define KEY_SCROLL    0x8F// the scroll bar dragged and let go: ScrollTo (src/ui/scrollbar.asm)
 #define KEY_MOUSE_ROW 0xA0// browser rows 0..15, direct selection events ($A0..$AF)
 #define KEY_F1        0x90//function keys are KEY_F1 + n - 1

@@ -273,7 +273,7 @@ static void MouseUI(const char* image, const char* symbols, const char* data, bo
         s.memory->Write(at,'f'); s.memory->Write(at+1,0x20); s.memory->Write(s.syms.at("kb_event_write"),(w+1)&15);
         Frames(s.core,60);
         Check(Byte(s,"_panel_state")&0x80,"Ctrl+F opens the find bar");
-        unsigned row=Byte(s,"_render_text_top")+Byte(s,"_tb_rows");
+        unsigned row=Byte(s,"_render_text_top")+Byte(s,"_tb_rows"); // (the click is KEY_CLOSE: CANCEL, not the menu)
         Click(s,40,row*8+2); Frames(s.core,20);
         Check(Byte(s,"_panel_state")&0x80,"a click on the find bar's text leaves it open");
         Click(s,154,row*8+2); Frames(s.core,60);
@@ -445,7 +445,7 @@ static void ScrollBarUI(const char* image, const char* symbols, const char* data
     printf("%s browser and HEXVIEW scroll bars passed\n",model); fflush(stdout);
 }
 // EDIT > FIND and REPLACE (FIND.MOD, src/editor/find.c), keys put straight in the OS's event queue: the matches
-// in turn without regard to case, wrapping, X of Y; F3 again; REPLACE's Enter and Shift+Enter (CANCEL, REPLACE
+// in turn without regard to case, wrapping, X of Y; F3 again; REPLACE's Enter and Escape's menu (CANCEL, REPLACE
 // ALL), one undo step a replacement, the file as saved; a search that finds nothing
 static void FindUI(const char* image, const char* symbols, const char* data, bool color) {
     const char* text="apple Banana\napple cherry\nAPPLE pie\n";
@@ -469,24 +469,25 @@ static void FindUI(const char* image, const char* symbols, const char* data, boo
     key(10,0,40); Check(selected(13,18) && wait("2 of 3 matches"),"Enter: the next");
     key(10,0,40); Check(selected(26,31),"and APPLE");
     key(10,0,40); Check(selected(0,5),"wrapping to the start");
-    key(27,0,60); Check(idle() && selected(0,5),"Escape leaves the match selected");
+    key(27,0,60); Check(s.lines()==" FIND| REPLACE| REPLACE ALL| CANCEL","Escape: the menu");
+    key(0x82); key(10,0,60); Check(idle() && selected(0,5),"its CANCEL (up from FIND) leaves the match selected");
     key(0x92,0,60); // F3
     Check(idle() && selected(13,18) && wait("2 of 3 matches"),"F3 finds the next one again, without the bar");
     key('h',0x20,10);
     Check(wait("apple") && wait("Replace..."),"Ctrl+H: the short selection in the find bar, the replace bar");
     key(9); type("pear"); key(10,0,40);
     Check(wait("1 replaced, 2 left"),"Enter replaces the selected match");
-    key(10,0x40,40); Check(s.lines().find("REPLACE ALL|")!=std::string::npos,"Shift+Enter asks: REPLACE ALL or CANCEL");
-    key(0x83); key(10,0,40); // CANCEL
-    key(27,0,60); Check(idle(),"Escape closes the bars");
+    key(27,0,40); Check(s.lines().find("REPLACE ALL|")!=std::string::npos,"Escape: FIND, REPLACE, REPLACE ALL, CANCEL");
+    key(0x83); key(0x83); key(10,0,60); // CANCEL (down twice from REPLACE)
+    Check(idle(),"CANCEL closes the bars");
     std::string after=saved();
     if(after!="apple Banana\npear cherry\nAPPLE pie\n") fprintf(stderr,"saved '%s'\n",after.c_str());
     Check(after=="apple Banana\npear cherry\nAPPLE pie\n","the one replacement, CANCEL none");
     key('h',0x20,10); Check(wait("Replace..."),"Ctrl+H again");
     type("apple"); key(9); type("kiwi");
-    key(10,0x40,40); key(10,0,60); // REPLACE ALL
+    key(27,0,40); key(0x83); key(10,0,60); // the menu's REPLACE ALL
     Check(wait("2 replaced"),"REPLACE ALL: the count");
-    key(27,0,60); Check(idle(),"Escape again");
+    key(27,0,40); key(0x83); key(10,0,60); Check(idle(),"CANCEL (down from REPLACE ALL)");
     after=saved();
     Check(after=="kiwi Banana\npear cherry\nkiwi pie\n","every match replaced");
     key('z',0x20,60);
@@ -498,7 +499,7 @@ static void FindUI(const char* image, const char* symbols, const char* data, boo
     key('f',0x20,10); Check(wait("Find..."),"Ctrl+F again");
     type("zzz"); key(10,0,10);
     Check(wait("No matches"),"nothing found: No matches");
-    key(27,0,60); Check(idle(),"and back to the editor");
+    key(27,0,40); key(0x82); key(10,0,60); Check(idle(),"and back to the editor");
     // Ctrl+D on "apple Banana\npear cherry\nAPPLE pie\n", the cursor inside the first word, nothing selected
     s.memory->Write(s.syms.at("_cursor"),2); s.memory->Write(s.syms.at("_cursor")+1,0); s.memory->Write(s.syms.at("_selecting"),0);
     auto next=[&](){key('d',0x20,10);return idle();};

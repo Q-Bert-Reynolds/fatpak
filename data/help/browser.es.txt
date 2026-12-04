@@ -5,13 +5,13 @@ EXPLORADOR DE ARCHIVOS
 <BTN_B> / <BTN_LEFT> carpeta superior
 Esc volver al editor
 <BTN_START> menú del explorador
-<BTN_SELECT> info del archivo
+<BTN_SELECT> / Tab info del archivo
 .tiles: tiles; binario: hex
 
 ARCHIVO > ABRIR igual que <BTN_A>
 ARCHIVO > ABRIR COMO tipo
 ARCHIVO > INFORMACIÓN detalles
-<BTN_A> en la info lo abre
+Info: <BTN_A> lo abre, <BTN_B> sale
 ARCHIVO > RENOMBRAR
 ARCHIVO > ELIMINAR archivo
 Renombrar abre el teclado

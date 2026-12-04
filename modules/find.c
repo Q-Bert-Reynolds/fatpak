@@ -1,15 +1,17 @@
-// FIND.MOD: EDIT > FIND and REPLACE, F3, Ctrl+D (src/editor/find.c). FIND and REPLACE open the panel's text fields
-// (lib/field.h) between the text and the on screen keyboard: the find bar, with the selection (if short) to start
-// with, and in REPLACE the replace bar under it; the bars come back if full screen hid them, and the OSK if there's
-// no keyboard. The D-pad or the arrows move between the keyboard and the bars, Tab between the bars; in a bar they
-// move the cursor and select (A held is Shift). The text is looked for in the text buffer from the cursor on,
-// wrapping at its end, without regard to case (ASCII and Latin-1 letters). Enter selects the next match (FIND,
-// "X of Y matches"); in REPLACE it types the replacement over it (ModType: an undo step each) and leaves the cursor
-// after it, Shift+Enter (the OSK's shifted return) replaces them all after asking. With the pad B deletes and a tap
-// of A is Enter; right from the find bar's end goes to its close button. Escape, Start, the OSK's menu key, the
-// close button (A on it, a click) close the panel: the screen as it was, the last match selected. F3 finds the last search again without the
-// panel, Ctrl+D selects the next instance of the selection (none: the word at the cursor is selected first). The
-// last texts are kept in PSRAM at FIND_BLOCK. A large document's text is its window's.
+// FIND.MOD: EDIT > FIND, REPLACE and REPLACE ALL, F3, Ctrl+D (src/editor/find.c). FIND and REPLACE open the panel's
+// text fields (lib/field.h) between the text and the on screen keyboard: the find bar, with the selection (if short)
+// to start with, and in REPLACE the replace bar under it; the bars come back if full screen hid them, and the OSK if
+// there's no keyboard or the pad opened them (Select shows or hides it). The D-pad or the arrows move between the
+// keyboard and the bars, Tab between the bars; in a bar they move the cursor and select (A held is Shift). The text
+// is looked for in the text buffer from the cursor on, wrapping at its end, without regard to case (ASCII and Latin-1
+// letters). Enter selects the next match (FIND, "X of Y matches"); in REPLACE it types the replacement over it
+// (ModType: an undo step each) and leaves the cursor after it; in REPLACE ALL (its empty bar says so) it replaces
+// them all after asking. With the pad B deletes and a tap of A is Enter; right from the find bar's end goes to its
+// close button. The status bar says Select and Start until the first result. Escape, Start or the OSK's menu key:
+// FIND, REPLACE, REPLACE ALL (each done at once if its bars are up, else they come), CANCEL. CANCEL and the close
+// button (A on it, a click) close the panel: the screen as it was, the last match selected. F3 finds the last search
+// again without the panel, Ctrl+D selects the next instance of the selection (none: the word at the cursor is
+// selected first). The last texts are kept in PSRAM at FIND_BLOCK. A large document's text is its window's.
 #include "../build/modules/sdk.h"
 #include "lib/field.h"
 #include "lib/psram.h"
@@ -21,14 +23,15 @@
 static Field fields[2]; // the find bar's, the replace bar's
 static FieldHistory history;
 static char folded[FIELD_MAX];
-static unsigned char find_length, count, active, keys, panel, on_close; // on_close: the pad on the close button
+static unsigned char find_length, count, active, keys, panel, on_close, all; // on_close: the pad on the close button,
+                                                                             // all: REPLACE ALL
 static char chunk[MODULE_SOURCE_CHUNK], probe[MODULE_SOURCE_CHUNK];
 static char line[MAX_ROW_STRIDE + 1];
 static unsigned int window; // the PSRAM window as the host had it: the text buffer's blocks are chosen by its low
                             // byte alone (src/editor/text_buffer.asm), so ModType and ModGoto need its high byte back
 static unsigned int sel_pos, sel_length; // the editor's selection, as the context or ModGoto last gave it
 static unsigned int replaced;
-static char lines[2 * BOX_STRIDE];
+static char lines[4 * BOX_STRIDE];
 
 static unsigned char Fold(unsigned char c) {
   return (c >= 'A' && c <= 'Z') || (c >= 0xC0 && c <= 0xDE && c != 0xD7) ? c + 32 : c;
@@ -157,31 +160,33 @@ static void ReplaceNext(void) {
   Status(S_REPLACED_LEFT, 2, ++replaced, n);
 }
 
-// Shift+Enter (REPLACE): REPLACE ALL or CANCEL, asked in a menu; 1 for REPLACE ALL
-static unsigned char Confirm(void) {
-  unsigned char i, key, sel = 0;
-  for (i = 0; i < 2; ++i) {
+// a menu of n strings from first, sel highlighted: the one chosen, 0xFF for B or Start (none)
+static unsigned char Choose(unsigned int first, unsigned char n, unsigned char sel) {
+  unsigned char i, key;
+  for (i = 0; i < n; ++i) {
     lines[i * BOX_STRIDE] = ' ';
-    ModString(lines + i * BOX_STRIDE + 1, S_REPLACE_ALL + i);
+    ModString(lines + i * BOX_STRIDE + 1, first + i);
   }
   while (1) {
-    ModMenu(lines, 2, sel);
+    ModMenu(lines, n, sel);
     do key = ModKey(); while (!key);
-    if (key == KEY_UP || key == KEY_DOWN) sel ^= 1;
+    if (key == KEY_UP) sel = sel ? sel - 1 : n - 1;
+    else if (key == KEY_DOWN) sel = sel + 1 < n ? sel + 1 : 0;
     else if (key == KEY_ENTER) break;
     else if (key == KEY_BACKSPACE || key == KEY_MENU) {
-      sel = 1;
+      sel = 0xFF;
       break;
     }
   }
   ModHideBox();
-  return !sel;
+  return sel;
 }
 
-// Shift+Enter (REPLACE): every match replaced, from the start, the cursor after the last
-static void ReplaceAll(void) {
+// REPLACE ALL: every match replaced, from the start, the cursor after the last (ask: Enter's, REPLACE ALL or CANCEL
+// first; the menu's REPLACE ALL was asked already)
+static void ReplaceAll(unsigned char ask) {
   unsigned int at, pos = 0, n = 0;
-  if (!Prepare() || !Confirm()) return;
+  if (!Prepare() || (ask && Choose(S_REPLACE_ALL, 2, 0))) return;
   while ((at = Search(pos, NONE)) != NONE) {
     ModGoto(at, (unsigned int)FIND_QUIET << 8 | find_length);
     Type();
@@ -226,25 +231,29 @@ static void Next(unsigned int start, unsigned int end) {
 // the bars: in their rows (the cursor in the active one), or the active one in the status bar
 static void Draw(void) {
   if (!(panel & PANEL_ROWS)) {
-    FieldDraw(MOD_STATUS, &fields[active], active ? ICON_REPLACE : ICON_FIND, active ? S_REPLACE_HINT : S_FIND_HINT,
-              FIELD_STATUS);
+    FieldDraw(MOD_STATUS, &fields[active], active ? ICON_REPLACE : ICON_FIND,
+              active ? (all ? S_REPLACE_ALL_HINT : S_REPLACE_HINT) : S_FIND_HINT, FIELD_STATUS);
     return;
   }
   FieldDraw(MOD_FIELD, &fields[0], ICON_FIND, S_FIND_HINT,
             (on_close ? FIELD_ON_CLOSE : active ? 0 : FIELD_ACTIVE) | FIELD_CLOSE);
-  if (count == 2) FieldDraw((unsigned char)(MOD_FIELD + 1), &fields[1], ICON_REPLACE, S_REPLACE_HINT, active ? FIELD_ACTIVE : 0);
+  if (count == 2)
+    FieldDraw((unsigned char)(MOD_FIELD + 1), &fields[1], ICON_REPLACE, all ? S_REPLACE_ALL_HINT : S_REPLACE_HINT,
+              active ? FIELD_ACTIVE : 0);
 }
 
-// FIND and REPLACE: the bars until they're closed
+// FIND and REPLACE: the bars until they're closed. (The history keeps both bars, whichever are up)
 static void Bars(void) {
   unsigned int event;
-  unsigned char key, mods, result, redraw = 1;
-  FieldStart(&history, fields, count, 0);
+  unsigned char key, mods, result, redraw = 1, hint = 1;
+  FieldStart(&history, fields, 2, 0);
   keys = 1; // the keyboard has the pad, if it's shown
   on_close = 0;
   while (1) {
-    panel = ModPanel(count | (keys ? PANEL_KEYS : 0) | (count == 2 ? PANEL_REPLACE : 0));
+    panel = ModPanel(count | (keys ? PANEL_KEYS : 0));
     if (!(panel & PANEL_OSK)) keys = 0;
+    if (hint && (panel & PANEL_ROWS)) Status(S_FIND_FOOTER, 0, 0, 0); // (in SGB fullscreen the bar is the status bar)
+    hint = 0;
     if (redraw) Draw();
     redraw = 0;
     event = ModInput();
@@ -255,7 +264,26 @@ static void Bars(void) {
       if ((key | 0x20) == 'z') key = mods & KB_MOD_SHIFT ? KEY_REDO : KEY_UNDO;
       else if ((key | 0x20) == 'y') key = KEY_REDO;
     }
-    if (key == KEY_ESCAPE || key == KEY_MENU) break;
+    if (key == KEY_CLOSE) break; // a click on the close button
+    if (key == KEY_ESCAPE || key == KEY_MENU) { // FIND, REPLACE, REPLACE ALL or CANCEL
+      if ((result = Choose(S_FMENU_FIND, 4, all ? 2 : count - 1)) == 3) break;
+      if (!result) { // FIND: the replace bar goes
+        count = 1;
+        all = active = 0;
+        FindNext();
+      }
+      else if (result != 0xFF) { // REPLACE or REPLACE ALL: done if the replace bar is up, else it comes
+        all = result == 2;
+        if (count == 1) count = active = 1;
+        else if (all) ReplaceAll(0);
+        else ReplaceNext();
+      }
+      continue;
+    }
+    if (key == KEY_LAYOUT) { // Select showed or hid the OSK (it has the pad if it's shown)
+      keys = 1;
+      continue;
+    }
     if (on_close) { // A (Enter) presses the close button, left or up goes back to the find bar
       if (key == KEY_ENTER) break;
       if (key == KEY_RIGHT) continue;
@@ -263,7 +291,7 @@ static void Bars(void) {
       if (key == KEY_LEFT || key == KEY_UP) continue;
     }
     if (key == KEY_UNDO || key == KEY_REDO) {
-      if ((result = FieldUndo(&history, fields, count, key == KEY_REDO)) != 0xFF) active = result;
+      if ((result = FieldUndo(&history, fields, 2, key == KEY_REDO)) != 0xFF) active = result;
     }
     else if (key == KEY_TAB) active = count - 1 - active;
     else if (key == KEY_UP) { // off the keyboard to the bar above it, or to the find bar
@@ -277,21 +305,21 @@ static void Bars(void) {
     }
     else if (key == KEY_ENTER) { // (the bars stay as they are: in the status bar, its message stays)
       if (count == 1) FindNext();
-      else if (mods & KB_MOD_SHIFT) ReplaceAll();
+      else if (all) ReplaceAll(1);
       else ReplaceNext();
       redraw = 0;
     }
     else if (key == KEY_RIGHT && mods == KB_MOD_PAD && !active && !keys && (panel & PANEL_ROWS) &&
              fields[0].caret == fields[0].length && fields[0].anchor == fields[0].caret)
       on_close = 1; // the pad right from the find bar's end: to its close button
-    else if ((result = FieldKey(&fields[active], key, mods)) == FIELD_EDITED) FieldPush(&history, fields, count, active);
+    else if ((result = FieldKey(&fields[active], key, mods)) == FIELD_EDITED) FieldPush(&history, fields, 2, active);
     else if (!result) redraw = 0;
   }
   ModPanel(0);
   Store();
 }
 
-// context: the mode (FIND_SEARCH, FIND_REPLACE, FIND_AGAIN, FIND_NEXT), the cursor, the selection's other end (the
+// context: the mode (FIND_SEARCH, FIND_REPLACE, FIND_AGAIN, FIND_NEXT, FIND_REPLACE_ALL), the cursor, the selection's other end (the
 // cursor if none)
 unsigned char ModuleMain(const unsigned int* context) {
   unsigned int cursor = context[1], other = context[2], start, end;
@@ -315,7 +343,8 @@ unsigned char ModuleMain(const unsigned int* context) {
     mode = FIND_SEARCH;
   }
   Take(start, end);
-  count = mode == FIND_REPLACE ? 2 : 1;
+  all = mode == FIND_REPLACE_ALL;
+  count = mode == FIND_SEARCH ? 1 : 2;
   Bars();
   return 0;
 }
