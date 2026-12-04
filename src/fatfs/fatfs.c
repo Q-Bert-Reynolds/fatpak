@@ -2162,17 +2162,17 @@ unsigned char fs_BackupSave(void) {
   if (f_open(&save_file, GAME_RECORD, FA_READ)) return BackupRegistry(sum);
   result = f_read(&save_file, buffer, 255, &done); f_close(&save_file);
   if (result) return result;
-  if (done < 8) return FR_INT_ERR;
+  if (done < 8) return 20; // DIAG
   if (!buffer[4]) return ld_16(buffer + 5) == sum ? FR_OK : BackupRegistry(sum);
   if (!memcmp(buffer, "GAM1", 4)) path = 5;
-  else if (!memcmp(buffer, "GAM3", 4)) { if (done < 11) return FR_INT_ERR; path = 10; rtc = buffer[7]; }
-  else if (memcmp(buffer, "GAM2", 4)) return FR_INT_ERR;
+  else if (!memcmp(buffer, "GAM3", 4)) { if (done < 11) return 21; /* DIAG */ path = 10; rtc = buffer[7]; }
+  else if (memcmp(buffer, "GAM2", 4)) return 22; // DIAG
   sectors = path == 10 ? buffer[8] | ((UINT)buffer[9] << 8) : (UINT)buffer[4] << 4;
   if (path != 5 && ld_16(buffer + 5) != sum) { backup_skipped = 1; return BackupRegistry(sum); }
   else {
     buffer[254] = 0;
     for (i = 0; i < sizeof(saved) - 1 && (saved[i] = buffer[path + i]); ++i);
-    if (i == sizeof(saved) - 1 || i < 4) return FR_INT_ERR;
+    if (i == sizeof(saved) - 1 || i < 4) return 23; // DIAG
     memcpy(bak, saved, i + 1); memcpy(bak + i - 3, "bak", 3);
     if (sectors) {
       f_unlink(bak); f_rename(saved, bak);
@@ -2251,8 +2251,8 @@ unsigned char fs_GameCopy(void) {
     check = memcmp(WINDOW + 0x134, game_header, sizeof(game_header)) != 0;
   }
   SetWindowBlock(TB_PSRAM_HIGH << 8);
-  if (check) return FR_INT_ERR; // (SD ERROR 2: the copy's header isn't the file's, apart from a failed read's 1)
-  if (game_block != game_blocks && (game_clst = get_fat(&file.obj, next)) < 2) return FR_INT_ERR;
+  if (check) return 24; // DIAG (SD ERROR 2: the copy's header isn't the file's, apart from a failed read's 1)
+  if (game_block != game_blocks && (game_clst = get_fat(&file.obj, next)) < 2) return 25; // DIAG
   return FR_OK;
 }
 
@@ -2323,7 +2323,7 @@ static FRESULT RegistryGame(const char* path) {
   if (!result) {
     result = f_read(&save_file, buffer, 512, &done); f_close(&save_file);
     if (result) return result;
-    if (done < 266 || buffer[0] != 0x34 || buffer[1] != 0x12 || ByteSum(buffer, 264) != ld_16(buffer + 264)) return FR_INT_ERR;
+    if (done < 266 || buffer[0] != 0x34 || buffer[1] != 0x12 || ByteSum(buffer, 264) != ld_16(buffer + 264)) return 26; // DIAG
   }
   else if (result == FR_NO_FILE || result == FR_NO_PATH) { buffer[0] = 0x34; buffer[1] = 0x12; buffer[2] = buffer[5] = 1; }
   else return result;
@@ -2587,7 +2587,7 @@ static FRESULT BackupRegistry(UINT sum) {
   if (result) return result;
   if (done < 266 || ld_16(buffer) != 0x1234 || ByteSum(buffer,264) != ld_16(buffer+264) || !buffer[263]) return FR_OK;
   sectors = ld_16(buffer+16); rtc = buffer[13];
-  if (sectors > 256) return FR_INT_ERR;
+  if (sectors > 256) return 27; // DIAG
   memcpy(path,SAVE_FOLDER,sizeof(SAVE_FOLDER)-1);
   for (i=0; i<208 && buffer[34+i]; ++i);
   if (!i || i >= FS_NAME_SIZE) { backup_skipped=1; return FR_OK; }
