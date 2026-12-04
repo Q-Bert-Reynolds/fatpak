@@ -16,9 +16,11 @@ require replacing beisbolgb's renderer, map runtime, GBT Player, sound driver or
 game logic with a new universal engine. Preserve their formats and behavior
 first; extract reusable tools and libraries as experience warrants.
 
-Only this planning document is introduced here. Names below are proposals, not
-installed tools or reserved module IDs. Hardware and storage limits must be
-measured in prototypes before finalizing formats and application boundaries.
+Status: plan (revised 2026-12-04). Names below are proposals, not installed
+tools or reserved module IDs. Detailed plans: [map editor](MAP_EDITOR.md),
+[metasprite animation](ANIMATION.md). Unity stays in use alongside the device:
+the editable formats are shared, not replaced (see
+[Source formats](#source-formats-and-desktop-interoperability)).
 
 ## What the reference actually builds
 
@@ -34,8 +36,8 @@ cover the reference.
 | `img/**/*.gif` | `img2rgbds.py` | Shared animation tiles, per-frame tilemaps, assembly; special `_2x` expansion |
 | Player portraits and batting/pitching animations | `roledex.py`, `asset_utils.py` after image conversion | Six player-image groups, default animation pack, player-animation pack, image constants and references |
 | `img/**/*sgb_border.png` | `sgb_border.py` through image conversion | SNES-format border tiles/map/palettes and assembly/binary wrappers |
-| `maps/*.gbmap` | Sibling Unity `gbmapeditor` | Map headers, palettes, strings, doors, chunks, object references, items, areas, tile animations and graphics references |
-| `.gbstamp`, `.gbavatar`, `.gbms` | Unity stamp/avatar/metasprite exporters | Reusable stamps, directional avatar animation references, initial sprite poses and subsequent frame changes |
+| `maps/*.gbmap` | Sibling Unity `gbmapeditor` (v2: Unity and the device, [MAP_EDITOR.md](MAP_EDITOR.md)) | Map headers, palettes, strings, doors, chunks, object references, items, areas, tile animations and graphics references |
+| `.gbstamp`, `.gbavatar`, `.gbms` | Unity stamp/avatar/metasprite exporters (`.gbms` v2: [ANIMATION.md](ANIMATION.md)) | Reusable stamps, directional avatar animation references, initial sprite poses and subsequent frame changes |
 | `music/*.mod` | `mod2gbt.py` invoking `mod2gbt.c` | GBT Player pattern/order data as `.asm` plus compact `.bin` |
 | `sfx/*.sav` and optional `.txt` names | `fxhammer.py` | Named effects, priority/channel headers, timed CH2/CH4 entries and lookup macros |
 | `roledex.csv`, `learned_moves.csv`, `taught_moves.csv` | `roledex.py` | Player stats, names/descriptions, learnsets, compatibility bits, graphics linkage and constants |
@@ -52,127 +54,111 @@ world authoring dependent on a PC.
 
 The `.gbmap`, `.gbstamp`, `.gbavatar` and `.gbms` files inspected here are RGBDS
 text, not opaque binary or JSON. `Overworld.gbmap` is about 245 KB of source
-describing about 7 KB of runtime data. A graphical editor therefore needs a
-streaming importer or a compact editable representation, rather than loading
-the assembly text into the existing 65,024-byte text buffer.
+describing about 7 KB of runtime data. An editor loads compact records into
+PSRAM, not the text into the 65,024-byte text buffer.
 
-## Division between FatPak and standalone applications
+## Modules first, standalone applications only where needed
 
-FatPak should own projects, SD access, source text, builds, diagnostics and
-durable saves. Small viewers/forms can be modules. Full visual editors and
-continuous audio playback should run as standalone `.gb`/`.gbc` applications,
-with their own display, interrupts, memory layout and banked code.
+FatPak owns projects, SD access, source text, builds, diagnostics and saves.
+Visual editors are **modules**. MAPVIEW and TILEVIEW already show the pieces
+work: a full-screen canvas through `ModBackground` on DMG, GBC, SGB at 160×144
+and SGB fullscreen; PSRAM for documents and undo; the host's menus, OSK, help and
+file access; and resuming after a menu or another module. A module is limited to
+7,424-byte pages (wide modules span several), runs one at a time, and has no
+sprite layer, so:
+
+- editors split into a main module plus panel modules loaded on demand (as
+  the text editor loads FIND and NAME);
+- persistent state lives in the module's context and PSRAM, never BSS;
+- canvases compose sprites into BG tiles and report hardware sprite limits
+  instead of showing them.
 
 | Proposed component | Form | Responsibility |
 | --- | --- | --- |
 | Project hub | Host orchestration, optional `PROJECT.MOD` UI | Asset browser, dependency status, editor launch, build/run, validation report |
-| `TILEVIEW.MOD`, `HEXVIEW.MOD` | Existing modules, extended where useful | Quick inspection of generated graphics and binary data |
+| `TILEVIEW.MOD`, `HEXVIEW.MOD` | Existing modules | Quick inspection of generated graphics and binary data |
 | `IMAGE.MOD` | Batch module(s) | PNG/GIF import/export and Game Boy graphics compilation; split codecs if needed |
-| `WORLD.MOD` | Batch module(s) | Import/export/validate maps, stamps, avatars, metasprites and animation tables |
-| `MUSIC.MOD`, `SFX.MOD` | Batch modules | MOD-to-GBT conversion and FX Hammer-to-game SFX conversion |
+| `WORLD.MOD` | Batch module(s) | v1 to v2 conversion and validation of maps, stamps, avatars and metasprites (or a PC script) |
+| `MUSIC.MOD`, `SFX.MOD` | Batch modules | Tracker and FX Hammer saves to the game's formats (tabled) |
 | `DATA.MOD`, `TEXT.MOD` | Modules, split by size | Game tables, constants, translations, charmap encoding and validation |
 | `PACK.MOD` | Batch module | Packed graphics, pointer tables, assembly wrappers and bank-size checks |
-| `PIXEL.GBC` | Standalone dual-mode application | Pixels, tiles, palettes, fonts, image compositions and SGB border workspace |
-| `ANIM.GBC` | Standalone dual-mode application | Frame/tile animation, metasprites, avatar poses and timing |
-| `WORLD.GBC` | Standalone dual-mode application | Chunked maps, stamps, collisions, doors, objects, areas and events |
-| `MUSIC.GBC` | Standalone dual-mode application | Four-channel tracker with GBT-compatible preview |
-| `SFX.GBC` | Standalone dual-mode application | FX Hammer-compatible effect editing and game-driver preview |
-| Table/translation forms | Small modules initially | Record-oriented editing of CSV sources with reference pickers and text preview |
-| `CC.MOD`, `ASM.MOD`, `LINK.MOD` | Compiler/assembler plan and ongoing work | Code compilation, assembly, placement and ROM finalization |
+| `PIXEL.MOD` | Editor module(s) | Pixels, tiles, palettes, fonts, image compositions and the SGB border workspace |
+| `ANIM.MOD` | Editor module ([ANIMATION.md](ANIMATION.md)) | Metasprite clips first; later avatars, stamp and tile animations, GIF frames |
+| `MAPVIEW.MOD` | Editor module ([MAP_EDITOR.md](MAP_EDITOR.md)) | Chunked maps, stamps, collisions, doors, objects, areas and events |
+| Table/translation forms | Small modules | Record-oriented editing of CSV sources with reference pickers and text preview |
+| `CC.MOD`, `ASM.MOD`, `LINK.MOD` | Existing | Code compilation, assembly, placement and ROM finalization |
 
-These are logical responsibilities, not a requirement for one binary per row.
-Share pixel widgets between pixel/animation/world applications and the audio
-core between music/SFX applications. Combine applications only when measured
-load time, memory and interface complexity justify it. Every standalone editor
-must create a new asset as well as open an existing one.
+Share code between editors as `modules/lib` sources (the metasprite decoder,
+the tile picker, palette widgets, the cursor/outline overlay), not as one large
+binary. Every editor creates a new asset as well as opening an existing one, and
+saves through the host's streaming write calls (temp file, commit with a
+`.bak`, abandon), which the map editor adds first.
 
-Current modules run synchronously, cannot nest, and have tight page/BSS budgets.
-Wide modules borrow editor rendering buffers and cannot host an ordinary live
-canvas or tracker screen through the existing UI path. They are suitable for
-batch conversion with progress reporting; the host runs stages sequentially
-after modules return. New file services require an ABI audit, particularly for
-wide-module writes that reach paged FatFs helpers. The initial converters can
-return PSRAM output descriptors for host-side writes.
+Audio is authored in third-party tool ROMs whose saves FatPak converts, so it
+needs converters, not editors ([Music and sound effects](#music-and-sound-effects)).
 
-## Shared application launch and save protocol
+## Standalone applications (only if needed)
 
-Implement this before five separate editors. Under the normal game launch path,
-an application must not assume it retains the OS's SD/PSRAM register access.
-Use MBC5 cartridge SRAM as an explicit exchange workspace, with FatPak staging
-input and committing returned output. A future application mode retaining SD
-access is a separate architecture project, not a prerequisite assumed here.
+This section is about FatPak's *own* editors built as separate ROMs. Running
+third-party tool ROMs (FX Hammer, a tracker) needs none of it: the game launcher
+already loads their save and backs it up to the card on return.
 
-1. FatPak saves editor state and backs up the current cartridge-RAM owner's save
-   through the existing ownership machinery. It records a pending editor session
-   on SD before changing SRAM or launching the tool.
-2. The host imports the requested asset and its dependency subset into a bounded,
-   versioned exchange package. It stages the application ROM and then prepares
-   exchange SRAM in an order that prevents ordinary game-save loading from
-   overwriting the package. The generic launch path needs an explicit tool mode.
-3. The application reads the package using normal MBC5 RAM banks and edits it.
-   Its code, immutable libraries and preview engine live in ROM; editable state
-   and recovery information live in SRAM. It has no arbitrary filesystem access.
-4. Save marks a complete result in SRAM. Return uses the established cartridge
-   menu/unlock path or a tested application-return service. A plain write to an
-   OS register followed by a jump to `WarmMain` is not an assumed public API.
-5. On warm return or next boot, FatPak recognizes the pending session before
-   treating SRAM as an ordinary game save. It validates the result, converts it
-   to project sources, commits files and updates dependency state.
+A standalone `.gbc` of ours loses the OS's SD and PSRAM access and its SGB
+fullscreen display, so it would need an exchange protocol through MBC5
+cartridge SRAM. Build it only when an editor proves it can't be a module:
 
-Specify magic/version, session ID, application and asset type, document revision,
-bounded input/output directories with offsets/lengths, status, checksums and a
-commit generation. Paths stay in the host's session record; returned descriptors
-identify authorized project assets. Reject stale sessions, unsupported versions,
-out-of-bounds lengths and partial commits. Distinguish Save, Cancel, checkpoint
-and valid-but-uncommitted recovery states. Double-buffer commit metadata and
-validate payloads; do not promise atomicity for an entire multi-bank SRAM write.
+1. FatPak saves its state and backs up the cartridge-RAM owner's save through
+   the existing ownership machinery, and records a pending session on SD.
+2. The host stages the asset and its dependencies into a bounded, versioned
+   package in SRAM, in an order that keeps game-save loading from overwriting
+   it. The launch path needs an explicit tool mode.
+3. The application edits the package through normal MBC5 RAM banks.
+4. Save marks a complete result in SRAM, then returns through the cartridge
+   menu path or a tested return service.
+5. On return or the next boot, FatPak recognizes the session before treating
+   SRAM as a game save, validates the result, writes the files and updates
+   dependency state.
 
-At most 128 KiB of cartridge RAM is a reasonable initial exchange target for
-these tools, subject to verification on the supported EverDrive hardware. Count
-headers, dependencies, undo and output against that budget. A raw 256×256 4bpp
-border consumes 32 KiB before palettes/maps; a large tracker file or world may
-need more than one session. Never reserve bank 0 blindly as a whole header bank.
-
-Use compact tiles/objects/patterns, bounded undo journals and selected chunks or
-patterns. A file larger than the workspace remains editable through explicit
-work-unit checkout: select in FatPak, edit, return/save, then load the next unit.
-Operations needing an unavailable dependency return a request to the host.
-Explain this workflow in the interface; do not silently truncate an asset.
-Both Save and Save & Continue can return briefly to FatPak to commit and relaunch.
-
-Tool sessions need their own save namespace and must be insulated from game
-cheats, automatic save-state loads and same-basename save collisions. Test power
-loss during staging, editing, return and commit, and retain a recoverable prior
-revision. Saving editor state is not saving the asset. The PNG viewer proposal
-in `IMAGE_VIEWER.md` is useful background, but its launch/return and memory sketch
-must be verified rather than copied as an implemented editor protocol.
+The package carries magic/version, session ID, asset type, revision,
+offsets/lengths, status, checksums and a double-buffered commit generation.
+Stale sessions, bad lengths and partial commits are rejected. Tool sessions are
+insulated from cheats, save-state loads and save-name collisions. Test power
+loss at every step. Plan on 128 KiB of SRAM at most until it's verified on the
+EverDrive.
 
 ## Source formats and desktop interoperability
 
-Keep original PNG/GIF, tracker MOD, FX Hammer SAV, CSV and map exports importable.
-The game must continue to consume its existing runtime formats. Initially target
+Keep original PNG/GIF, tracker MOD, FX Hammer SAV and CSV sources importable.
+The game keeps consuming its existing runtime formats. Initially target
 equivalent output for the checked-out reference, including established symbols,
-IDs, bank requirements and ordering. Make ordering explicit: filesystem directory
-enumeration is not a stable ID or tile-number assignment scheme.
+IDs, bank requirements and ordering. Make ordering explicit: directory
+enumeration is not a stable ID or tile-number scheme.
 
-For new editing, use versioned compact documents where they make the device
-practical: indexed pixel planes plus palettes; animation frame/pose records;
-chunk/object map documents. Extensions and schemas are to be decided after a
-prototype. Each logical asset has one declared source of truth. If a native
-document becomes authoritative, record that in the project; do not leave both
-its PNG and native representation competing to regenerate each other.
+Unity stays. The world and sprite formats follow one rule, set by the map
+editor:
 
-Separate editable sources, preview intermediates and generated game outputs.
-Export desktop-friendly PNG/GIF/CSV/MOD/SAV and RGBDS map text through explicit
-commands or declared build steps. Import/export must preserve semantics or
-report unsupported features. Unity scene hierarchy, prefab links and editor-only
-metadata cannot be reconstructed reliably from runtime exports; native world
-documents replace that authoring dependency. Textually preserve unknown assembly
-blocks when possible and refuse destructive graphical rewrites otherwise.
+- **One shared v2 source per asset.** It is RGBDS that the game includes
+  directly, written as one macro line per record (macros in `beisbolgb/src`
+  produce today's bytes). Unity's exporters write it, new Unity importers read
+  it, and the device editors read and write it. No file is generated from
+  another file, so nothing can go stale.
+- **Simple enough to read a line at a time.** Fixed field order, names in
+  trailing comments, symbols kept as text. A line an editor doesn't recognize
+  is kept and makes its part of the asset read-only.
+- **Byte-identical round trips.** v1 and v2 assemble the same; load/save and
+  Unity import/export reproduce v2 exactly.
+- **No silent overwrites.** A revision line raised by every save lets each
+  side refuse to overwrite a newer file.
+
+Other assets get native compact documents only where the device needs them
+(indexed pixel planes). Each asset has one declared source of
+truth recorded in the project, never two representations that regenerate each
+other. Keep editable sources, preview intermediates and generated outputs
+separate.
 
 ## Pixel, palette and font tools
 
-`PIXEL.GBC` needs a zoomed pixel grid, full-image preview, pencil/eraser, fill,
+`PIXEL.MOD` needs a zoomed pixel grid, full-image preview, pencil/eraser, fill,
 line/rectangle, selection/copy/paste, flip/rotate, tile picker and undo. Support
 multi-tile images and shared tilesets, not just individual 8×8 tiles. Fonts and
 small UI graphics use the same editor with a glyph grid and game charmap labels.
@@ -199,95 +185,62 @@ DMG. Port a bounded codec and test the actual files before promising arbitrary
 image support. Export can start with simple valid PNG encoding; JPEG/video and
 general photo editing are outside the reference requirement.
 
-## Animation and metasprite tools
+## Animation
 
-`ANIM.GBC` needs two related modes:
+`ANIM.MOD` starts with metasprites ([ANIMATION.md](ANIMATION.md)): `.gbms` v2
+holds full poses and its macros compute the runtime's deltas. Later it covers:
 
-- Image animation: duplicate/reorder frames, onion skin, timing/loop controls,
-  a shared tile budget and preview of default/player-specific batting/pitching
-  variants. Cover all eight handedness/user/opponent combinations, portrait
-  linkage and `_2x` graphics expansion used by the exporters.
-- Sprite/stamp animation: compose parts with signed coordinates, tile/attribute
-  fields, directional poses and frame timing. Export `.gbms` initial poses and
-  frame-change records, `.gbstamp` animation data, and `.gbavatar` directional
-  references matching the runtime.
+- **Avatars and stamp animations:** directional poses and `.gbavatar`/
+  `.gbstamp` references matching the runtime.
+- **Background tile animations:** linear, scroll, sine and texture types, four
+  active at once; tile, type, speed and data fields with validation. Playing a
+  GIF doesn't replace editing these tables.
+- **Image animations:** batting/pitching frames with onion skin, a shared tile
+  budget, all eight handedness/user/opponent variants, portrait linkage and the
+  `_2x` expansion the exporters do.
 
-Do not infer runtime timing from GIF delays alone: inspect the game's animation
-consumers and preserve their actual timing convention. Preview tile streaming,
-sprite count and per-scanline pressure, with a way to show expected hardware
-dropout. Warnings should identify the offending frame and scanline.
-
-Also edit background tile animations: the reference defines linear, scroll,
-sine and texture types, with a current runtime limit of four active entries.
-Expose tile target, type, speed and data/reference fields with validation;
-playing a GIF is not a substitute for editing these tables.
+Take timing from the game's consumers, not from GIF delays or Unity's preview
+rate. Report sprite count and per-line pressure with the frame and line.
 
 ## Maps, stamps, areas and events
 
-`WORLD.GBC` should model beisbolgb's chunked world rather than a single flat
-tilemap. Import the five reference maps and their shared assets through
-`WORLD.MOD`. Use the sibling
-`gbmapeditor/Assets/Scripts/Editor/GBMapEditor.cs` and related `GBMapChunk`,
-`GBStamp`, `GBAvatar` and `GBMetaSprite` classes together with the assembly
-consumers as the format specification. Audit exporters for information absent
-from the exported assembly before defining the native document.
+The map editor grows out of MAPVIEW ([MAP_EDITOR.md](MAP_EDITOR.md)): chunked
+maps with explicit links, tile and stamp fills, collision and interaction types,
+doors, text, script/item/team references, areas, and placed avatars and
+metasprites (edited in `ANIM.MOD`). Cross-map doors need a project reference
+catalog even when the destination map isn't loaded.
 
-Required editing layers and forms:
-
-- Background tiles, rectangular fills, reusable stamps and palette attributes.
-- Chunk placement/links, north/east/south/west connections, area assignment,
-  graphics banks and map palette sets.
-- Collision/interaction types: solid, water, door, text, ledge, grass, script,
-  team and item; show collision overlays independently from artwork.
-- Door destination/map/coordinates, items, text IDs, script labels and team
-  references, with pickers that catch dangling references.
-- Avatar direction/behavior and metasprite instances, including the runtime's
-  extra-data fields; tile animations and shared stamp/avatar libraries.
-
-Provide chunk-scale painting, stamp previews, copy/paste, object selection,
-undo and a world overview. Keep only the active chunk/neighbors in the exchange
-workspace, with host import/export retaining the whole world. Cross-map doors
-need a project reference catalog even when the destination map is not loaded.
-Large assembly input must be read through file/PSRAM streaming.
-
-Add a quick walk/collision preview using the same map decoder where practical.
-The actual built game remains the authority for scripts, transitions and game
-state. Event forms can set existing runtime fields; arbitrary logic still uses
-FatPak's assembly/C text editor. No new universal scripting VM is needed to
-recreate this game. Scene/title sequences likewise use existing code plus
-editable image/animation/audio references.
+The built game stays the authority for scripts, transitions and game state.
+Event fields set existing runtime values; logic is written in FatPak's
+assembly/C editor. No scripting VM is needed to recreate this game.
 
 ## Music and sound effects
 
-`MUSIC.GBC` is a tracker for the reference's GBT Player pipeline, not a generic
-sample workstation. It needs order-list/pattern editing, four channels, notes,
-instrument/volume/effect fields, copy/transpose, tempo, loop/jump controls and
-audition from a row or song position. Inspect `mod2gbt.c` for accepted effects,
-instrument mapping, note ranges and its 50-to-60-Hz speed conversion. PCM sample
-payloads in a MOD are not automatically playable Game Boy instruments.
+Status: tabled (2026-12-04). Audio is made in third-party tools and played by
+third-party code: music in a tracker with GBT Player in the game, effects in FX
+Hammer. FatPak doesn't need its own tracker or effect editor.
 
-Import/export the six reference MODs without losing unsupported metadata.
-Warn precisely about effects the game converter cannot represent; do not
-silently strip them. `MUSIC.MOD` generates GBT assembly/binary with symbolic
-pattern addresses left for assembly/linking. Preview uses the game's GBT Player
-version and tick cadence, with channel scopes/meters as optional aids. Do not
-substitute another driver's song format merely because a tracker already exists.
+Both use the workflow SFX already has: open the tool ROM (`hammered.gb` for
+effects; a Game Boy tracker such as LSDj for music), edit, save, then convert
+its save file into the game's format. On the device, the game launcher already
+does the SRAM half: it loads the tool's `.sav` into cart RAM at launch and
+backs it up to the card on return. What's missing is the conversion,
+`MUSIC.MOD`/`SFX.MOD`:
 
-`SFX.GBC` needs named effect banks, per-row duration, CH2 pitch/duty/envelope,
-CH4 noise/envelope, channel masks and priority. Preserve FX Hammer SAV contents
-outside fields being edited, plus the `.txt` name ordering. Export through the
-game's exact SFX macros/driver, including channel-disable/mute transitions.
-The current converter deliberately chains zero-tick entries within a row and
-puts a positive duration on its last entry; retain this behavior and step count.
-Its panning TODO is a compatibility issue to document, not a reason to promise
-new stereo behavior absent from the game driver.
+- **SFX:** FX Hammer `.sav` (plus the `.txt` names) to the game's macros, as
+  `fxhammer.py` does now: zero-tick entries chained within a row and a positive
+  duration on the last, channel-disable/mute transitions, priorities. Its
+  panning TODO stays a documented gap.
+- **Music:** a tracker save to a format the game's player reads. Today that's
+  MOD through `mod2gbt` to GBT Player; switching to a Game Boy tracker means
+  choosing its save format and either converting it to GBT data or changing
+  the game's player. Decide when this is picked up.
 
-Provide music-plus-SFX audition to test channel stealing, priorities and music
-restoration. Use the same playback core across the two apps or a shared audition
-ROM. Verify audio on hardware, including DMG/CGB differences. A reference to
-third-party tools such as FX Hammer does not require bundling their ROMs: native
-compatible editing is the baseline; optional external-tool launch requires the
-same proven session protocol and compatible save handling.
+Open later: running the converter on the tool's `.sav` after return (by hand
+from the browser, or automatically as a project build step), checking the
+launcher's save round trip with FX Hammer and the chosen tracker on hardware,
+and whether an audition of music plus SFX together is needed for channel
+stealing and priorities.
 
 ## Game data, dialogue and localization
 
@@ -318,7 +271,7 @@ the compiler's literal rules do not conflict with game charmap substitutions.
 
 ## SGB borders
 
-Make border mode part of `PIXEL.GBC`, with a separate export profile. The current
+Make border mode part of `PIXEL.MOD`, with a separate export profile. The current
 `sgb_border.py` expects 256×256 source images, up to 256 unique tiles and four
 16-color palettes, with a reserved transparent color/tile. Preserve its layout,
 palette allocation and emitted data conventions first. The workspace needs
@@ -341,7 +294,7 @@ with the compiler/assembler work after those interfaces settle.
 ```text
 PNG/GIF/native art -> graphics conversion -----+
 map/stamp/avatar/metasprite docs -> world ------+-> packs + RGBDS wrappers --+
-MOD / tracker docs -> GBT ----------------------+                           |
+tracker save -> GBT ----------------------------+                           |
 FX Hammer SAV + names -> game SFX --------------+                           |
 CSV + charmap -> tables/strings/headers ------------------------------------+
 constants.asm -> C header -> C compiler ------------------------------------+
@@ -381,19 +334,18 @@ without an explicit choice of test save slot.
    and desktop tool versions; record every source/output edge, symbols, ordering
    and checksums. Audit Unity exports and runtime decoders together. Import all
    reference assets, not only those presently selected by DEMO.
-2. **Prove the application loop.** A tiny editor changes one tile, saves through
-   SRAM, returns to FatPak and commits a source asset. Verify Cancel, recovery,
-   oversized workspace errors and protection of previous game saves on DMG/CGB
-   hardware before growing editor features.
+2. **Prove the editor loop.** The map editor's first milestones: a v2 format,
+   Unity both ways, the streaming write calls, and an edit saved, imported into
+   Unity and built into the game. Every later editor reuses that path.
 3. **Regenerate assets on device.** Implement converters incrementally: tables/
    text/constants, graphics and player packs, music/SFX, world formats and SGB
    borders. Each converter uses shared host/device core tests. Rebuild the
    reference with generated assets deleted from a disposable project copy.
-4. **Close visual authoring.** Ship pixel/palette/font editing, frame/metasprite
-   editing and chunked world editing. Start with existing formats, then native
-   compact documents where needed. Verify saves survive returning/reopening.
-5. **Close audio/data authoring.** Ship tracker and SFX editing with actual game
-   playback, then schema forms and translation previews. Create a song/effect/
+4. **Close visual authoring.** Ship map, metasprite and pixel/palette/font
+   editing on shared v2 or compact formats. Verify saves survive reopening
+   and a trip through Unity.
+5. **Close audio/data authoring.** Audio converters from the third-party tools'
+   saves, then schema forms and translation previews. Create a song/effect/
    player/move/team/text entry from scratch and integrate each into the game.
 6. **Build the whole game.** Integrate compiler, assembler/linker, dependency
    jobs, configuration selection and test saves. Edit `announcer.c`, regenerate

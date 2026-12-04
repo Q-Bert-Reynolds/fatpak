@@ -47,16 +47,27 @@
 - Move FatFs helpers out of ROM0.
 - Delete to trash (unless deleting from trash).
 
-# Map Viewer
+# Map Editor
 
-- SGB fullscreen: test on hardware (flicker, the HDMA switch); a SNES-side loader to remove the page round trip; the assembler's log doesn't update while a map builds.
-- 512x448: more than 383 tile pairs; horizontal scroll moves 2 px; HDMA plus ICD2 DMA can crash the first 5A22 revision.
-- Share `modules/mapview.c`'s loader with the SNES version of Beisbol.
-- Zoom levels (1/4, 1/16, 1/64) from the composed-tile cache.
-- GBC: the bars over the map use the map's palette 0, not the theme's.
-- A changed `map_stamps.gbstamp` should invalidate the cache (now needs Start > Rebuild).
-- Signs' text needs the game's charmap.
-- The menu after Start reruns the viewer (DMG redraws the map).
+Plan: [MAP_EDITOR.md](notes/MAP_EDITOR.md).
+
+- v2 map format (in `beisbolgb`): `map_format.inc` macros, one line per record, giving today's bytes; a v1 to v2 converter. All five maps assemble the same with rgbasm and on the device; measure Overworld's device build time.
+- Unity: a v2 exporter and importer (import then export is byte-identical), and a `MAP_REVISION` check so neither side overwrites a newer file.
+- Model: the editor's v2 parser and emitter in PSRAM records, tested on the PC with `HOST_TEST`; then render v2 maps from the records instead of the `ASM.MOD` cache (v1 maps keep the cache view).
+- Save: streaming write ABI calls mirroring `FileViewOpen`/`ModRead` (temp file, commit with `.bak`, abandon), plus Save As and Revert.
+- Editor shell: tile cursor, A to pick and cycle overlaps, B to run, the Select tool panel, a map-editor mode in the host's `VIEW_MENU` menu; edit state kept in `MapContext`/PSRAM.
+- First edits: tile and stamp placement and fills, move/duplicate/delete/draw order, undo/redo. Done when an edited map goes through Unity unchanged and builds into Beisbol.
+- From the viewer, still open: SGB fullscreen on hardware (flicker, the HDMA switch), a SNES-side loader, no assembler log while a map builds; 512x448: over 383 tile pairs, horizontal scroll moves 2 px, HDMA plus ICD2 DMA can crash the first 5A22 revision; GBC bars use the map's palette 0, not the theme's; the menu after Start reruns the viewer (DMG redraws the map).
+- Later: zoom (1/4, 1/16, 1/64) from the composed-tile cache; signs' text in the game's charmap; share the loader with Beisbol's SNES version.
+
+# Animation Editor
+
+Plan: [ANIMATION.md](notes/ANIMATION.md). `ANIM.MOD`, opened on a `.gbms`; the map editor places clips and opens them here.
+
+- `.gbms` v2 (in `beisbolgb`): `metasprite_format.inc` with full poses per frame, `FRAME_END` emitting the deltas; a v1 to v2 converter; both libraries assemble to the same bytes, checked by a PC decoder against `CopyMetaSpriteToOAMBuffer`.
+- Unity: v2 exporter and importer, import then export byte-identical.
+- Shared metasprite decoder in `modules/lib`, used by `ANIM.MOD` and the map editor.
+- Static pose, then frames/timeline/playback. Done when the ball's cutter clip is made on the joypad and thrown in Beisbol.
 
 # Tile Viewer
 
