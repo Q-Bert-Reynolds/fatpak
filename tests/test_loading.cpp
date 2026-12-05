@@ -346,7 +346,7 @@ static void Loading(const char* image, const char* symbols, const char* data, bo
     Check(Text(memory, box) == "Loading...", "startup uses the standard loading box");
     Check(memory->Read(syms.at("_render_box_rows")) == 3 && memory->Read(syms.at("_render_box_top")) == 7, "startup loading box is centered");
     Check(memory->Read(tiles + 19*40 + 1) == ' ', "loading text stays out of the footer");
-    Check(memory->Read(tiles + 19*40 + 32) == 127, "startup footer includes clock");
+    Check(memory->Read(tiles + 19*40 + 32) == 0x81, "startup footer includes clock");
     Check(memory->Read(syms.at("_bars")) == 1 && memory->Read(syms.at("_render_text")) == 0, "startup uses browser layout");
     Check(memory->Read(0xFF40) & 0x80, "startup feedback has LCD enabled");
     Frames(core, 600);

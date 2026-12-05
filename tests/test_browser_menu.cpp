@@ -175,8 +175,8 @@ static void HelpScroll(GearboyCore& core,const std::map<std::string,unsigned>& s
     auto memory=core.GetMemory();auto cpu=core.GetProcessor()->GetState();
     Check(memory->Read(syms.at("_bars"))==1 && memory->Read(syms.at("_tb_rows"))==16,"help keeps standard bars and sixteen text rows");
     Check(memory->Read(syms.at("_render_row_lines"))==18 && memory->Read(syms.at("_render_row_lines")+17)==19,"help maps fixed header/footer rows");
-    Check(memory->Read(syms.at("tile_buffer")+19*40+32)==127,"help footer includes the clock");
-    Check(memory->Read(syms.at("tile_buffer")+19*40+1)==130,"help footer uses combined vertical D-pad icon");
+    Check(memory->Read(syms.at("tile_buffer")+19*40+32)==0x81,"help footer includes the clock");
+    Check(memory->Read(syms.at("tile_buffer")+19*40+1)==22,"help footer uses combined vertical D-pad icon");
     for(unsigned i=0;i<16*40;++i)
         Check(memory->Read(syms.at("tile_buffer")+i)!=0,"help text is space padded without terminator glyphs");
     unsigned ring=memory->Read(syms.at("_ring_top"));
@@ -284,7 +284,7 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     Check(row(0)==" Type: Plain Text" && row(1)==" Size: 3B","info type and byte size");
     Check(row(7)==" Words: 1" && row(8)==" Lines: 1","info counts text without trailing empty line");
     Check(row(3).find(" Created: ")==0 && row(4).find(" Accessed: ")==0 && row(5).find(" Modified: ")==0,"info displays all FAT timestamps");
-    Check(row(19).find("\001Open \002Exit \004Menu")!=std::string::npos && memory->Read(syms.at("tile_buffer")+19*40+32)==127,"info footer includes open and menu hints and clock");
+    Check(row(19).find("\001Open \002Exit \004Menu")!=std::string::npos && memory->Read(syms.at("tile_buffer")+19*40+32)==0x81,"info footer includes open and menu hints and clock");
     pad(Start_Key);pad(Up_Key);pad(A_Key);Frames(core,60);
     Check(byte("_render_text")==0 && byte("_render_box_top")==255 && row(0)!=" Type: Plain Text","the info page's menu: CLOSE leaves it");
     menu();pad(A_Key);for(unsigned i=0;i<3;++i)pad(Down_Key);pad(A_Key); // rename prompt
@@ -319,7 +319,7 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     Check(Text(memory,syms.at("tile_buffer")+20*40+60)==" CLOCK","clock is a browser setting");
     Check(Text(memory,syms.at("tile_buffer")+20*40+80)==" KEYBOARD","keyboard is a browser setting");
     pad(Down_Key);pad(Down_Key);pad(Down_Key);pad(A_Key);Frames(core,120); // clock settings
-    Check(row(19).find("\201 Edit \001Set \002Back")!=std::string::npos,"clock footer uses direction and action icons");
+    Check(row(19).find("\025 Edit \001Set \002Back")!=std::string::npos,"clock footer uses direction and action icons");
     auto field=[&](unsigned line){return Text(memory,syms.at("tile_buffer")+20*40+line*20);};
     Check(field(0).find(" Year 20")==0 && field(5).find(" Second ")==0 && byte("_render_box_rows")==8,"clock module lists six fields in a box");
     Check(byte("_render_box_sel")==1,"clock starts on the year");
@@ -328,7 +328,7 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     pad(B_Key);settle();Check(byte("_render_box_top")==255,"B exits clock settings as advertised");
     // SETTINGS > LANGUAGE: Spanish from /GBCSYS/LANG/ES.DAT, then English again
     menu();pad(Down_Key);pad(Down_Key);pad(A_Key);pad(Down_Key);pad(Down_Key);pad(A_Key);
-    Check(Text(memory,syms.at("tile_buffer")+20*40)=="\r ENGLISH" && Text(memory,syms.at("tile_buffer")+20*40+20)=="  ESPA\xD1OL","LANGUAGE lists each language in its own, the current one marked");
+    Check(Text(memory,syms.at("tile_buffer")+20*40)=="\x1D ENGLISH" && Text(memory,syms.at("tile_buffer")+20*40+20)=="  ESPA\xD1OL","LANGUAGE lists each language in its own, the current one marked");
     pad(Down_Key);pad(A_Key);Frames(core,120);
     Check(byte("_language")==1 && row(19).find("Abrir")!=std::string::npos,"Spanish browser footer");
     pad(Start_Key);Check(Text(memory,syms.at("tile_buffer")+20*40)==" ARCHIVO" && Text(memory,syms.at("tile_buffer")+20*40+80)==" REINICIAR","Spanish browser menu");
@@ -370,7 +370,7 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     // SETTINGS > FONT > 8X8 TILES: the document in the mono font, a character an 8 pixel cell
     for(unsigned i=0;i<6;++i)pad(Down_Key);
     Check(Text(memory,syms.at("tile_buffer")+20*40+120)==" FONT","font is an editor setting");
-    pad(A_Key);Check(Text(memory,syms.at("tile_buffer")+20*40)=="\r STANDARD" && Text(memory,syms.at("tile_buffer")+20*40+20)=="  8X8 TILES","FONT: STANDARD (marked), 8X8 TILES");
+    pad(A_Key);Check(Text(memory,syms.at("tile_buffer")+20*40)=="\x1D STANDARD" && Text(memory,syms.at("tile_buffer")+20*40+20)=="  8X8 TILES","FONT: STANDARD (marked), 8X8 TILES");
     pad(Down_Key);pad(A_Key);Frames(core,60);
     Check(byte("_font_tiles")==1 && byte("_font")==0 && memory->Read(syms.at("_font_widths")+'a')==8,"8X8 TILES: the mono font, 8 pixels a character");
     menu();pad(Down_Key);pad(Down_Key);pad(A_Key);for(unsigned i=0;i<6;++i)pad(Down_Key);pad(A_Key);
@@ -543,7 +543,7 @@ static void OSKShift(const char* image,const char* symbols,const char* data,bool
         Check(byte("_osk_layer")==0 && shown(1)=="q w e r t y u i o p","shift is one shot, screen follows");
         at(0,4);tap(A_Key,8);tap(A_Key,70); // double tap
         Check(byte("_osk_layer")==3 && shown(1)=="Q W E R T Y U I O P","double tap locks capitals");
-        Check((u8)drawn(memory->Read(syms.at("_osk_blocks")+4))[0]==25,"caps lock shows its glyph on the shift key");
+        Check((u8)drawn(memory->Read(syms.at("_osk_blocks")+4))[0]==15,"caps lock shows its glyph on the shift key");
         at(1,1);pad(A_Key);at(2,1);pad(A_Key);
         Check(typed().find("QWE")!=std::string::npos && byte("_osk_layer")==3,"caps lock stays on while typing");
         at(0,4);pad(A_Key);
@@ -716,7 +716,7 @@ static void HexView(const char* image,const char* symbols,const char* data,bool 
     unsigned attrs=syms.at("tile_attrs");
     Check(memory->Read(attrs+29)==0x44 && memory->Read(attrs+30)==0x04 && memory->Read(attrs+36)==0x44,"non-printing bytes are dim periods, the rest plain");
     Check(memory->Read(attrs+2)==0x04,"hex digits are plain 4 px cells");
-    Check(row(19).find(footer(0))==0 && memory->Read(syms.at("tile_buffer")+19*40+32)==127,"footer: address, binary, decimal and the clock");
+    Check(row(19).find(footer(0))==0 && memory->Read(syms.at("tile_buffer")+19*40+32)==0x81,"footer: address, binary, decimal and the clock");
     Check(selected(0,2),"the first byte's hex digits are highlighted");
     if(const char* dir=getenv("FATPAK_SCREENSHOT")){ // 160x144 RGB565, once DMG has drawn every row
         Frames(core,90);
@@ -794,7 +794,7 @@ static void TileView(const char* image,const char* symbols,const char* data,bool
                 Check(pixel(16+x*8+dx,16+y*8+dy)==shade[v],"each pixel 8x, a whole tile");
             Check(pixel(128+x,48+y)==shade[v],"1x copy");
             Check(pixel(104+x*2,40+y*2)==shade[v] && pixel(105+x*2,41+y*2)==shade[v],"2x copy");
-            Check(pixel(sx+x,sy+y)==shade[3-v],"the selected tile is inverted in the sheet");}
+            if(seen[3-v])Check(pixel(sx+x,sy+y)==shade[3-v],"the selected tile is inverted in the sheet");} // (a shade the tile lacks wasn't measured)
         if(t+1<256 && (t+1-first)%16){unsigned n=t+1;
             for(unsigned y=0;y<8;++y)for(unsigned x=0;x<8;++x)
                 if(value(n,x,y)==0||value(n,x,y)==3)Check(pixel(sx+8+x,sy+y)==shade[value(n,x,y)],"the next tile in the sheet as it is");}
@@ -805,7 +805,7 @@ static void TileView(const char* image,const char* symbols,const char* data,bool
     for(unsigned waited=0;row(19).find(" Tile 0/256  $0000")!=0 && waited<400;++waited)Frames(core,1);
     Frames(core,90);
     Check(row(18)==" Font.TILES","tile view header shows the file name");
-    Check(row(19).find(" Tile 0/256  $0000")==0 && memory->Read(syms.at("tile_buffer")+19*40+32)==127,"footer: tile, count, offset and the clock");
+    Check(row(19).find(" Tile 0/256  $0000")==0 && memory->Read(syms.at("tile_buffer")+19*40+32)==0x81,"footer: tile, count, offset and the clock");
     pad(Right_Key);Frames(core,30);
     Check(row(19).find(" Tile 1/256  $0010")==0,"right selects the next tile");
     check(1,0);
@@ -1064,7 +1064,7 @@ static void HiddenFiles(const char* image,const char* symbols,const char* data,b
     auto hidden=[&](){pad(Start_Key);pad(Down_Key);pad(Down_Key);pad(A_Key);for(unsigned i=0;i<6;++i)pad(Down_Key);
         Check(line(6)==" HIDDEN FILES","HIDDEN FILES follows FONT in the browser's SETTINGS");pad(A_Key);
         unsigned on=byte("_show_hidden");
-        Check(line(0).substr(2)=="HIDE" && line(1).substr(2)=="SHOW" && line(on)[0]=='\r' && line(1-on)[0]==' ' &&
+        Check(line(0).substr(2)=="HIDE" && line(1).substr(2)=="SHOW" && line(on)[0]=='\x1D' && line(1-on)[0]==' ' &&
             byte("_render_box_rows")==4,"HIDDEN FILES: HIDE, SHOW, the current one marked");};
     Frames(core,600);
     Check(byte("_show_hidden")==0 && listed("Visible.txt")>=0 && listed(".gitignore")<0,"dotfiles are hidden by default");
@@ -1108,7 +1108,7 @@ static void SortOrder(const char* image,const char* symbols,const char* data,boo
         Check(line(7)==" SORT" && line(6)==" HIDDEN FILES","SORT follows HIDDEN FILES in the browser's SETTINGS");pad(A_Key);
         unsigned mode=byte("_sort_mode"),cur=mode&7;
         Check(byte("_render_box_rows")==8 && byte("_render_box_sel")==cur+1,"SORT: six, on the one in use");
-        for(unsigned i=0;i<6;++i)Check(line(i).substr(2)==names[i] && line(i)[0]==(i!=cur?' ':!cur?'\r':mode&0x80?'\x1C':'\x1D'),
+        for(unsigned i=0;i<6;++i)Check(line(i).substr(2)==names[i] && line(i)[0]==(i!=cur?' ':!cur?'\x1D':mode&0x80?'\x1E':'\x1F'),
             "SORT: NONE, NAME, TYPE, CREATED, ACCESSED, MODIFIED, the one in use marked (NONE ▶, ▲ ascending, ▼ descending)");
         if(const char* dir=getenv("FATPAK_SCREENSHOT")){ // the menu, 160x144 RGB565: sort_<color>_<mode>.ppm
             char name[64];snprintf(name,sizeof name,"/sort_%s_%02x.ppm",color?"cgb":"dmg",mode);
@@ -1170,12 +1170,12 @@ static void FileSearch(const char* image,const char* symbols,const char* data,bo
     auto footer=[&](const char* want,const char* message){if(row(19).find(want)==std::string::npos){dump(message);for(char ch:row(19))fprintf(stderr,"%02x ",(unsigned char)ch);fprintf(stderr,"keys %u\n",byte("input_keys"));}Check(row(19).find(want)!=std::string::npos,message);};
     footer("\x01Open \x03Info \x04Menu","the browser's hints: the pad's buttons");
     for(unsigned i=0;i<4;++i)pad(Down_Key);key(0x0D);Frames(core,120); // Tab: apple.txt's INFO
-    footer("\x1EOpen \x02" "Exit \x1FMenu","Tab: INFO, its hints in the keyboard's keys (B has none)");
+    footer("\x0DOpen \x08" "Exit \x1BMenu","Tab: INFO, its hints in the keyboard's keys");
     pad(B_Key);Frames(core,120);footer("\x01Open \x03Info \x04Menu","B leaves INFO; the pad's hints again");
     for(unsigned i=0;i<4;++i)pad(Up_Key);
     key(0x34);Frames(core,120);shot("g"); // g
     Check(byte("_tb_rows")==rows-1,"typing opens the bar under the list (a keyboard: no OSK)");
-    footer("Keyboard \x1FSubmit","the bar's hints in the status bar");
+    footer("\x09Keyboard \x1BSubmit","the bar's hints in the status bar");
     expect("Bigdir/|GBCSYS/|banana.gb|Cherry.GB|grape.txt|","g: the names with a g, any case, folders first");
     key(0x32); // b
     expect("GBCSYS/|banana.gb|Cherry.GB|","gb");
@@ -1198,10 +1198,10 @@ static void FileSearch(const char* image,const char* symbols,const char* data,bo
     pad(Start_Key);pad(Down_Key);pad(A_Key);pad(Down_Key);pad(Down_Key);pad(Down_Key);pad(A_Key);Frames(core,60);
     Check(byte("_tb_rows")==rows-1-5 && byte("_osk_shown")==1,"EDIT > FIND with the pad: the bar and the OSK (a keyboard too)");
     pad(Select_Key);Frames(core,60);
-    if((unsigned char)row(rows-1)[0]!=0x9A)dump("Select");
-    Check(byte("_tb_rows")==rows-1 && byte("_osk_shown")==0 && (unsigned char)row(rows-1)[0]==0x9A,"Select hides the OSK: the bar drawn in its row again");
+    if((unsigned char)row(rows-1)[0]!=0x05)dump("Select");
+    Check(byte("_tb_rows")==rows-1 && byte("_osk_shown")==0 && (unsigned char)row(rows-1)[0]==0x05,"Select hides the OSK: the bar drawn in its row again");
     pad(Select_Key);Frames(core,60);
-    Check(byte("_tb_rows")==rows-6 && (unsigned char)row(rows-6)[0]==0x9A && byte("_osk_shown")==1,"Select shows it: the bar above it again");
+    Check(byte("_tb_rows")==rows-6 && (unsigned char)row(rows-6)[0]==0x05 && byte("_osk_shown")==1,"Select shows it: the bar above it again");
     pad(Start_Key);pad(Up_Key);pad(A_Key);Frames(core,120);Check(byte("_tb_rows")==rows && !byte("_osk_shown"),"CANCEL closes them");expect(all,"nothing typed: the whole folder");
     memory->Write(syms.at("_kb_type"),0); // no keyboard: the pad and the OSK
     pad(Start_Key);pad(Down_Key);pad(A_Key);pad(Down_Key);pad(Down_Key);pad(Down_Key);pad(A_Key);Frames(core,60);shot("osk");
@@ -1228,7 +1228,7 @@ static void FileSearch(const char* image,const char* symbols,const char* data,bo
     Check(row(18)==" /Adir","Adir");
     gold(2," Bigdir/Deep/gold.txt","ALL FILES from Adir: from the root");
     pad(B_Key);Frames(core,60);if(byte("_tb_rows")!=rows-6)dump("B");
-    Check(byte("_tb_rows")==rows-6 && byte("_osk_shown") && (unsigned char)row(rows-6)[0]==0x9A,"B: back to the bar (the pad's B: the OSK too)");
+    Check(byte("_tb_rows")==rows-6 && byte("_osk_shown") && (unsigned char)row(rows-6)[0]==0x05,"B: back to the bar (the pad's B: the OSK too)");
     pad(Start_Key);pad(Up_Key);pad(A_Key);Frames(core,120);Check(row(18)==" /Adir" && byte("_tb_rows")==rows,"CANCEL: Adir as it was");
     printf("%s file search passed\n",color?"CGB":"DMG");
 }

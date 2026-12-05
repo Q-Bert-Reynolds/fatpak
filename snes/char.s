@@ -34,7 +34,7 @@ END = 3
 COUNT = 4
 CHARS = 5
 ATTRS = 69
-ALIGN_RIGHT = 127 ; the rest of an unstyled row against the right edge
+ALIGN_RIGHT = 129 ; constants.asm's FOOTER_MARKER: the rest of an unstyled row against the right edge
 COLUMNS = 64
 SH1 = $8000     ; BG1's map as written: 64 rows of 32 words
 SH2 = $9000     ; BG2's
@@ -65,8 +65,8 @@ OSK_RIGHT = 42  ; character and a space; 4 columns a key spread the characters a
 OSK_KEYS = 23   ; bar, 2026-11-26), about where its centre is
 OSK_SHIFT = 1
 OSK_CAPS = 3
-ICON_CAPS = 25
-ICON_SHIFT = 29
+ICON_CAPS = 15
+ICON_SHIFT = 31
 
 .segment "BSS"
 crow: .res 2    ; the row composing
@@ -790,7 +790,7 @@ Osk:
  bne @icon
  sep #$20
 .a8
- lda _osk_layer ; shift: 9 until it's pressed, then the shift arrow or caps lock
+ lda _osk_layer ; shift: 14 (△) until it's pressed, then the shift arrow or caps lock
  cmp #OSK_CAPS
  beq @caps
  cmp #OSK_SHIFT
@@ -1167,4 +1167,4 @@ Keys:
  .byte "`~-_=+[]{}", $5C, "|'", $22, $A1, $BF, $E1, $E9, $ED, $F3, $FA, $F1, $FC
  .res 17
 Bottom:
- .byte 9, ' ', '#', ' ', 31, ' ', '_', '_', '_', '_', '_', '_', '_', ' ', 15, ' ', 16, ' ', 30, ' '
+ .byte 14, ' ', '#', ' ', 27, ' ', '_', '_', '_', '_', '_', '_', '_', ' ', 11, ' ', 12, ' ', 13, ' '

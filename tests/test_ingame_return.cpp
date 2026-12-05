@@ -91,8 +91,8 @@ static void MenuClock(GearboyCore& core, const std::map<std::string,unsigned>& s
                 bool ink=memory->Read(syms.at("FontVWFGlyphs")+c*8+y)&(128>>bit);
                 unsigned pixel=ink?3:0;
                 if(c==1 || c==2) {
-                    if(memory->Read(syms.at("FontVWFGlyphs")+(132+c-1)*8+y)&(128>>bit))pixel=2;
-                    if(memory->Read(syms.at("FontVWFGlyphs")+(143+c-1)*8+y)&(128>>bit))pixel=1;
+                    if(memory->Read(syms.at("FontVWFIconMasks")+(c-1)*8+y)&(128>>bit))pixel=2;
+                    if(memory->Read(syms.at("FontVWFIconMasks")+(11+c-1)*8+y)&(128>>bit))pixel=1;
                 }
                 hint_pixels[y][hint_x+bit]=pixel;
             }

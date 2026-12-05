@@ -73,20 +73,20 @@
 #define ATTR_WIDTH_MASK 0x0F
 #define ATTR_STYLE_SHIFT 4
 #define HEX_DIGIT_MASK 0x0F
-#define CHAR_ALIGN_RIGHT 127
+#define CHAR_ALIGN_RIGHT 129 /* constants.asm's FOOTER_MARKER */
 #define ALIGN_RIGHT_EDGE 252
-#define ICON_BASIC_FIRST 1
-#define ICON_BASIC_LAST 8
-#define ICON_EXTRA_FIRST 129
-#define ICON_EXTRA_LAST 131
-#define ICON_EXTRA_BIAS 121 /* Extra codes map to atlas icons 8..10. */
-#define ICON_SHIFT 29
-#define ICON_UNSHIFTED 9 /* shift before it's pressed */
-#define ICON_MENU 31
-#define ICON_UNDO 15
-#define ICON_REDO 16
-#define ICON_ENTER 30
-#define ICON_CAPS 25
+#define ICON_BASIC_FIRST 1 /* A, B, SELECT, START: atlas icons 0..3 (scripts/fonts.py's BUTTON_ICONS) */
+#define ICON_BASIC_LAST 4
+#define ICON_EXTRA_FIRST 17 /* the directions: atlas icons 4..10 */
+#define ICON_EXTRA_LAST 23
+#define ICON_EXTRA_BIAS 13
+#define ICON_SHIFT 31
+#define ICON_UNSHIFTED 14 /* shift before it's pressed */
+#define ICON_MENU 27
+#define ICON_UNDO 11
+#define ICON_REDO 12
+#define ICON_ENTER 13
+#define ICON_CAPS 15
 
 #define EVENT_BYTES 3
 #define QUEUE_MASK (SGBFS_INPUT_QUEUE - 1)

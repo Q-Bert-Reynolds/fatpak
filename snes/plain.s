@@ -66,14 +66,14 @@ _DrawPlainTiles:
  lda ($E4),y
  and #255
  beq @validated
- cmp #9
- bcc @reject
- cmp #127
- beq @reject
- cmp #129
+ cmp #5
+ bcc @reject ; the button icons (1-4, 17-23) and FOOTER_MARKER (129)
+ cmp #17
  bcc @validated
- cmp #132
+ cmp #24
  bcc @reject
+ cmp #129
+ beq @reject
 @validated:
  inx
  txa

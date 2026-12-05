@@ -124,8 +124,8 @@ DEF render_accent EQUS "win_buffer";GBC: pixels of accent ink (win_buffer is onl
 
 FIXED "Icon Renderer"
 
-;A = icon index 0..10, C = character. Use the normal compositing planes:
-;ink = occupied pixels, dim = color 2, accent = color 1. No palette changes.
+;A = icon index 0..10 (scripts/fonts.py's BUTTON_ICONS), C = character. Use the normal compositing planes:
+;ink = occupied pixels, dim = color 2, accent = color 1 (FontVWFIconMasks). No palette changes.
 RenderIcon:
   push af
   ld l, c
@@ -140,13 +140,12 @@ RenderIcon:
   ld d, HIGH(render_bitmap)
   call RenderGlyphPlane
   pop af
-  add a, 132
   ld l, a
   ld h, 0
   add hl, hl
   add hl, hl
   add hl, hl
-  ld de, FontVWFGlyphs
+  ld de, FontVWFIconMasks
   add hl, de
   ld b, h
   ld c, l
@@ -2321,13 +2320,12 @@ RenderGlyph:
   jr nz, .oneBit
   ld a, c
   dec a
-  cp a, 8
-  jr c, .icon
-  ld a, c
-  sub a, 129
-  cp a, 3
+  cp a, 4
+  jr c, .icon;A, B, SELECT, START (1-4)
+  sub a, 16
+  cp a, 7
   jr nc, .oneBit
-  add a, 8
+  add a, 4;the directions (17-23)
 .icon
   call RenderIcon
   jp .advance

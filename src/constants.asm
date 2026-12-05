@@ -96,7 +96,7 @@ DEF THEME_SAVE_AS   EQU 3;the same, a name asked for first
 DEF THEME_TILES     EQU $80;ModTiles' row | THEME_TILES: TB_COLS GBC palette numbers follow the tiles
 DEF TB_CLIP_SIZE EQU ($2000-TB_CLIP_OFFSET)
 DEF UNDO_SIZE    EQU (TB_BANK_SIZE*UNDO_BANKS)
-DEF FOOTER_MARKER EQU $7F;private clock alignment marker, separate from button icons
+DEF FOOTER_MARKER EQU $81;private clock alignment marker, blank (scripts/fonts.py's MARKERS)
 DEF TB_COLS   EQU 20;tiles per row
 DEF TB_ROWS   EQU 18
 DEF SGB_ATTR_PAIRS EQU TB_ROWS/2;SGB at 160x144: a pair of rows an attribute packet (src/sgb/attributes.asm)
@@ -120,12 +120,12 @@ DEF PANEL_KEYS    EQU %00000100;the OSK has the pad (else the fields do: its hig
 DEF PANEL_OPEN    EQU %10000000;(panel_state: the panel is up)
 DEF PANEL_ROWS    EQU 1;ModPanel's result: the fields have rows (not in SGB fullscreen: the status bar instead)
 DEF PANEL_OSK     EQU 2;and the OSK is shown
-DEF FIELD_DIM     EQU $9E;in a row's text (not a text row's): what follows is in dim ink (a field's hint)
-DEF FIELD_RIGHT   EQU $9F;and the rest at the row's right edge, FIELD_RIGHT_WIDTH pixels (a field's close button)
+DEF FIELD_DIM     EQU $8D;in a row's text (not a text row's): what follows is in dim ink (a field's hint)
+DEF FIELD_RIGHT   EQU $8F;and the rest at the row's right edge, FIELD_RIGHT_WIDTH pixels (a field's close button)
 DEF FIELD_RIGHT_WIDTH EQU 10
-DEF ICON_FIND     EQU $9A;the fields' icons in the variable width font: img/ui_font.png's 141, 157 and 143 (the VWF's
-DEF ICON_REPLACE  EQU $9D;132-153 are the button icons' shading masks, so the other two move: scripts/fonts.py)
-DEF ICON_CLOSE    EQU $9C
+DEF ICON_FIND     EQU 5;the fields' icons (img/ui_font.png, charmap.asm's ␅, , ⮾)
+DEF ICON_REPLACE  EQU 26
+DEF ICON_CLOSE    EQU 24
 DEF HEADER_LINE EQU TB_ROWS;tile_buffer rows of the file name and status bars
 DEF STATUS_LINE EQU (TB_ROWS + 1)
 

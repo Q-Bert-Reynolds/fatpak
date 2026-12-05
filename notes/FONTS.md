@@ -30,14 +30,19 @@ The text fonts (all but ui_font.png) are only used for typable ASCII and Latin-1
 127-159 are ignored: the VWF's are ui_font.png's tiles (its rows are menus and bars too), the other fonts'
 are blank.
 
-img/ui_font.png is 256 tiles. Tile index matches the character code:
-- 0-31: UI glyphs (box drawing, arrows, etc.)
-- 32-126: ASCII
-- 160-255: Latin-1 (ISO-8859-1), only the accented characters used by translations so far
-- "\n" in engine strings is 128
-- the text fields' find, replace and close icons are ui_font.png's 141, 157 and 143. In the VWF (1bpp) 132-153
-  are the button icons' shading masks, so find and close are copied to 154 and 156 there; replace is 157 in
-  both fonts (the OSK's shifted return key in the mono font). In the VWF 158 and 159 are row markers
-  (`FIELD_DIM`, `FIELD_RIGHT`), blank with no width
-- a menu's marks ▶ ▲ ▼ (13, 29, 28) are a space wide in the VWF and draw over the space after them, so a
+img/ui_font.png is 256 tiles. Tile index matches the character code, and `src/charmap.asm` names them all:
+- 0-31: UI glyphs, each near the control code it stands for where there is one (8 ⌫ backspace, 9 ⭾ tab,
+  13 ↵ return, 24 ⮾ cancel/close, 26 replace for substitute, 27 ≡ menu for escape); 10, 16 and 25 are the
+  scroll bar, mouse pointer and text cursor sprites' pictures (the pointer's and scroll bar's tiles come
+  from here, the cursor's is drawn in code)
+- 32-126: ASCII, 127 ⌦ delete
+- 128-159: Windows-1252's characters; 129, 141, 143, 144 and 157 are free
+- 160-255: Latin-1 (ISO-8859-1)
+- the pad's buttons (1-4 A, B, SELECT, START; 17-23 right, left, up, down, left or right, up or down, any
+  direction) keep all four shades: an occupancy glyph and, after the VWF's widths, two shading masks each
+  (`FontVWFIconMasks`, `scripts/fonts.py`'s `BUTTON_ICONS`)
+- the text fields' find, replace and close icons are 5, 26 and 24 (`ICON_FIND`, `ICON_REPLACE`, `ICON_CLOSE`)
+- 129, 141 and 143 are a row's markers (`FOOTER_MARKER`, `FIELD_DIM`, `FIELD_RIGHT`), blank; in the VWF
+  `FIELD_DIM` and `FIELD_RIGHT` have no width
+- a menu's marks ▶ ▼ ▲ (29, 30, 31) are a space wide in the VWF and draw over the space after them, so a
   marked line ("▶ text") and the others ("  text") line up in every font

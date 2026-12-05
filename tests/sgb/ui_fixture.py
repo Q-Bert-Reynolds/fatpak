@@ -15,7 +15,7 @@ def command(op,body):return wire.command(op,body)
 def box():return command(6,bytes((99,57,0,10,7)))+b''.join(command(7,bytes((i,1,len(s)))+s) for i,s in enumerate((b'',b' FILE',b' EDIT',b' SETTINGS',b' HELP',b' CLOSE',b'')))+command(8,b'\x03')
 
 def pages():
-    footer=b'READY'+b'\x7f'*10+b'12:34pm  '
+    footer=b'READY'+b'\x81'*10+b'12:34pm  '
     vectors=[b'',box(),command(8,b'\x02'),command(6,bytes(5)),
         command(4,bytes((1,26,3,5)))+command(10,bytes((0,12))),
         command(4,bytes((1,26,3,0))),command(4,bytes((1,26,3,5))),

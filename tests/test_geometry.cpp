@@ -166,7 +166,7 @@ static void Geometry(const char* image,const char* symbols,const char* data,bool
     for(unsigned i=0;i<64;++i)memory->Write(row+i,' ');
     call("_FooterCompose",row);
     row=rowRead(27);
-    Check(memory->Read(row+56)==127 && memory->Read(row+57)==memory->Read(syms.at("_footer_time")),"wide clock uses final eight cells");
+    Check(memory->Read(row+56)==0x81 && memory->Read(row+57)==memory->Read(syms.at("_footer_time")),"wide clock uses final eight cells");
     set("_tb_rows",28);
     // Distinct row contents and attributes expose wrong strides in either copy direction.
     for(unsigned r=0;r<28;++r){row=rowWrite(r);for(unsigned c=0;c<64;++c){memory->Write(row+c,r+32);memory->Write(row+64+c,r);}}

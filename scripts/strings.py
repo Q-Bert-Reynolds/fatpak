@@ -75,7 +75,7 @@ def encode(text, tags):
 
 
 def widths():
-    return db_bytes(str(ROOT / 'img/fonts/font_vwf.asm'), 'FontVWFWidths')
+    return db_bytes(str(ROOT / 'img/fonts/font_vwf.asm'), 'FontVWFWidths', 'FontVWFIconMasks')
 
 
 def check(key, kind, language, data, english, vwf):

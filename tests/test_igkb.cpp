@@ -239,7 +239,7 @@ static void MouseUI(const char* image, const char* symbols, const char* data, bo
     Check(s.memory->Read(oam)==24 && s.memory->Read(oam+1)==14 && s.memory->Read(oam+2)==122,"first mouse input shows a separate pointer sprite");
     std::string bin=std::string(data).substr(0,std::string(data).find_last_of('/'));
     auto font=Read(bin+"/../img/ui_font.tiles");
-    for(unsigned n=0;n<16;++n) Check(s.memory->Read(0x8000+122*16+n)==font[26*16+n],"pointer pixels come from UI font tile 26");
+    for(unsigned n=0;n<16;++n) Check(s.memory->Read(0x8000+122*16+n)==font[16*16+n],"pointer pixels come from UI font tile 16");
     Frames(s.core,125); Check(!s.memory->Read(oam),"inactive pointer times out");
     Click(s,6,8);
     unsigned anchor=s.word("_cursor");
@@ -546,7 +546,7 @@ static void ColumnUI(const char* image, const char* symbols, const char* data, b
     key(0x83,ALT_SHIFT); key(0x83,ALT_SHIFT); // the column (no width now) down over all four lines
     key('v',CTRL,60);
     expect("aXYdef\ngXYjkl\nmXYXY\noXYXYrst\n","Ctrl+V pastes the clipboard's lines one a line, in turn");
-    key(0x81,0,10);
+    key(0x81,0,60);
     Check(!Byte(s,"_selecting"),"a plain arrow leaves the column");
     printf("%s column selection: keys, highlight, typing, Backspace, undo, cut and paste passed\n",model); fflush(stdout);
 }

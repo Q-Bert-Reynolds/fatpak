@@ -425,7 +425,7 @@ IGKBMouseNavigate:
   ret
 
 IGKBPointerTile:
-  INCBIN "img/ui_font.tiles", 26*16, 16
+  INCBIN "img/ui_font.tiles", 16*16, 16
 
 ; A = a pointer y: its screen row (8 lines a row; 4 in fullscreen's 512x448 text, whose y is the row * 4)
 MouseRow:

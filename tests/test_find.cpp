@@ -88,7 +88,7 @@ struct Find {
 };
 
 static std::string Bar(const char* icon, const char* text, bool close) {
-    return std::string(icon) + " " + text + (close ? "\x9F\x9C" : "");
+    return std::string(icon) + " " + text + (close ? "\x8F\x18" : "");
 }
 
 static void Keyboard(const char* image, const char* symbols, const char* data, bool color) {
@@ -98,12 +98,12 @@ static void Keyboard(const char* image, const char* symbols, const char* data, b
     f.with(0x14, 0x2B); // Ctrl+F
     if (f.byte("_tb_rows") != 15) f.dump();
     Check(f.byte("_tb_rows") == 15 && f.byte("_panel_state") == (0x80 | 1), "Ctrl+F: the find bar takes a row above the footer");
-    Check(f.row(15) == Bar("\x9A", "\x9E" "Find...", true), "the find bar: its icon, the hint in dim ink, the close button");
+    Check(f.row(15) == Bar("\x05", "\x8D" "Find...", true), "the find bar: its icon, the hint in dim ink, the close button");
     Check(f.byte("_field_caret") == 16, "the cursor in the find bar");
-    Check(f.row(19).find("\x03Keyboard \x1FSubmit") != std::string::npos, "the footer: Select and Start (the keyboard's Escape)");
+    Check(f.row(19).find("\x09Keyboard \x1BSubmit") != std::string::npos, "the footer: Select and Start (the keyboard's Escape)");
     f.shot(color ? "cgb_hint" : "dmg_hint");
     f.key(0x21); f.key(0x1C); f.key(0x2C); // c a t
-    Check(f.row(15) == Bar("\x9A", "cat", true), "typed: the text replaces the hint");
+    Check(f.row(15) == Bar("\x05", "cat", true), "typed: the text replaces the hint");
     f.key(0x5A); // Enter
     Check(f.byte("_selecting") && f.word("_anchor") == 4 && f.word("_cursor") == 7, "Enter selects the first match");
     if (f.row(19).find("1 of 4 matches") == std::string::npos) f.dump();
@@ -112,11 +112,11 @@ static void Keyboard(const char* image, const char* symbols, const char* data, b
     f.key(0x5A);
     Check(f.word("_anchor") == 12 && f.row(19).find("2 of 4 matches") != std::string::npos, "Enter again: the next, 2 of 4");
     f.key(0x66); // Backspace
-    Check(f.row(15) == Bar("\x9A", "ca", true), "Backspace in the bar");
+    Check(f.row(15) == Bar("\x05", "ca", true), "Backspace in the bar");
     f.with(0x14, 0x1A); // Ctrl+Z
-    Check(f.row(15) == Bar("\x9A", "cat", true), "Ctrl+Z undoes the bar's edit");
+    Check(f.row(15) == Bar("\x05", "cat", true), "Ctrl+Z undoes the bar's edit");
     f.with(0x14, 0x35); // Ctrl+Y
-    Check(f.row(15) == Bar("\x9A", "ca", true), "Ctrl+Y redoes it");
+    Check(f.row(15) == Bar("\x05", "ca", true), "Ctrl+Y redoes it");
     f.key(0x76); // Escape
     Check(f.byte("_render_box_rows") == 6 && f.byte("_render_box_sel") == 1, "Escape: FIND, REPLACE, REPLACE ALL, CANCEL, on FIND");
     f.key(0x75, true); f.key(0x5A); // up to CANCEL
@@ -127,12 +127,12 @@ static void Keyboard(const char* image, const char* symbols, const char* data, b
     Check(!f.byte("_bars_on") && f.byte("_tb_rows") == 18, "F11 hides the bars");
     f.with(0x14, 0x33); // Ctrl+H
     Check(f.byte("_bars_on") && f.byte("_tb_rows") == 14, "Ctrl+H: the bars back, two field rows");
-    Check(f.row(14) == Bar("\x9A", "cat", true) && f.row(15) == Bar("\x9D", "\x9E" "Replace...", false), "the selection in the find bar, the replace bar's hint");
+    Check(f.row(14) == Bar("\x05", "cat", true) && f.row(15) == Bar("\x1A", "\x8D" "Replace...", false), "the selection in the find bar, the replace bar's hint");
     f.shot(color ? "cgb_replace" : "dmg_replace");
     f.key(0x0D); // Tab
     Check(f.byte("_field_caret") == 16, "Tab: the cursor in the replace bar");
     f.key(0x23); f.key(0x44); f.key(0x34); // d o g
-    Check(f.row(15) == Bar("\x9D", "dog", false), "typed in the replace bar");
+    Check(f.row(15) == Bar("\x1A", "dog", false), "typed in the replace bar");
     f.key(0x5A); // Enter: the selected match replaced
     if (f.row(19).find("1 replaced, 3 left") == std::string::npos) f.dump();
     Check(f.row(19).find("1 replaced, 3 left") != std::string::npos, "Enter replaces the selected match");
@@ -150,7 +150,7 @@ static void Keyboard(const char* image, const char* symbols, const char* data, b
     f.pad(Start_Key); f.pad(Down_Key); f.pad(A_Key); // EDIT
     for (unsigned i = 0; i < 8; ++i) f.pad(Down_Key);
     f.pad(A_Key); Frames(f.core, 60); // REPLACE ALL, with the pad: the OSK too
-    const std::string find = Bar("\x9A", "\x9E" "Find...", true), all = Bar("\x9D", "\x9E" "Replace All", false);
+    const std::string find = Bar("\x05", "\x8D" "Find...", true), all = Bar("\x1A", "\x8D" "Replace All", false);
     if (f.row(10) != all) f.dump();
     Check(f.byte("_osk_shown") && f.row(9) == find && f.row(10) == all,
           "EDIT > REPLACE ALL with the pad: the OSK, the empty replace bar says Replace All");
@@ -175,13 +175,13 @@ static void Pad(const char* image, const char* symbols, const char* data, bool c
     for (unsigned i = 0; i < 6; ++i) f.pad(Down_Key);
     f.pad(A_Key); Frames(f.core, 60); // FIND
     Check(f.byte("_osk_shown") && f.byte("_tb_rows") == 10, "without a keyboard the OSK comes up under the find bar");
-    Check(f.row(10) == Bar("\x9A", "\x9E" "Find...", true), "the find bar above the keyboard");
-    Check(f.row(15)[0] == 9, "shift shows the unshifted icon");
+    Check(f.row(10) == Bar("\x05", "\x8D" "Find...", true), "the find bar above the keyboard");
+    Check(f.row(15)[0] == 14, "shift shows the unshifted icon");
     f.shot(color ? "cgb_pad" : "dmg_pad");
     // z: the OSK's fourth row, first key (it starts on 1)
     for (unsigned i = 0; i < 3; ++i) f.pad(Down_Key);
     f.pad(A_Key);
-    Check(f.row(10) == Bar("\x9A", "z", true), "A types the OSK's key into the bar");
+    Check(f.row(10) == Bar("\x05", "z", true), "A types the OSK's key into the bar");
     for (unsigned i = 0; i < 3; ++i) f.pad(Up_Key);
     Check(f.byte("_panel_state") & 4, "the keyboard keeps the pad on its top row");
     f.pad(Up_Key);
@@ -198,7 +198,7 @@ static void Pad(const char* image, const char* symbols, const char* data, bool c
     Check(f.byte("_selecting") && f.row(19).find("1 of 3 matches") != std::string::npos, "a tap of A in the bar finds the next match");
     f.pad(Right_Key); // z|
     f.pad(B_Key);
-    Check(f.row(10) == Bar("\x9A", "\x9E" "Find...", true), "B deletes in the bar");
+    Check(f.row(10) == Bar("\x05", "\x8D" "Find...", true), "B deletes in the bar");
     f.pad(Right_Key);
     Check(f.byte("_field_sel") == 11 && f.memory->Read(f.syms.at("_field_sel") + 1) == 12 && !f.byte("_field_caret"),
           "right from the bar's end: its close button highlighted, no cursor");

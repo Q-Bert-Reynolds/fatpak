@@ -97,9 +97,9 @@ static void Format(const char* image,const char* symbols) {
         Check(Time(memory,syms.at("_footer_time"))==expected[n],"12-hour format, midnight, noon and lowercase suffix");
         for(unsigned i=0;i<40;++i) memory->Write(0xC300+i,'W');
         Call(core,syms.at("_FooterCompose"),0xC300);
-        Check(memory->Read(0xC320)==127,"right-alignment marker");
+        Check(memory->Read(0xC320)==0x81,"right-alignment marker");
         unsigned width=0;
-        for(unsigned i=0;i<32 && memory->Read(0xC300+i)!=127;++i)
+        for(unsigned i=0;i<32 && memory->Read(0xC300+i)!=0x81;++i)
             width+=memory->Read(syms.at("FontVWFWidths")+memory->Read(0xC300+i));
         Check(width<=111,"footer messages leave room for the clock");
         for(unsigned i=0;expected[n][i];++i)
@@ -159,18 +159,18 @@ mkdir((root+"/GBCSYS/MODULES").c_str(),0700);Write(root+"/GBCSYS/MODULES/BROWSER
     GearboyCore core;core.Init();core.SetEverdriveFolder(folder);Check(core.LoadROM(image,!color),"footer UI OS");
     auto memory=core.GetMemory();auto syms=Symbols(symbols);Frames(core,500);
     unsigned line=syms.at("tile_buffer")+19*40;
-    Check(memory->Read(line+32)==127,"browser has a footer clock");
+    Check(memory->Read(line+32)==0x81,"browser has a footer clock");
     const std::string hints=" \001Open \003Info \004Menu";
     for(unsigned i=0;i<hints.size();++i)Check(memory->Read(line+i)==u8(hints[i]),"browser footer shows gamepad action icons");
     u8 action_pixels[8][112]={};unsigned x=1;
     for(unsigned char c : hints) {
-        int icon=c>=1 && c<=8 ? c-1 : c>=129 && c<=131 ? c-121 : -1;
+        int icon=c>=1 && c<=4 ? c-1 : c>=17 && c<=23 ? c-13 : -1;
         for(unsigned y=0;y<8;++y)for(unsigned bit=0;bit<8 && x+bit<112;++bit) {
             bool ink=memory->Read(syms.at("FontVWFGlyphs")+c*8+y)&(128>>bit);
             unsigned pixel=ink?3:0;
             if(icon>=0) {
-                if(memory->Read(syms.at("FontVWFGlyphs")+(132+icon)*8+y)&(128>>bit))pixel=2;
-                if(memory->Read(syms.at("FontVWFGlyphs")+(143+icon)*8+y)&(128>>bit))pixel=1;
+                if(memory->Read(syms.at("FontVWFIconMasks")+icon*8+y)&(128>>bit))pixel=2;
+                if(memory->Read(syms.at("FontVWFIconMasks")+(11+icon)*8+y)&(128>>bit))pixel=1;
             }
             action_pixels[y][x+bit]=pixel;
         }

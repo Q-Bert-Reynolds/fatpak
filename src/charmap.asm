@@ -1,81 +1,48 @@
 NEWCHARMAP latin1
 
-;SDCC converts unicode to ascii for you and breaks the charmap
-;As a workaround translate.py replaces unicode chars with <strings>: 
-charmap "<dots>", 10
-charmap "<ball>", 11
-charmap "<arrow left>", 12
-charmap "<arrow right>", 13
-charmap "<arrow right off>", 14
-charmap "<top left>", 17
-charmap "<top right>", 18
-charmap "<bottom left>", 19
-charmap "<bottom right>", 20
-charmap "<_>", 21
-charmap "<|>", 22
-charmap "<base empty>", 23
-charmap "<base occupied>", 24
-charmap "<K>", 27
-charmap "<down arrow>", 28
-charmap "<up arrow>", 29
-charmap "<return>", 30
-charmap "<+>", 31
-charmap "<i`>", 237
-charmap "<u:>", 252
-charmap "<u`>", 250
-charmap "<o`>", 243
-charmap "<a`>", 225
-charmap "<!>", 161
-charmap "<?>", 191
-charmap "<n~>", 241
-charmap "<e`>", 233
-
-;ui tiles not covered by ASCII tabe
 charmap "<BTN_A>", 1
 charmap "<BTN_B>", 2
 charmap "<BTN_SELECT>", 3
 charmap "<BTN_START>", 4
-charmap "<BTN_RIGHT>", 5
-charmap "<BTN_LEFT>", 6
-charmap "<BTN_UP>", 7
-charmap "<BTN_DOWN>", 8
-charmap "<BTN_LR>", 129 ; left OR right
-charmap "<BTN_UD>", 130 ; up OR down
-charmap "<BTN_DPAD>", 131 ; all four directions
-charmap "◌", 10 ; dotted circle
-charmap "○", 11 ; baseball
-charmap "◀", 12
-charmap "▶", 13
-charmap "▷", 14
-charmap "↶", 15 ;undo
-charmap "↷", 16 ;redo
-charmap "┌", 17
-charmap "┐", 18
-charmap "└", 19
-charmap "┘", 20
-charmap "─", 21
-charmap "│", 22
-charmap "◇", 23
-charmap "◆", 24
-charmap "⇪", 25 ;caps lock (on screen keyboard)
-charmap "<BA>", 26
-charmap "ꓘ", 27
-charmap "▼", 28 ;bottom of the inning
-charmap "▲", 29 ;top of the inning
-charmap "↵", 30 ;end/return
-charmap "≡", 31 ;menu
-charmap "í", 237
-charmap "ü", 252
-charmap "ú", 250
-charmap "ó", 243
-charmap "á", 225
-charmap "¡", 161
-charmap "¿", 191
-charmap "ñ", 241
-charmap "é", 233
-charmap "\n", 128
+charmap "<BTN_RIGHT>", 17
+charmap "<BTN_LEFT>", 18
+charmap "<BTN_UP>", 19
+charmap "<BTN_DOWN>", 20
+charmap "<BTN_LR>", 21 ; left or right
+charmap "<BTN_UD>", 22 ; up or down
+charmap "<BTN_DPAD>", 23 ; any direction
 
-; Standard printable ASCII characters that RGBDS 0.8 no longer provides for us
+charmap "Ⓐ", 1 ;A button
+charmap "Ⓑ", 2 ;B button
+charmap "⊏", 3 ;Select button
+charmap "⊐", 4 ;Start button
+charmap "␅", 5  ;enquiry, search, find
+charmap "", 6  ;acknowledge, checkmark
+charmap "", 7  ;bell, alert
+charmap "⌫", 8  ;backspace
+charmap "⭾", 9  ;tab
+charmap "\n",10 ;new line, scroll bar sprite
+charmap "↶", 11 ;undo
+charmap "↷", 12 ;redo
+charmap "↵", 13 ;return
+charmap "△", 14 ;unshifted
+charmap "⇪", 15 ;shift lock
+;16, mouse pointer sprite
+charmap "→", 17 ;DPad right
+charmap "←", 18 ;DPad left
+charmap "↑", 19 ;DPad up
+charmap "↓", 20 ;DPad down
+charmap "⭤", 21 ;DPad left or right
+charmap "⭥", 22 ;DPad up or down
+charmap "✜", 23 ;DPad any direction
+charmap "⮾", 24 ;cancel, close
+;25, text cursor sprite
+charmap "", 26 ;substitute, replace
+charmap "≡", 27 ;menu
+charmap "◀", 28
+charmap "▶", 29
+charmap "▼", 30
+charmap "▲", 31
 charmap " ", 32
 charmap "!", 33
 charmap "\"", 34
@@ -171,3 +138,132 @@ charmap "\{", 123
 charmap "|", 124
 charmap "\}", 125
 charmap "~", 126
+charmap "⌦", 127
+charmap "€", 128
+;129, unused
+charmap "‚", 130
+charmap "ƒ", 131
+charmap "„", 132
+charmap "…", 133
+charmap "†", 134
+charmap "‡", 135
+charmap "ˆ", 136
+charmap "‰", 137
+charmap "Š", 138
+charmap "‹", 139
+charmap "Œ", 140
+;141, unused
+charmap "Ž", 142
+;143, unused
+;144, unused
+charmap "‘", 145
+charmap "’", 146
+charmap "“", 147
+charmap "”", 148
+charmap "•", 149
+charmap "–", 150
+charmap "—", 151
+charmap "˜", 152
+charmap "™", 153
+charmap "š", 154
+charmap "›", 155
+charmap "œ", 156
+;157, unused
+charmap "ž", 158
+charmap "Ÿ", 159
+;160, non-breaking space
+charmap "¡", 161
+charmap "¢", 162
+charmap "£", 163
+charmap "¤", 164
+charmap "¥", 165
+charmap "¦", 166
+charmap "§", 167
+charmap "¨", 168
+charmap "©", 169
+charmap "ª", 170
+charmap "«", 171
+charmap "¬", 172
+;173, soft hyphen
+charmap "®", 174
+charmap "¯", 175
+charmap "°", 176
+charmap "±", 177
+charmap "²", 178
+charmap "³", 179
+charmap "´", 180
+charmap "µ", 181
+charmap "¶", 182
+charmap "·", 183
+charmap "¸", 184
+charmap "¹", 185
+charmap "º", 186
+charmap "»", 187
+charmap "¼", 188
+charmap "½", 189
+charmap "¾", 190
+charmap "¿", 191
+charmap "À", 192
+charmap "Á", 193
+charmap "Â", 194
+charmap "Ã", 195
+charmap "Ä", 196
+charmap "Å", 197
+charmap "Æ", 198
+charmap "Ç", 199
+charmap "È", 200
+charmap "É", 201
+charmap "Ê", 202
+charmap "Ë", 203
+charmap "Ì", 204
+charmap "Í", 205
+charmap "Î", 206
+charmap "Ï", 207
+charmap "Ð", 208
+charmap "Ñ", 209
+charmap "Ò", 210
+charmap "Ó", 211
+charmap "Ô", 212
+charmap "Õ", 213
+charmap "Ö", 214
+charmap "×", 215
+charmap "Ø", 216
+charmap "Ù", 217
+charmap "Ú", 218
+charmap "Û", 219
+charmap "Ü", 220
+charmap "Ý", 221
+charmap "Þ", 222
+charmap "ß", 223
+charmap "à", 224
+charmap "á", 225
+charmap "â", 226
+charmap "ã", 227
+charmap "ä", 228
+charmap "å", 229
+charmap "æ", 230
+charmap "ç", 231
+charmap "è", 232
+charmap "é", 233
+charmap "ê", 234
+charmap "ë", 235
+charmap "ì", 236
+charmap "í", 237
+charmap "î", 238
+charmap "ï", 239
+charmap "ð", 240
+charmap "ñ", 241
+charmap "ò", 242
+charmap "ó", 243
+charmap "ô", 244
+charmap "õ", 245
+charmap "ö", 246
+charmap "÷", 247
+charmap "ø", 248
+charmap "ù", 249
+charmap "ú", 250
+charmap "û", 251
+charmap "ü", 252
+charmap "ý", 253
+charmap "þ", 254
+charmap "ÿ", 255

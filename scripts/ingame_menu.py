@@ -18,7 +18,7 @@ LABELS = ('INGAME_RESUME', 'INGAME_SAVE', 'INGAME_LOAD', 'INGAME_RETURN')
 def font():
   source = 'img/fonts/font_vwf.asm'
   glyphs = db_bytes(source, 'FontVWFGlyphs', 'FontVWFWidths')
-  widths = db_bytes(source, 'FontVWFWidths')
+  widths = db_bytes(source, 'FontVWFWidths', 'FontVWFIconMasks')
   assert len(glyphs) == 256 * 8 and len(widths) == 256
   return glyphs, widths
 

@@ -53,7 +53,7 @@ _DrawGlyphs:
  lda ($E4),y
  and #255
  sta $1148 ; character
- cmp #127
+ cmp #129 ; FOOTER_MARKER
  bne @ordinary
  lda $1144
  bne @ordinary
@@ -134,14 +134,14 @@ _DrawGlyphs:
  bne @draw
  lda $1148
  beq @draw
- cmp #9
- bcc @smallIcon
- cmp #129
+ cmp #5
+ bcc @smallIcon ; A, B, SELECT, START (1-4): icons 0-3
+ cmp #17
  bcc @draw
- cmp #132
+ cmp #24
  bcs @draw
  sec
- sbc #121
+ sbc #13 ; the directions (17-23): icons 4-10
  bra @icon
 @smallIcon:
  dec
@@ -187,7 +187,7 @@ _DrawGlyphs:
  tay
  lda ($E4),y
  and #255
- cmp #127
+ cmp #129 ; FOOTER_MARKER
  bne @clockStart
  inc $1140
  lda $1140

@@ -21,7 +21,7 @@ FRAMES=[[0,0,0,0xFF,0,0,0,0],[0x10]*8,[0,0,0,0x1F,0x10,0x10,0x10,0x10],[0,0,0,0x
         [0x10,0x10,0x10,0x1F,0,0,0,0],[0x10,0x10,0x10,0xF0,0,0,0,0]]
 KEYS=[b'1234567890qwertyuiopasdfghjkl;zxcvbnm,./',b'!@#$%^&*()QWERTYUIOPASDFGHJKL:ZXCVBNM<>?',
       b'`~-_=+[]{}\\|\'"\xa1\xbf\xe1\xe9\xed\xf3\xfa\xf1\xfc'.ljust(40,b'\0')]
-BOTTOM=bytes([29,32,35,32,31,32]+[95]*7+[32,15,32,16,32,30,32])
+BOTTOM=bytes([14,32,35,32,27,32]+[95]*7+[32,11,32,12,32,13,32]) # △ # ≡ space ↶ ↷ ↵ (snes/char.s)
 
 class Model:
     """What the pages built: the kernel's state for the reference"""
@@ -82,7 +82,7 @@ def pages_and_models():
     m=Model()
     add(wire.SGBFS_CMD_TEXT,b'\1');text[0]=1
     add(wire.SGBFS_CMD_LAYOUT,bytes([1,54,3,0]));m.bars=3
-    m.bar=[b' FILE  EDIT  notes/SGB_HIRES_TEXT.md\x7f12:34',b' Ln 5, Col 11\x7f\x7fUTF-8 ']
+    m.bar=[b' FILE  EDIT  notes/SGB_HIRES_TEXT.md\x8112:34',b' Ln 5, Col 11\x81\x81UTF-8 ']
     for i,b in enumerate(m.bar):add(wire.SGBFS_CMD_BAR,bytes([i,0,len(b)])+b)
     samples=[
         styled('int main(void) { return printf("%d\\n", 42); } // the answer',
@@ -95,7 +95,7 @@ def pages_and_models():
         if y%9==4:
             chars=f'{y:2} plain {"x"*40}'.encode();attrs=bytes([4]*len(chars));flags=0
         elif y%9==7:
-            chars=b'README.md\x7f   12,345 bytes  ';attrs=bytes([4]*len(chars));flags=0 # trailing spaces dropped
+            chars=b'README.md\x81   12,345 bytes  ';attrs=bytes([4]*len(chars));flags=0 # trailing spaces dropped
         elif y==20:
             chars=bytes(range(32,96));attrs=bytes([4]*64);flags=0 # a full row of 64
         else:
@@ -111,7 +111,7 @@ def pages_and_models():
     # a box, the OSK, busy and progress
     add(wire.SGBFS_CMD_LAYOUT,bytes([1,47,3,5]));m.osk=1
     m.box=(64,128,12,6);add(wire.SGBFS_CMD_BOX,struct.pack('<BHBB',*m.box))
-    m.lines=[b' Open file ',b'notes/SGB.md',b'notes/SGB_HIRES_TEXT.md',b'README.md\x7fsize',b'TODO.md',b'']
+    m.lines=[b' Open file ',b'notes/SGB.md',b'notes/SGB_HIRES_TEXT.md',b'README.md\x81size',b'TODO.md',b'']
     for i,b in enumerate(m.lines):add(wire.SGBFS_CMD_BOX_LINE,bytes([i,1,len(b)])+b)
     m.hi=2;add(wire.SGBFS_CMD_BOX_HI,b'\2')
     m.layer,m.key=1,23;add(wire.SGBFS_CMD_OSK,bytes([1,23]))
@@ -154,8 +154,8 @@ def put(cg,cc,chars,attrs,flags,x,end,cls):
     i,n=0,len(chars)
     while i<n and x<end:
         c=chars[i]
-        if not flags and c==127:
-            while i+1<n and chars[i+1]==127:i+=1
+        if not flags and c==129:
+            while i+1<n and chars[i+1]==129:i+=1
             k=n
             while k>i+1 and chars[k-1]==32:k-=1
             x=max(x,end-(k-i-1));i+=1;continue
@@ -191,7 +191,7 @@ def compose(m,r):
                         if keys[k*10+i]:cg[23+2*i]=keys[k*10+i]
                 else:
                     for j in range(19):cg[23+j]=BOTTOM[j]
-                    if m.layer==3:cg[23]=25
+                    if m.layer in (1,3):cg[23]=31 if m.layer==1 else 15 # ▲ shift, ⇪ caps
                 if m.key!=255 and m.key//10==k:
                     cc[23+2*(m.key%10)]=SELECTED
     if m.box:

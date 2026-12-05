@@ -119,7 +119,7 @@ int main(int n,char** v){
     printf("clicked row %u: selected '%s'\n",target,selected().c_str());
     Check(selected().find("long.txt")!=std::string::npos,"a click selects the row under the pointer");
     settings(8); // RESOLUTION: all three on an SGB, whatever the font
-    Check(box().find("|  160x144|\r 256x224|  512x448|")!=std::string::npos,"RESOLUTION: 160x144, 256x224 (marked), 512x448");
+    Check(box().find("|  160x144|\x1D 256x224|  512x448|")!=std::string::npos,"RESOLUTION: 160x144, 256x224 (marked), 512x448");
     key(0x83);key(10); // (from 256x224's place)
     // (the rows drawn again, the selection's with its name: until then keys would act on a highlight not yet shown)
     unsigned waited=wait(3000,[&]{return model.text && model.textRows==54 && selected().find_first_not_of(' ')!=std::string::npos;});
@@ -240,7 +240,7 @@ int main(int n,char** v){
     Frames(core,120);
     Check(model.mapMode==1 && !model.text,"the map at 256x224");
     settings(8);
-    Check(box().find("|  160x144|\r 256x224|  512x448|")!=std::string::npos,"RESOLUTION in a map: all three");
+    Check(box().find("|  160x144|\x1D 256x224|  512x448|")!=std::string::npos,"RESOLUTION in a map: all three");
     key(0x83);key(10);
     wait(3000,[&]{return model.mapMode==(1|SGBFS_MAP_HIRES);});
     Check(model.mapMode==(1|SGBFS_MAP_HIRES) && !model.text && rows()==28,"512x448 in the map: the map now, the text waits");

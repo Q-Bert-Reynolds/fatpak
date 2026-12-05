@@ -5,7 +5,7 @@
 ;
 ;C functions (src/editor/osk.h)
 ;   OSKShow                     a = show, the highlight goes back on [_osk_x], [_osk_y]
-;   OSKDraw                     a = layer (shift shows its state: 9, ▲ or ⇪), e = first tile_buffer row
+;   OSKDraw                     a = layer (shift shows its state: △, ▲ or ⇪), e = first tile_buffer row
 ;   OSKSelect                   a = x, e = y, moves the highlight sprite
 ;   OSKGetKey                   a = layer, e = key index, returns char in a (0 = no key)
 
@@ -28,7 +28,7 @@ OSKLayouts:
 .lower   DB "1234567890qwertyuiopasdfghjkl;zxcvbnm,./"
 .shift   DB "!@#$%^&*()QWERTYUIOPASDFGHJKL:ZXCVBNM<>?"
 .symbols DB "`~-_=+[]\{\}\\|'\"¡¿áéíóúñü",0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-OSKBottomRow: DB 9, " # ≡ _______ ↶ ↷ ↵ ";shift (9 until it's pressed: OSKDraw), the space bar ends under m, not in the gap after it
+OSKBottomRow: DB "△ # ≡ _______ ↶ ↷ ↵ ";shift (△ until it's pressed: OSKDraw), the space bar ends under m, not in the gap after it
 ASSERT @ - OSKBottomRow == SCRN_X_B
 
 _OSKShow::;a = show, hides or shows the highlight

@@ -1,7 +1,8 @@
 """Converts 128x128 font PNGs (16x16 glyphs of 8x8, indexed by character code) for the editor's
 row renderer: 8 bytes of 1bpp glyph rows per character and a width table.
 Dark pixels (palette index 0 or 1) are drawn, everything else is background.
-Button icons retain all four indexed shades as occupancy and shading masks.
+Button icons (BUTTON_ICONS) retain all four indexed shades: an occupancy glyph and, after the VWF's widths,
+two shading masks each (FontVWFIconMasks: render.asm's RenderIcon).
 
 img/ui_font.png            -> img/fonts/font_mono.asm, every glyph 8 pixels wide
 img/fonts/fixed_font.png   -> img/fonts/font_fixed.asm, every glyph 4 pixels wide (left 4 pixels of the cell)
@@ -33,12 +34,15 @@ EMPTY_WIDTH = 4
 UI_CODES = tuple(range(32)) + tuple(range(127, 160))
 # A menu's marks (src/app/dialogs.c's Choose): ▶, ▼, ▲ as wide as a space in the VWF, drawn over the space after
 # them, so "▶ text" lines up with "  text" in every font
-MENU_MARKS = (13, 28, 29)
-# The text fields' icons (src/ui/panel.c, modules/lib/field.c; constants.asm's ICON_FIND, ICON_REPLACE, ICON_CLOSE)
-# are img/ui_font.png's 141, 157 and 143, 1bpp in the VWF. Its 132-153 hold the button icons' shading masks, so
-# the find and close icons move to 154 and 156 there; FIELD_DIM and FIELD_RIGHT are a row's markers: no width
-FIELD_ICONS = {154: 141, 156: 143}
-FIELD_MARKERS = (158, 159)
+MENU_MARKS = (29, 30, 31)
+# The pad's buttons, drawn in img/ui_font.png's four shades (src/ui/icons.h, charmap.asm's <BTN_*>): A, B, SELECT,
+# START, then right, left, up, down, left or right, up or down, any direction. Their order is the masks' and the SNES
+# icon sheet's (snes/glyphs.s, snes/kernel.c)
+BUTTON_ICONS = (1, 2, 3, 4, 17, 18, 19, 20, 21, 22, 23)
+# A row's markers (constants.asm's FOOTER_MARKER, FIELD_DIM, FIELD_RIGHT), img/ui_font.png's unused 129, 141, 143:
+# blank, and FIELD_DIM and FIELD_RIGHT no width in the VWF
+MARKERS = (129, 141, 143)
+FIELD_MARKERS = (141, 143)
 
 STYLED = [ # png, asm, label
   ("img/fonts/heading1_font.png", "img/fonts/font_h1.asm", "FontH1"),
@@ -79,16 +83,10 @@ def glyph_rows(img, code):
 
 
 def button_pixels():
-  """2bpp palette indices, in the same dark-to-light order as img2rgbds.py."""
+  """2bpp palette indices, in the same dark-to-light order as img2rgbds.py, in BUTTON_ICONS' order."""
   with Image.open("img/ui_font.png") as image:
-    icons = {code: [[3 - image.getpixel(((code % 16) * 8 + x, (code // 16) * 8 + y)) % 4
-                     for x in range(8)] for y in range(8)] for code in range(1, 9)}
-  for code, parts in {129: (5, 6), 130: (7, 8), 131: (5, 6, 7, 8)}.items():
-    icons[code] = [[0] * 8 for _ in range(8)]
-    for part in parts:
-      icons[code] = [[a | b for a, b in zip(row, source)]
-                     for row, source in zip(icons[code], icons[part])]
-  return icons
+    return {code: [[3 - image.getpixel(((code % 16) * 8 + x, (code // 16) * 8 + y)) % 4
+                    for x in range(8)] for y in range(8)] for code in BUTTON_ICONS}
 
 
 def icon_mask(pixels, include):
@@ -127,37 +125,13 @@ def font_glyphs(png, fixed_width):
     widths.append(width)
   # Icons preserve all four source shades. Ordinary characters remain 1bpp.
   if png in ("img/ui_font.png", "img/fonts/vwf_font.png"):
-    icons = button_pixels()
-    for index, (code, pixels) in enumerate(icons.items()):
+    for code, pixels in button_pixels().items():
       glyphs[code] = icon_mask(pixels, lambda color: color != 0)
       widths[code] = 8 if fixed_width else 9
-      if not fixed_width:
-        # Unused C1 control slots hold the two shading masks. Together with
-        # the occupancy glyph these retain each original 2bpp color index.
-        glyphs[132 + index] = icon_mask(pixels, lambda color: color == 2)
-        glyphs[143 + index] = icon_mask(pixels, lambda color: color == 1)
-  if png in ("img/ui_font.png", "img/fonts/vwf_font.png"):
-    with Image.open("img/ui_font.png") as ui:
-      for code, tile in FIELD_ICONS.items():
-        if fixed_width:
-          continue
-        rows = glyph_rows(ui, tile)
-        if not fixed_width:
-          used = 0
-          for row in rows:
-            used |= row
-          left = 0
-          while not used & (0x80 >> left):
-            left += 1
-          rows = [(row << left) & 0xFF for row in rows]
-          right = 7
-          while not (used << left) & (0x80 >> right):
-            right -= 1
-          widths[code] = right + 2
-        glyphs[code] = rows
+    for code in MARKERS:
+      glyphs[code] = [0] * 8
     if not fixed_width:
       for code in FIELD_MARKERS:
-        glyphs[code] = [0] * 8
         widths[code] = 0
   if not fixed_width:
     for code in MENU_MARKS:
@@ -178,7 +152,15 @@ def write_if_changed(path, text):
   print(f'Wrote "{path}".')
 
 
-def write_asm(png, asm, label, glyphs, widths=None):
+def icon_masks():
+  """each button icon's pixels of colour 2 (dim), then each one's of colour 1 (accent), in BUTTON_ICONS' order:
+  with the occupancy glyph they give back each pixel's 2bpp colour"""
+  icons = button_pixels().values()
+  return ([icon_mask(pixels, lambda color: color == 2) for pixels in icons]
+          + [icon_mask(pixels, lambda color: color == 1) for pixels in icons])
+
+
+def write_asm(png, asm, label, glyphs, widths=None, masks=None):
   lines = [f"; generated by fonts.py from {png}\n", f"{label}Glyphs:\n"]
   for code, rows in enumerate(glyphs):
     lines.append("  DB " + ",".join(f"${row:02X}" for row in rows) + f" ;{code}\n")
@@ -186,12 +168,17 @@ def write_asm(png, asm, label, glyphs, widths=None):
     lines.append(f"{label}Widths:\n")
     for i in range(0, 256, 16):
       lines.append("  DB " + ",".join(str(w) for w in widths[i:i + 16]) + "\n")
+  if masks:
+    lines.append(f"{label}IconMasks: ;BUTTON_ICONS' colour 2 pixels, then their colour 1 pixels\n")
+    for index, rows in enumerate(masks):
+      code = BUTTON_ICONS[index % len(BUTTON_ICONS)]
+      lines.append("  DB " + ",".join(f"${row:02X}" for row in rows) + f" ;{code}\n")
   write_if_changed(asm, "".join(lines))
 
 
 def convert(png, asm, label, fixed_width):
   glyphs, widths = font_glyphs(png, fixed_width)
-  write_asm(png, asm, label, glyphs, widths)
+  write_asm(png, asm, label, glyphs, widths, icon_masks() if png == "img/fonts/vwf_font.png" else None)
 
 
 def stretch(row, columns):

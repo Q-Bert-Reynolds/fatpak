@@ -12,7 +12,7 @@
 
 # Pad, keyboard and the find bars
 
-- Hints follow the last input (`input_keys`, `FooterCompose`): A shows ⏎ and Start ≡ after a key, but Select (Tab) and B (Backspace) keep the pad's icons: the VWF has no free UI slot for a Tab or Backspace glyph (`img/ui_font.png`'s 129 and 144 are blank but the VWF uses them). With a keyboard the find bars' footer still says `<SELECT>Keyboard`.
+- Hints follow the last input (`input_keys`, `FooterCompose`): after a key A shows ↵, B ⌫, Select ⭾ and Start ≡. The find bars' footer then reads "⭾Keyboard ≡Submit", but Tab switches between the find and replace fields there and Escape opens the bars' menu.
 - Test on hardware: the footer's icons flipping, Tab for INFO and B leaving it, Select moving the find/replace bars, the pad opening FIND with the OSK, the close button's ink (DMG, GBC, SGB), the bars' menus.
 
 # Text Editor

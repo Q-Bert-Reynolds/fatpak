@@ -182,7 +182,6 @@ undo or unsaved large-file edits.
   - `_GSINIT` never runs: initialize globals in code (WRAM is zeroed).
   - `_mullong`/`_divulong` are in `src/fatfs/lib/runtime.c`; `memcpy`,
     `memset`, `memcmp`, `strchr` in `fatfs.asm`. Avoid 16-bit `*`/`/` elsewhere.
-  - String literals go through the charmap (`"\n"` is 128); use `'\n'` (10).
 - **SDCC pitfalls:** always build with the Makefile's
   `--no-peep --peep-file peephole.def` (plain output stores through a stale
   `hl`). SDCC also clobbered `hl` reading a `signed char` global (see
@@ -420,12 +419,13 @@ resident VWF glyphs with fixed spacing where needed. Base VWF widths remain
 resident; bold widths come from the data file and headings/code use constant
 width IDs. Without external data, shifts are computed and bold uses base widths.
 
-Button icons are codes 1-8 in `ui_font.png` (129-131 are composed D-pad
-glyphs), copied into both the VWF (9 px advance) and mono font. They keep their
-four shades: an occupancy glyph plus two shading masks stored in VWF slots
-132-153, composited by `RenderIcon` into the ink/dim/accent planes. `ui/icons.h`
-and the `<BTN_*>` charmap entries name them; `data_file.py` expands those in
-help. The footer clock marker is `$7F`.
+Button icons are codes 1-4 (A, B, SELECT, START) and 17-23 (the D-pad's
+directions and their combinations) in `ui_font.png`, copied into both the VWF
+(9 px advance) and mono font. They keep their four shades: an occupancy glyph
+plus two shading masks in `FontVWFIconMasks` (after the VWF's widths),
+composited by `RenderIcon` into the ink/dim/accent planes. `ui/icons.h` and the
+`<BTN_*>` charmap entries name them; `data_file.py` expands those in help. The
+footer clock marker is `$81` (`FOOTER_MARKER`, the SNES kernel's `ALIGN_RIGHT`).
 
 ### On-screen keyboard (`src/editor/osk.asm`)
 

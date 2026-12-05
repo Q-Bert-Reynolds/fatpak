@@ -82,7 +82,7 @@
 #define THEME_SAVE_AS   3//the same, a name asked for first
 #define THEME_TILES     0x80//ModTiles' row | THEME_TILES: TB_COLS GBC palette numbers follow the tiles
 #define UNDO_SIZE    (TB_BANK_SIZE*UNDO_BANKS)
-#define FOOTER_MARKER 0x7F//private clock alignment marker, separate from button icons
+#define FOOTER_MARKER 0x81//private clock alignment marker, blank (scripts/fonts.py's MARKERS)
 #define TB_COLS   20//tiles per row
 #define TB_ROWS   18
 #define TB_WIDTH  TB_COLS*8//pixels per row
@@ -102,12 +102,12 @@
 #define PANEL_OPEN    0b10000000//(panel_state: the panel is up)
 #define PANEL_ROWS    1//ModPanel's result: the fields have rows (not in SGB fullscreen: the status bar instead)
 #define PANEL_OSK     2//and the OSK is shown
-#define FIELD_DIM     0x9E//in a row's text (not a text row's): what follows is in dim ink (a field's hint)
-#define FIELD_RIGHT   0x9F//and the rest at the row's right edge, FIELD_RIGHT_WIDTH pixels (a field's close button)
+#define FIELD_DIM     0x8D//in a row's text (not a text row's): what follows is in dim ink (a field's hint)
+#define FIELD_RIGHT   0x8F//and the rest at the row's right edge, FIELD_RIGHT_WIDTH pixels (a field's close button)
 #define FIELD_RIGHT_WIDTH 10
-#define ICON_FIND     0x9A//the fields' icons in the variable width font: img/ui_font.png's 141, 157 and 143 (the VWF's
-#define ICON_REPLACE  0x9D//132-153 are the button icons' shading masks, so the other two move: scripts/fonts.py)
-#define ICON_CLOSE    0x9C
+#define ICON_FIND     5//the fields' icons (img/ui_font.png, charmap.asm's ␅, , ⮾)
+#define ICON_REPLACE  26
+#define ICON_CLOSE    24
 #define HEADER_LINE TB_ROWS//tile_buffer rows of the file name and status bars
 #define STATUS_LINE (TB_ROWS + 1)
 
