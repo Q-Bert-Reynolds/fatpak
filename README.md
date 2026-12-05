@@ -45,8 +45,8 @@ info (B goes back) and START opens the menu (rename, cut, copy, paste, find, set
 hints show the pad's buttons or, after a key, the keyboard's. EDIT > FIND, or typing a letter on a keyboard,
 filters the list as you type to the names with the text in them (any case; the on-screen keyboard comes up if the
 pad opened it, SELECT hides it). Enter keeps the filter (the footer shows it) until B or another folder; START
-(Escape) in the find bar offers DIRECTORY (the same), RECURSIVE or ALL FILES (every folder under this one, or on
-the card: a list of the matches with their paths, A goes to one) and CANCEL. Text files open in
+(the Menu or Super key) in the find bar offers DIRECTORY (the same), RECURSIVE or ALL FILES (every folder under this
+one, or on the card: a list of the matches with their paths, A goes to one) and CANCEL, which Escape does at once. Text files open in
 the editor, `.gb` and `.gbc` files launch, `.tiles`, `.tile` and `.2bpp` files open in the tile viewer, `.gbmap` maps in the map viewer (the
 D-pad scrolls, B held runs, the header and footer say where you are, START opens its menu: Rebuild, Full screen, Close; in SGB fullscreen the SNES draws it at 256x224, or 512x448 with the menu's Hi-res) and other binary files in the hex viewer. The viewers are read only; B goes back (from a map, its menu's Close). On a keyboard, Escape is START everywhere.
 
@@ -73,8 +73,8 @@ created, accessed or modified date (folders first); choosing the one in use agai
 the SGB's BIOS mode, 256x224 in fullscreen, and 512x448 too in the map viewer.
 
 A PS/2 keyboard works like a PC's: arrows, home/end, page up/down, Ctrl to move by word,
-Shift to select, and Ctrl+Z/Y/X/C/V/A/S/O/N. Ctrl+F and Ctrl+H open the find and replace bars (Escape there: FIND,
-REPLACE, REPLACE ALL, CANCEL; EDIT > REPLACE ALL starts in that mode). Escape opens the menu, F1 shows help, F5 runs,
+Shift to select, and Ctrl+Z/Y/X/C/V/A/S/O/N. Ctrl+F and Ctrl+H open the find and replace bars (the Menu or Super key
+there: FIND, REPLACE, REPLACE ALL, CANCEL; Escape closes them; EDIT > REPLACE ALL starts in that mode). Escape opens the menu, F1 shows help, F5 runs,
 F7 builds, F11 toggles full screen, Alt+Z toggles line wrap.
 
 **Games.** The game's save is kept in `/GBCSYS/SAVE/` like the stock EverDrive OS. The cartridge's

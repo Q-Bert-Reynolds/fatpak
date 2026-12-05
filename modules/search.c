@@ -244,7 +244,7 @@ static void Draw(void) {
 
 unsigned char ModuleMain(BrowseContext* context) {
   unsigned int event;
-  unsigned char key, mods, result, keep = 0, listed = 0, shown, hint = 1;
+  unsigned char key, mods, result, keep = 0, listed = 0, shown, hint = 1; // hint: PANEL_INPUT_KEYS or 0 as shown, 1 to draw
   c = context;
   total = c->counts[0];
   Window(SORT_META);
@@ -266,11 +266,11 @@ unsigned char ModuleMain(BrowseContext* context) {
       List();
       listed = 1;
     }
-    if (hint && (panel & PANEL_ROWS)) { // (in SGB fullscreen the bar is the status bar)
-      ModString(line, S_FIND_FOOTER);
+    if ((panel & PANEL_ROWS) && hint != (panel & PANEL_INPUT_KEYS)) { // the pad's or the keyboard's
+      hint = panel & PANEL_INPUT_KEYS; // (in SGB fullscreen the bar is the status bar)
+      ModString(line, hint ? S_FIND_KEYS_FOOTER : S_FIND_FOOTER);
       ModText(MOD_STATUS, 1, line);
     }
-    hint = 0;
     Draw();
     do event = ModInput(); while (!(key = (unsigned char)event));
     mods = event >> 8;
@@ -278,8 +278,8 @@ unsigned char ModuleMain(BrowseContext* context) {
       if ((key | 0x20) == 'z') key = mods & KB_MOD_SHIFT ? KEY_REDO : KEY_UNDO;
       else if ((key | 0x20) == 'y') key = KEY_REDO;
     }
-    if (key == KEY_CLOSE) break; // a click on the close button
-    if (key == KEY_ESCAPE || key == KEY_MENU) { // DIRECTORY, RECURSIVE, ALL FILES or CANCEL
+    if (key == KEY_CLOSE || key == KEY_ESCAPE) break; // a click on the close button, or Escape: CANCEL
+    if (key == KEY_MENU) { // (Start, Menu, Super) DIRECTORY, RECURSIVE, ALL FILES or CANCEL
       if ((result = Choose(S_SEARCH_DIRECTORY, 4, 0)) == 0xFF) continue;
       if (result == 1 || result == 2) { // RECURSIVE, ALL FILES: the matches' list, then the bar again unless one's chosen
         result = Walk(result == 2) && Results();

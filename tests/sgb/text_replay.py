@@ -21,7 +21,7 @@ FRAMES=[[0,0,0,0xFF,0,0,0,0],[0x10]*8,[0,0,0,0x1F,0x10,0x10,0x10,0x10],[0,0,0,0x
         [0x10,0x10,0x10,0x1F,0,0,0,0],[0x10,0x10,0x10,0xF0,0,0,0,0]]
 KEYS=[b'1234567890qwertyuiopasdfghjkl;zxcvbnm,./',b'!@#$%^&*()QWERTYUIOPASDFGHJKL:ZXCVBNM<>?',
       b'`~-_=+[]{}\\|\'"\xa1\xbf\xe1\xe9\xed\xf3\xfa\xf1\xfc'.ljust(40,b'\0')]
-BOTTOM=bytes([14,32,35,32,27,32]+[95]*7+[32,11,32,12,32,13,32]) # △ # ≡ space ↶ ↷ ↵ (snes/char.s)
+BOTTOM=bytes([14,32,35,32,144,32]+[95]*7+[32,11,32,12,32,13,32]) # △ # ≡ space ↶ ↷ ↵ (snes/char.s)
 
 class Model:
     """What the pages built: the kernel's state for the reference"""

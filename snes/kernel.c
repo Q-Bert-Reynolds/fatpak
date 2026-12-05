@@ -82,7 +82,7 @@
 #define ICON_EXTRA_BIAS 13
 #define ICON_SHIFT 31
 #define ICON_UNSHIFTED 14 /* shift before it's pressed */
-#define ICON_MENU 27
+#define ICON_MENU 144
 #define ICON_UNDO 11
 #define ICON_REDO 12
 #define ICON_ENTER 13

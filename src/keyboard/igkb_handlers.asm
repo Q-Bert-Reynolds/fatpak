@@ -22,4 +22,5 @@ IGKBKeyMap:
   DB 0, 0, 0, KEY_INSERT, KEY_HOME, KEY_PAGE_UP, KEY_DELETE, KEY_END, KEY_PAGE_DOWN
   DB KEY_RIGHT, KEY_LEFT, KEY_DOWN, KEY_UP, 0, '/', '*', '-', '+', KEY_ENTER
   DB "1234567890."
+  DB 0, KEY_MENU ;the non-US backslash, Application (the Menu key)
 IGKBKeyMapEnd:

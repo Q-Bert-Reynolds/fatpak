@@ -483,7 +483,8 @@ in SGB fullscreen, and the host keeps the browser's bars while `module_busy` is 
 the entries whose names have the text in them, without regard to case, in that order. Enter writes the text at
 `SORT_META + FILTER_TEXT` and sets `SORTED_FILTER`; BROWSER.MOD then lists (and sorts) only the matches (`Matches`,
 in `Sort`) and shows the filter in the status bar. B in the list, another folder or a new browser drop it; PASTE,
-RENAME and DELETE keep it. Escape or Start in the bar is a menu: DIRECTORY (Enter's), RECURSIVE, ALL FILES, CANCEL.
+RENAME and DELETE keep it. Start, Menu or Super in the bar is a menu: DIRECTORY (Enter's), RECURSIVE, ALL FILES, CANCEL;
+Escape closes the bar. Its footer hint is the pad's or the keyboard's (`ModPanel`'s `PANEL_INPUT_KEYS`).
 RECURSIVE and ALL FILES walk the folders under the current one or the root breadth first (`Walk`: `ModList` and
 `ModEntry` each folder, a box counting the matches, Start or Escape stops it), keeping the folders to visit and the
 matches as paths at `SORT_BLOCK` (BROWSER.MOD's sort records, scratch once `SORT_ORDER` is written), 224 of each;

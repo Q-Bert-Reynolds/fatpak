@@ -102,6 +102,7 @@
 #define PANEL_OPEN    0b10000000//(panel_state: the panel is up)
 #define PANEL_ROWS    1//ModPanel's result: the fields have rows (not in SGB fullscreen: the status bar instead)
 #define PANEL_OSK     2//and the OSK is shown
+#define PANEL_INPUT_KEYS 4//and the last input was the keyboard (input_keys): a module's keyboard hints, not the pad's
 #define FIELD_DIM     0x8D//in a row's text (not a text row's): what follows is in dim ink (a field's hint)
 #define FIELD_RIGHT   0x8F//and the rest at the row's right edge, FIELD_RIGHT_WIDTH pixels (a field's close button)
 #define FIELD_RIGHT_WIDTH 10
@@ -265,7 +266,7 @@
 #define KEY_F11       0x9A
 
 //kb_modifiers
-#define KB_MOD_SUPER       0b00001000
+#define KB_MOD_SUPER       0b00001000//Super or Menu held (each press is a KEY_MENU)
 #define KB_MOD_ALT         0b00010000
 #define KB_MOD_CTRL        0b00100000
 #define KB_MOD_SHIFT       0b01000000

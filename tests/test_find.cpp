@@ -100,7 +100,7 @@ static void Keyboard(const char* image, const char* symbols, const char* data, b
     Check(f.byte("_tb_rows") == 15 && f.byte("_panel_state") == (0x80 | 1), "Ctrl+F: the find bar takes a row above the footer");
     Check(f.row(15) == Bar("\x05", "\x8D" "Find...", true), "the find bar: its icon, the hint in dim ink, the close button");
     Check(f.byte("_field_caret") == 16, "the cursor in the find bar");
-    Check(f.row(19).find("\x09Keyboard \x1BSubmit") != std::string::npos, "the footer: Select and Start (the keyboard's Escape)");
+    Check(f.row(19).find("\x1B" "Exit \x0D" "Find \x90Menu") != std::string::npos, "the footer after a key: Escape, Enter and Menu");
     f.shot(color ? "cgb_hint" : "dmg_hint");
     f.key(0x21); f.key(0x1C); f.key(0x2C); // c a t
     Check(f.row(15) == Bar("\x05", "cat", true), "typed: the text replaces the hint");
@@ -117,8 +117,8 @@ static void Keyboard(const char* image, const char* symbols, const char* data, b
     Check(f.row(15) == Bar("\x05", "cat", true), "Ctrl+Z undoes the bar's edit");
     f.with(0x14, 0x35); // Ctrl+Y
     Check(f.row(15) == Bar("\x05", "ca", true), "Ctrl+Y redoes it");
-    f.key(0x76); // Escape
-    Check(f.byte("_render_box_rows") == 6 && f.byte("_render_box_sel") == 1, "Escape: FIND, REPLACE, REPLACE ALL, CANCEL, on FIND");
+    f.key(0x2F, true); // Menu
+    Check(f.byte("_render_box_rows") == 6 && f.byte("_render_box_sel") == 1, "Menu: FIND, REPLACE, REPLACE ALL, CANCEL, on FIND");
     f.key(0x75, true); f.key(0x5A); // up to CANCEL
     Check(!f.byte("_panel_state") && f.byte("_tb_rows") == 16 && f.row(19).find("of 4") == std::string::npos, "CANCEL: the bar goes, the footer's line and column back");
     Check(f.byte("_selecting") && f.word("_anchor") == 12, "the last match stays selected");
@@ -139,14 +139,16 @@ static void Keyboard(const char* image, const char* symbols, const char* data, b
     Check(!f.byte("_selecting") && f.word("_cursor") == 15, "the cursor after the replacement");
     f.scan({0x12}); f.key(0x5A); f.scan({0xF0, 0x12}, 60); // Shift+Enter: no different
     Check(f.byte("_render_box_top") == 255 && f.row(19).find("2 replaced, 2 left") != std::string::npos, "Shift+Enter replaces one, as Enter");
-    f.key(0x76); // Escape
-    Check(f.byte("_render_box_sel") == 2, "the menu on REPLACE");
+    f.key(0x1F, true); // Super
+    Check(f.byte("_render_box_sel") == 2, "Super: the menu on REPLACE");
     f.key(0x72, true); f.key(0x5A); // down to REPLACE ALL
     Check(f.row(19).find("2 replaced") != std::string::npos && f.byte("_render_box_top") == 255, "the menu's REPLACE ALL replaces the rest at once");
-    f.key(0x76);
+    f.key(0x2F, true);
     Check(f.byte("_render_box_sel") == 3, "the menu on REPLACE ALL now");
-    f.key(0x72, true); f.key(0x5A); // CANCEL
-    Check(!f.byte("_bars_on") && f.byte("_tb_rows") == 18 && !f.byte("_panel_state"), "CANCEL: full screen again");
+    f.key(0x76); // Escape
+    Check(f.byte("_render_box_top") == 255 && f.byte("_panel_state"), "Escape closes the menu, the bars stay");
+    f.key(0x76);
+    Check(!f.byte("_bars_on") && f.byte("_tb_rows") == 18 && !f.byte("_panel_state"), "Escape again: CANCEL, full screen again");
     f.pad(Start_Key); f.pad(Down_Key); f.pad(A_Key); // EDIT
     for (unsigned i = 0; i < 8; ++i) f.pad(Down_Key);
     f.pad(A_Key); Frames(f.core, 60); // REPLACE ALL, with the pad: the OSK too

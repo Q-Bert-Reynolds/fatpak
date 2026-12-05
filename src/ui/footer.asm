@@ -120,7 +120,7 @@ FooterCompose:
 ;the hints' icons, each another's: a button's and the key that does the same (A: Enter, B: Backspace, Select: Tab,
 ;Start: Escape's menu), 0 ends
 FooterKeyIcons:
-  DB 1, "↵", 2, "⌫", 3, "⭾", 4, "≡", 0
+  DB  1, "↵", 2, "⌫", 3, "⭾", 4, "", 0
 FooterPadIcons:
-  DB "↵", 1, "⌫", 2, "⭾", 3, "≡", 4, 0
+  DB "↵", 1, "⌫", 2, "⭾", 3, "", 4,  0
 END_PAGE

@@ -37,8 +37,8 @@ PS2HandleKeycode::;a = scan code
   ret z
   cp a, PS2_KEY_SUPER_RIGHT          ;$27
   jp z, PS2HandleSuper
-  cp a, PS2_KEY_MENUS                ;$2F
-  ret z
+  cp a, PS2_KEY_MENUS                ;$2F: the Menu key, as Super
+  jp z, PS2HandleSuper
   cp a, PS2_KEY_KEYPAD_SLASH         ;$4A ;same as non-extended
   jr z, .lookupAddress
   cp a, PS2_KEY_KEYPAD_ENTER         ;$5A ;same as non-extended 
@@ -157,14 +157,18 @@ PS2HandleAlt:
   ld [kb_modifiers], a
   ret
 
-PS2HandleSuper:
+PS2HandleSuper:;Super and Menu: KEY_MENU when pressed (not again for the keyboard's repeats: KB_MOD_SUPER is still set)
   ld a, [kb_flags]
   and a, KB_FLAG_RELEASE
   ld a, [kb_modifiers]
   jr nz, .releaseSuper
 .pressSuper
+  bit KB_MOD_SUPER_BIT, a
+  ret nz
   or a, KB_MOD_SUPER
-  jr .finish
+  ld [kb_modifiers], a
+  ld a, KEY_MENU
+  jp KBHandleEditorKey
 .releaseSuper
   and a, ~KB_MOD_SUPER
 .finish

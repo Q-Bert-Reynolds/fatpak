@@ -4,8 +4,8 @@
 // PutStr(dest, id) and Str(id) (src/strings.asm), ModString in modules; S_PART(id, n) is the
 // text after its nth {}, up to the next
 #define S_PART(id, n) ((id) | ((n) << 12))
-#define STR_COUNT 300
-#define STR_HASH 0xAECCu
+#define STR_COUNT 301
+#define STR_HASH 0x28D6u
 #define LANGUAGES 2
 #define LANG_CODES "ENES" // 2 characters each: /GBCSYS/LANG/<code>.DAT
 #define S_MENU_FILE 0 // FILE
@@ -290,22 +290,23 @@
 #define S_REPLACE_HINT 279 // Replace...
 #define S_REPLACE_ALL_HINT 280 // Replace All
 #define S_FIND_FOOTER 281 // <SELECT>Keyboard <START>Submit
-#define S_MATCHES 282 // {} of {} matches
-#define S_NOT_FOUND 283 // No matches
-#define S_REPLACED_N 284 // {} replaced
-#define S_REPLACED_LEFT 285 // {} replaced, {} left
-#define S_FMENU_FIND 286 // FIND
-#define S_FMENU_REPLACE 287 // REPLACE
-#define S_REPLACE_ALL 288 // REPLACE ALL
-#define S_REPLACE_CANCEL 289 // CANCEL
-#define S_SEARCH_DIRECTORY 290 // DIRECTORY
-#define S_SEARCH_RECURSIVE 291 // RECURSIVE
-#define S_SEARCH_ALL_FILES 292 // ALL FILES
-#define S_SEARCH_CANCEL 293 // CANCEL
-#define S_SEARCHING 294 // Searching... {}
-#define S_SEARCH_FOUND 295 // {} found
-#define S_SEARCH_PATH 296 // /GBCSYS/MODULES/SEARCH.MOD
-#define S_FIND_PATH 297 // /GBCSYS/MODULES/FIND.MOD
-#define S_BROWSER_PATH 298 // /GBCSYS/MODULES/BROWSER.MOD
-#define S_NAME_PATH 299 // /GBCSYS/MODULES/NAME.MOD
+#define S_FIND_KEYS_FOOTER 282 // <ESC>Exit ↵Find ≡Menu
+#define S_MATCHES 283 // {} of {} matches
+#define S_NOT_FOUND 284 // No matches
+#define S_REPLACED_N 285 // {} replaced
+#define S_REPLACED_LEFT 286 // {} replaced, {} left
+#define S_FMENU_FIND 287 // FIND
+#define S_FMENU_REPLACE 288 // REPLACE
+#define S_REPLACE_ALL 289 // REPLACE ALL
+#define S_REPLACE_CANCEL 290 // CANCEL
+#define S_SEARCH_DIRECTORY 291 // DIRECTORY
+#define S_SEARCH_RECURSIVE 292 // RECURSIVE
+#define S_SEARCH_ALL_FILES 293 // ALL FILES
+#define S_SEARCH_CANCEL 294 // CANCEL
+#define S_SEARCHING 295 // Searching... {}
+#define S_SEARCH_FOUND 296 // {} found
+#define S_SEARCH_PATH 297 // /GBCSYS/MODULES/SEARCH.MOD
+#define S_FIND_PATH 298 // /GBCSYS/MODULES/FIND.MOD
+#define S_BROWSER_PATH 299 // /GBCSYS/MODULES/BROWSER.MOD
+#define S_NAME_PATH 300 // /GBCSYS/MODULES/NAME.MOD
 #endif

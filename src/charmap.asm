@@ -12,6 +12,11 @@ charmap "<BTN_LR>", 21 ; left or right
 charmap "<BTN_UD>", 22 ; up or down
 charmap "<BTN_DPAD>", 23 ; any direction
 
+charmap "<ACK>", 6
+charmap "<BELL>", 7
+charmap "<REPLACE>", 26
+charmap "<ESC>", 27
+
 charmap "Ⓐ", 1 ;A button
 charmap "Ⓑ", 2 ;B button
 charmap "⊏", 3 ;Select button
@@ -38,7 +43,7 @@ charmap "✜", 23 ;DPad any direction
 charmap "⮾", 24 ;cancel, close
 ;25, text cursor sprite
 charmap "", 26 ;substitute, replace
-charmap "≡", 27 ;menu
+charmap "", 27 ;escape
 charmap "◀", 28
 charmap "▶", 29
 charmap "▼", 30
@@ -140,7 +145,7 @@ charmap "\}", 125
 charmap "~", 126
 charmap "⌦", 127
 charmap "€", 128
-;129, unused
+;129, footer marker
 charmap "‚", 130
 charmap "ƒ", 131
 charmap "„", 132
@@ -152,10 +157,10 @@ charmap "‰", 137
 charmap "Š", 138
 charmap "‹", 139
 charmap "Œ", 140
-;141, unused
+;141, dim text marker
 charmap "Ž", 142
-;143, unused
-;144, unused
+;143, align right marker
+charmap "≡", 144 ;menu
 charmap "‘", 145
 charmap "’", 146
 charmap "“", 147

@@ -120,6 +120,7 @@ DEF PANEL_KEYS    EQU %00000100;the OSK has the pad (else the fields do: its hig
 DEF PANEL_OPEN    EQU %10000000;(panel_state: the panel is up)
 DEF PANEL_ROWS    EQU 1;ModPanel's result: the fields have rows (not in SGB fullscreen: the status bar instead)
 DEF PANEL_OSK     EQU 2;and the OSK is shown
+DEF PANEL_INPUT_KEYS EQU 4;and the last input was the keyboard (input_keys): a module's keyboard hints, not the pad's
 DEF FIELD_DIM     EQU $8D;in a row's text (not a text row's): what follows is in dim ink (a field's hint)
 DEF FIELD_RIGHT   EQU $8F;and the rest at the row's right edge, FIELD_RIGHT_WIDTH pixels (a field's close button)
 DEF FIELD_RIGHT_WIDTH EQU 10
@@ -321,7 +322,8 @@ DEF KEY_F12       EQU $9B
 DEF KB_MOD_SCROLL_LOCK EQU %00000001;same as PS2_LED_SCROLL_LOCK
 DEF KB_MOD_NUM_LOCK    EQU %00000010;same as PS2_LED_NUM_LOCK
 DEF KB_MOD_CAPS_LOCK   EQU %00000100;same as PS2_LED_CAPS_LOCK
-DEF KB_MOD_SUPER       EQU %00001000
+DEF KB_MOD_SUPER       EQU %00001000;Super or Menu held (each press is a KEY_MENU)
+DEF KB_MOD_SUPER_BIT   EQU 3
 DEF KB_MOD_ALT         EQU %00010000
 DEF KB_MOD_CTRL        EQU %00100000
 DEF KB_MOD_SHIFT       EQU %01000000

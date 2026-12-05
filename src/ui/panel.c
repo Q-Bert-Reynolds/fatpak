@@ -70,7 +70,7 @@ void PanelClose(void) {
 
 // ModPanel(state): PANEL_FIELDS rows (0 closes the panel), PANEL_KEYS. Opening it shows the bars (full screen ends)
 // and, without a keyboard or when the pad opened it (input_keys), the OSK, until it closes. Returns PANEL_ROWS (the
-// fields have rows) and PANEL_OSK (the keyboard is shown)
+// fields have rows), PANEL_OSK (the keyboard is shown) and PANEL_INPUT_KEYS (the last input was the keyboard)
 unsigned char ModuleAPIPanel(unsigned char state) {
   unsigned char old = panel_state, rows = state & PANEL_FIELDS;
   if (!rows) {
@@ -95,5 +95,5 @@ unsigned char ModuleAPIPanel(unsigned char state) {
     OSKSelect(osk_x, osk_y);
     OSKShow(OSK_HAS_PAD());
   }
-  return (rows ? PANEL_ROWS : 0) | (osk_shown ? PANEL_OSK : 0);
+  return (rows ? PANEL_ROWS : 0) | (osk_shown ? PANEL_OSK : 0) | (input_keys ? PANEL_INPUT_KEYS : 0);
 }

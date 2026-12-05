@@ -281,6 +281,7 @@ FIND_HINT,bar,"FIND.MOD's fields: their hints, in dim ink, until something is ty
 REPLACE_HINT,bar,,Replace...,Reemplazar...
 REPLACE_ALL_HINT,bar,"the replace bar in REPLACE ALL, empty",Replace All,Reemplazar todo
 FIND_FOOTER,bar,"FIND.MOD's and SEARCH.MOD's status bar while their bars are open, until Start's menu (submit)",<SELECT>Keyboard <START>Submit,<SELECT>Teclado <START>Enviar
+FIND_KEYS_FOOTER,bar,"FIND_FOOTER after a key: Escape closes the bars, Enter finds (or replaces), Menu or Super opens their menu",<ESC>Exit ↵Find ≡Menu,<ESC>Salir ↵Buscar ≡Menú
 MATCHES,bar,"the match selected, of how many",{} of {} matches,{} de {} coincidencias
 NOT_FOUND,bar,,No matches,Sin coincidencias
 REPLACED_N,bar,the number of replacements,{} replaced,{} reemplazados

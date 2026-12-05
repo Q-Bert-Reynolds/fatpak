@@ -245,15 +245,17 @@ static void Draw(void) {
 // FIND and REPLACE: the bars until they're closed. (The history keeps both bars, whichever are up)
 static void Bars(void) {
   unsigned int event;
-  unsigned char key, mods, result, redraw = 1, hint = 1;
+  unsigned char key, mods, result, redraw = 1, hint = 1; // hint: PANEL_INPUT_KEYS or 0 as shown, 1 to draw, 2 a message
   FieldStart(&history, fields, 2, 0);
   keys = 1; // the keyboard has the pad, if it's shown
   on_close = 0;
   while (1) {
     panel = ModPanel(count | (keys ? PANEL_KEYS : 0));
     if (!(panel & PANEL_OSK)) keys = 0;
-    if (hint && (panel & PANEL_ROWS)) Status(S_FIND_FOOTER, 0, 0, 0); // (in SGB fullscreen the bar is the status bar)
-    hint = 0;
+    if (hint != 2 && (panel & PANEL_ROWS) && hint != (panel & PANEL_INPUT_KEYS)) { // the pad's or the keyboard's
+      hint = panel & PANEL_INPUT_KEYS; // (in SGB fullscreen the bar is the status bar)
+      Status(hint ? S_FIND_KEYS_FOOTER : S_FIND_FOOTER, 0, 0, 0);
+    }
     if (redraw) Draw();
     redraw = 0;
     event = ModInput();
@@ -264,19 +266,23 @@ static void Bars(void) {
       if ((key | 0x20) == 'z') key = mods & KB_MOD_SHIFT ? KEY_REDO : KEY_UNDO;
       else if ((key | 0x20) == 'y') key = KEY_REDO;
     }
-    if (key == KEY_CLOSE) break; // a click on the close button
-    if (key == KEY_ESCAPE || key == KEY_MENU) { // FIND, REPLACE, REPLACE ALL or CANCEL
+    if (key == KEY_CLOSE || key == KEY_ESCAPE) break; // a click on the close button, or Escape: CANCEL
+    if (key == KEY_MENU) { // (Start, Menu, Super) FIND, REPLACE, REPLACE ALL or CANCEL
       if ((result = Choose(S_FMENU_FIND, 4, all ? 2 : count - 1)) == 3) break;
       if (!result) { // FIND: the replace bar goes
         count = 1;
         all = active = 0;
+        hint = 2;
         FindNext();
       }
       else if (result != 0xFF) { // REPLACE or REPLACE ALL: done if the replace bar is up, else it comes
         all = result == 2;
         if (count == 1) count = active = 1;
-        else if (all) ReplaceAll(0);
-        else ReplaceNext();
+        else {
+          hint = 2;
+          if (all) ReplaceAll(0);
+          else ReplaceNext();
+        }
       }
       continue;
     }
@@ -304,6 +310,7 @@ static void Bars(void) {
       else if (panel & PANEL_OSK) keys = 1;
     }
     else if (key == KEY_ENTER) { // (the bars stay as they are: in the status bar, its message stays)
+      hint = 2;
       if (count == 1) FindNext();
       else if (all) ReplaceAll(1);
       else ReplaceNext();

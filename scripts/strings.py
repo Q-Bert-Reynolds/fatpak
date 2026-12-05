@@ -41,9 +41,19 @@ def icons():
     return out
 
 
-def buttons():
+def charmap():
+    """src/charmap.asm's names (<BTN_A>, <ESC>) and its glyphs that aren't Latin-1 (↵, ≡, €), each as its code:
+    the strings and help can use them as written"""
     text = (ROOT / 'src/charmap.asm').read_text(encoding='utf8')
-    return {token: chr(int(code)) for token, code in re.findall(r'charmap "(<BTN_[A-Z]+>)", (\d+)', text)}
+    out = {}
+    for name, code in re.findall(r'^charmap "((?:[^"\\]|\\.)+)",\s*(\d+)', text, re.M):
+        if name.startswith('<') and name.endswith('>') and len(name) > 2 or len(name) == 1 and not 32 <= ord(name) < 127 and not 160 <= ord(name) < 256:
+            out[name] = chr(int(code))
+    return dict(sorted(out.items(), key=lambda item: -len(item[0]))) # (the names before single characters)
+
+
+def buttons():
+    return charmap()
 
 
 def load():
@@ -76,6 +86,20 @@ def encode(text, tags):
 
 def widths():
     return db_bytes(str(ROOT / 'img/fonts/font_vwf.asm'), 'FontVWFWidths', 'FontVWFIconMasks')
+
+
+def fit(key, kind, language, data, vwf):
+    """a status bar string cut to BAR_PIXELS (whole characters off its end, a warning printed), anything else as it is"""
+    if kind != 'bar':
+        return data
+    pixels = sum(vwf[c] for c in data if c != PART_SEPARATOR)
+    if pixels <= BAR_PIXELS:
+        return data
+    while pixels > BAR_PIXELS:
+        pixels -= vwf[data[-1]] if data[-1] != PART_SEPARATOR else 0
+        data = data[:-1]
+    print(f'Warning: {key} ({language}) is too wide for the status bar, cut to {data.decode("latin1")!r}')
+    return data
 
 
 def check(key, kind, language, data, english, vwf):
@@ -120,10 +144,10 @@ def image(language):
     c = utils.constants()
     languages, strings = load()
     index = languages.index(language)
-    tags, vwf = icons(), widths()
+    tags, vwf = {**icons(), **charmap()}, widths()
     texts = []
     for key, kind, values in strings:
-        data = encode(values[index], tags)
+        data = fit(key, kind, language, encode(values[index], tags), vwf)
         check(key, kind, language, data, encode(values[0], tags), vwf)
         texts.append(data)
     table = bytearray()

@@ -1136,7 +1136,7 @@ static void SortOrder(const char* image,const char* symbols,const char* data,boo
 
 // EDIT > FIND, or a character typed in the list: SEARCH.MOD's bar under the list, which it filters as the text is
 // typed to the names with it in them (any case; folders first, the sort kept). Enter or the menu's DIRECTORY keeps it (shown in
-// the status bar), B then lists the whole folder; Escape or Start opens the menu, whose CANCEL drops it. Without a keyboard, or
+// the status bar), B then lists the whole folder; Start or Menu opens the menu, whose CANCEL drops it, as Escape does. Without a keyboard, or
 // opened with the pad, EDIT > FIND shows the OSK under the bar; Select hides and shows it. The hints' icons follow the last
 // input (the pad's buttons, the keyboard's keys); Tab opens INFO, B leaves it
 static void FileSearch(const char* image,const char* symbols,const char* data,bool color) {
@@ -1152,6 +1152,8 @@ static void FileSearch(const char* image,const char* symbols,const char* data,bo
     auto pad=[&](Gameboy_Keys key){bool menu=key==Start_Key && memory->Read(syms.at("_render_box_top"))==255;core.KeyPressed(key);Frames(core,4);core.KeyReleased(key);Frames(core,70);for(unsigned n=0;menu && n<150 && memory->Read(syms.at("_render_box_top"))==255;++n)Frames(core,1);};
     auto key=[&](u8 code){Check(core.QueuePS2KeyboardScanCode(code),"key down");Frames(core,4);
         core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(code);Frames(core,60);};
+    auto menu=[&](){core.QueuePS2KeyboardScanCode(0xE0);core.QueuePS2KeyboardScanCode(0x2F);Frames(core,4); // the Menu key
+        core.QueuePS2KeyboardScanCode(0xE0);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(0x2F);Frames(core,60);};
     auto row=[&](unsigned n){std::string s;for(unsigned i=0;i<40;++i){unsigned c=memory->Read(syms.at("tile_buffer")+n*40+i);if(!c)break;s+=char(c);}
         while(!s.empty() && s.back()==' ')s.pop_back();return s;};
     auto list=[&](){std::string s;for(unsigned r=0;r<9;++r)if(row(r).size()>1)s+=row(r).substr(1)+"|";return s;};
@@ -1175,7 +1177,7 @@ static void FileSearch(const char* image,const char* symbols,const char* data,bo
     for(unsigned i=0;i<4;++i)pad(Up_Key);
     key(0x34);Frames(core,120);shot("g"); // g
     Check(byte("_tb_rows")==rows-1,"typing opens the bar under the list (a keyboard: no OSK)");
-    footer("\x09Keyboard \x1BSubmit","the bar's hints in the status bar");
+    footer("\x1B" "Exit \x0D" "Find \x90Menu","the bar's hints in the status bar");
     expect("Bigdir/|GBCSYS/|banana.gb|Cherry.GB|grape.txt|","g: the names with a g, any case, folders first");
     key(0x32); // b
     expect("GBCSYS/|banana.gb|Cherry.GB|","gb");
@@ -1191,10 +1193,10 @@ static void FileSearch(const char* image,const char* symbols,const char* data,bo
     key(0x34);pad(Start_Key);
     Check(byte("_render_box_rows")==6 && byte("_render_box_sel")==1,"Start: DIRECTORY, RECURSIVE, ALL FILES, CANCEL, on DIRECTORY");
     pad(A_Key);Frames(core,120);expect("Bigdir/|GBCSYS/|banana.gb|Cherry.GB|grape.txt|","DIRECTORY keeps g");pad(B_Key);expect(all,"B: the whole folder again");
-    key(0x1C);key(0x76);Check(byte("_render_box_rows")==6,"Escape: the menu");
+    key(0x1C);menu();Check(byte("_render_box_rows")==6,"Menu: the menu");
     pad(B_Key);Check(byte("_render_box_top")==255 && byte("_tb_rows")==rows-1,"B: back to the bar");
-    key(0x76);pad(Up_Key);pad(A_Key);Frames(core,120); // a, Escape, CANCEL (then BROWSER.MOD loads again)
-    Check(byte("_tb_rows")==rows,"CANCEL closes the bar");expect(all,"CANCEL drops the filter");
+    key(0x76);Frames(core,120); // Escape: CANCEL (then BROWSER.MOD loads again)
+    Check(byte("_tb_rows")==rows,"Escape closes the bar");expect(all,"Escape drops the filter");
     pad(Start_Key);pad(Down_Key);pad(A_Key);pad(Down_Key);pad(Down_Key);pad(Down_Key);pad(A_Key);Frames(core,60);
     Check(byte("_tb_rows")==rows-1-5 && byte("_osk_shown")==1,"EDIT > FIND with the pad: the bar and the OSK (a keyboard too)");
     pad(Select_Key);Frames(core,60);
