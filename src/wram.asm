@@ -87,6 +87,7 @@ _module_dir::       DW;ModFile/ModLoad's folder when a host sets it, else file_d
 _grid_rows::        DB;ModGrid's: the text rows pinned at the top (the window's), and (src/ui/panel.c)
 _grid_gutter::      DB;the tiles at each text row's right drawn like the bars
 _grid_pin::         DB;the rows pinned in this layout (Layout: grid_rows at 160x144, else 0)
+render_gutter_at::  DB;the row's first gutter tile, LOW(render_mask)-based, $FF none: GBC/SGB give it THEME_BARS's palette
 ASSERT tile_buffer == MODULE_BSS
 ASSERT HIGH(sgb_pal_map) == HIGH(sgb_pal_map + 7)
 ASSERT gb_row_offsets >= MODULE_BSS+MODULE_BSS_SIZE

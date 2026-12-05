@@ -127,7 +127,16 @@ static std::string Card(unsigned theme) {
     for (const char* name : {"maps/Overworld.gbmap", "maps/map_stamps.gbstamp", "img/ui_font.tiles", "img/maps/overworld.tiles"})
         Write(root + "/Beisbol/" + name, Read(beisbol + "/" + name));
     Write(root + "/GBCOS.BIN", Read(image)); // the OS itself, for the hex view
+    Write(root + "/items.csv", Read(beisbol + "/data/items.csv")); // a table for the spreadsheet
     return root;
+}
+
+// FATPAK_SHOTS_ONLY=name[,name]: just those screens (each mode), e.g. "sheet"
+static bool Want(const char* name) {
+    const char* only = getenv("FATPAK_SHOTS_ONLY");
+    if (!only || !*only) return true;
+    std::string list = std::string(",") + only + ",";
+    return list.find(std::string(",") + name + ",") != std::string::npos;
 }
 
 // FATPAK_SHOTS_LANG=es: in Spanish (SETTINGS > LANGUAGE), the files end in _es
@@ -158,7 +167,7 @@ struct Shot {
         }
         if (mode == SGB512) { // START > SETTINGS > RESOLUTION > 512x448
             Pad(Start_Key); Pad(Down_Key); Pad(Down_Key); Pad(A_Key);
-            for (unsigned i = 0; i < 7; ++i) Pad(Down_Key, 30);
+            for (unsigned i = 0; i < 8; ++i) Pad(Down_Key, 30); // (FULL SCREEN .. SORT, then RESOLUTION)
             Pad(A_Key); Pad(Down_Key); Pad(A_Key, 600);
             if (memory->Read(syms.at("_screen_rows")) != 56) Fail("512x448");
         }
@@ -251,17 +260,18 @@ int main(int argc, char** argv) {
     image = argv[1]; symbols = argv[2]; data = argv[3]; modules = argv[4]; repo = argv[5]; out = argv[6];
     const char* only = getenv("FATPAK_SHOTS_THEMES"); // set: just the theme gallery
     if (!only || !*only) for (Mode mode : {GBC, DMG, SGB, SGB512}) {
-        { Shot s(mode); s.Select("Welcome.md"); s.Save("browser"); }
-        { Shot s(mode); s.Select("BEISBOL_DEMO.gbc"); s.Pad(Select_Key, 240); s.Save("info"); }
-        { Shot s(mode); s.Open("Welcome.md"); s.Save("markdown");
+        if (Want("browser")) { Shot s(mode); s.Select("Welcome.md"); s.Save("browser"); }
+        if (Want("info")) { Shot s(mode); s.Select("BEISBOL_DEMO.gbc"); s.Pad(Select_Key, 240); s.Save("info"); }
+        if (Want("markdown")) { Shot s(mode); s.Open("Welcome.md"); s.Save("markdown");
           s.Pad(Select_Key, 120); s.Save("keyboard"); s.Pad(Select_Key, 60);
           s.Pad(Start_Key, 120); s.Save("menu"); }
-        { Shot s(mode); s.Open("hello.asm"); s.Save("assembly"); }
-        { Shot s(mode); s.Open("GBCOS.BIN", 300); s.Pad(Right_Key, 30); s.Pad(Down_Key, 60); s.Save("hex"); }
-        { Shot s(mode); s.Open("font.tiles", 300); s.Pad(Right_Key, 120); s.Save("tiles"); }
-        { Shot s(mode); s.Open("Beisbol"); s.Open("maps"); s.Map("Overworld.gbmap"); s.Hold({Right_Key, B_Key}, 50); s.Save("map"); }
+        if (Want("assembly")) { Shot s(mode); s.Open("hello.asm"); s.Save("assembly"); }
+        if (Want("hex")) { Shot s(mode); s.Open("GBCOS.BIN", 300); s.Pad(Right_Key, 30); s.Pad(Down_Key, 60); s.Save("hex"); }
+        if (Want("tiles")) { Shot s(mode); s.Open("font.tiles", 300); s.Pad(Right_Key, 120); s.Save("tiles"); }
+        if (Want("sheet")) { Shot s(mode); s.Open("items.csv", 400); s.Pad(Right_Key, 60); s.Pad(Down_Key, 60); s.Pad(Down_Key, 60); s.Save("sheet"); }
+        if (Want("map")) { Shot s(mode); s.Open("Beisbol"); s.Open("maps"); s.Map("Overworld.gbmap"); s.Hold({Right_Key, B_Key}, 50); s.Save("map"); }
     }
-    for (unsigned theme = 0; theme < Themes().size(); ++theme) { // the keyboard with the menu over it
+    for (unsigned theme = 0; theme < Themes().size() && Want("themes"); ++theme) { // the keyboard with the menu over it
         Shot s(GBC, theme); s.Open("Welcome.md"); s.Pad(Select_Key, 120); s.Pad(Start_Key, 120);
         std::string name = Themes()[theme]; for (char& c : name) c = char(tolower(c));
         s.Save("theme_" + name);

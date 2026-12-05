@@ -1292,9 +1292,14 @@ RenderRow:
   adc a, 0
   ld [render_styled], a
   ld b, a
-  ld a, [render_line];the header and footer: their own look (THEME_BARS)
+  ld a, [_grid_pin];the header and footer, and ModGrid's pinned rows: the bars' look (THEME_BARS)
+  ld e, a
+  ld a, [render_line]
+  cp a, e
+  jr c, .bar
   sub a, HEADER_LINE
   cp a, STATUS_LINE - HEADER_LINE + 1
+.bar
   ld a, 0
   rla
   ld [render_bar], a
@@ -1465,6 +1470,8 @@ RenderRow:
   call mem_Set
   xor a
   ld [render_inked], a
+  dec a
+  ld [render_gutter_at], a;none (RenderSelectionMask)
   ld a, [render_bar];GBC: the row's palette (paper and highlight): the bars' look's, else the text's
   and a
   ld a, [_style_looks + THEME_BARS]
@@ -1887,6 +1894,11 @@ RenderSelectionMask:
   dec a
   cp a, c
   ret c
+  ld a, LOW(render_mask) + TB_COLS;its tiles in the bars' palette too (RenderWritePalettes, SGBRecordRow)
+  sub a, b
+  ld [render_gutter_at], a
+  ld hl, render_inked
+  set 3, [hl];(palettes set)
   ld hl, render_mask + TB_COLS
 .gutter
   dec hl
@@ -2844,8 +2856,18 @@ SGBRecordRow:
 .cell
     ld a, [hl]
     and a
+    jr z, .unselected
+    ld a, [render_gutter_at];selected: the row's palette, a gutter tile's the bars'
+    cp a, l
     ld a, [render_base_pal]
+    jr c, .gutter
     jr nz, .map
+  .gutter
+    ld a, [_style_looks + THEME_BARS]
+    swap a
+    and a, 7
+    jr .map
+  .unselected
     push hl
     ld a, l
     add a, render_pals - render_mask
@@ -2912,7 +2934,17 @@ RenderWritePalettes:
     ld a, [bc]
     and a
     jr z, .unselected
+    push hl
+    ld hl, render_gutter_at
+    ld a, c
+    sub a, [hl]
+    pop hl
     ld a, [render_base_pal];selected: the row's palette, its color 1 the highlight
+    jr c, .basePal
+    ld a, [_style_looks + THEME_BARS];a gutter tile (ModGrid): the bars' palette
+    swap a
+    and a, 7
+  .basePal
     or a, e
     jr .setAttribute
   .unselected

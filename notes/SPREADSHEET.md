@@ -272,7 +272,8 @@ its first version:
   rows go to the SNES, the header and gutter as text (a `|` before the gutter there).
 - **Fixed cells.** 4 px characters: a cell is 11 characters and a dim `|` separator; when the text is
   cut, the separator is a dim `>`. The gutter is a space and the record count's digits, whole tiles
-  (4 characters to 999 records). 160x144 has 40 columns: three cells beside the gutter; SGB fullscreen five.
+  (4 characters to 999 records). 160x144 has 40 columns: three cells beside the gutter; SGB fullscreen 62 (the SNES draws a
+  row's first 248 pixels), four cells and a gutter of a `|` and the digits.
 - **The cell's row.** A panel field row above the footer (`ModPanel(1 | PANEL_VIEW)`: no OSK, the
   bars as they were), drawn like the find bar, shows the active cell's text (a dim `Empty` hint);
   in SGB fullscreen, where fields are the status bar's, the footer shows it after the address. Column widths stay

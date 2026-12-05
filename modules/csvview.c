@@ -369,7 +369,7 @@ unsigned char ModuleMain(ViewContext* context) {
   unsigned char key, shift, across;
   v = context;
   sgbfs = *(const unsigned char*)ModDriver(0x43) & SYS_INFO_SGBFS;
-  stride = sgbfs ? MAX_ROW_STRIDE : 40;
+  stride = sgbfs ? MAX_ROW_STRIDE - 2 : 40; // (the SNES draws a row's first 248 pixels: 62 columns)
   buttons = (const unsigned char*)ModDriver(0x44);
   modifiers = (const unsigned char*)ModDriver(0x45);
   size = v->size;
@@ -402,7 +402,7 @@ unsigned char ModuleMain(ViewContext* context) {
     for (c = 0; r >= 10; ++c) r -= 10;
     r = c;
   }
-  gutter = (gutter + 1) & ~1;
+  if (!sgbfs) gutter = (gutter + 1) & ~1; // whole tiles on the GB (drawn like the bars), a | and the digits on the SNES
   ModGrid(1, gutter >> 1); // the header row put, the gutter like the bars (160x144)
   panel = ModPanel(1 | PANEL_VIEW); // the cell's row above the footer
   rows = (unsigned char)ModStat(MODULE_STAT_ROWS);

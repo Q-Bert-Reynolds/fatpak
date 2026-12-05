@@ -7,7 +7,7 @@ FatPak is an operating system for the Game Boy that runs on the EverDrive GB X7.
 - Markdown is styled; C and RGBDS assembly are syntax highlighted
 - Assemble an `.asm` file into a `.gb` ROM on the Game Boy, and run it
 - Launch games with battery saves, RTC, save states and cheats compatible with the stock EverDrive OS
-- View binary files as hex, `.tiles`, `.tile` and `.2bpp` files as tiles, and Beisbol `.gbmap` maps (assembled on the device, cached, scrolled like the game)
+- View binary files as hex, `.tiles`, `.tile` and `.2bpp` files as tiles, `.csv` files as a spreadsheet, and Beisbol `.gbmap` maps (assembled on the device, cached, scrolled like the game)
 - Themes (`/GBCSYS/THEMES/*.json`): light, dark, pink, high contrast, pastel, sepia, toybox and arcade, and an editor for every palette and each style's look
 
 | | DMG | GBC | SGB 256x224 | SGB 512x448 |
@@ -20,6 +20,7 @@ FatPak is an operating system for the Game Boy that runs on the EverDrive GB X7.
 | File info | ![File info, Game Boy](screenshots/info_dmg.png) | ![File info, Game Boy Color](screenshots/info_gbc.png) | ![File info, 256x224](screenshots/info_sgb.png) | ![File info, 512x448](screenshots/info_sgb512.png) |
 | Hex view | ![Hex view, Game Boy](screenshots/hex_dmg.png) | ![Hex view, Game Boy Color](screenshots/hex_gbc.png) | ![Hex view, 256x224](screenshots/hex_sgb.png) | ![Hex view, 512x448](screenshots/hex_sgb512.png) |
 | Tile view | ![Tile view, Game Boy](screenshots/tiles_dmg.png) | ![Tile view, Game Boy Color](screenshots/tiles_gbc.png) | ![Tile view, 256x224](screenshots/tiles_sgb.png) | ![Tile view, 512x448](screenshots/tiles_sgb512.png) |
+| Spreadsheet | ![Spreadsheet, Game Boy](screenshots/sheet_dmg.png) | ![Spreadsheet, Game Boy Color](screenshots/sheet_gbc.png) | ![Spreadsheet, 256x224](screenshots/sheet_sgb.png) | ![Spreadsheet, 512x448](screenshots/sheet_sgb512.png) |
 | Map view | ![Map view, Game Boy](screenshots/map_dmg.png) | ![Map view, Game Boy Color](screenshots/map_gbc.png) | ![Map view, 256x224](screenshots/map_sgb.png) | ![Map view, 512x448](screenshots/map_sgb512.png) |
 
 ## Themes
