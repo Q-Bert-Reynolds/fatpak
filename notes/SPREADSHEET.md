@@ -1,6 +1,7 @@
 # CSV spreadsheet plan
 
-Status: proposed design. Make the spreadsheet the default viewer and editor for
+Status: stage 1 (the read only viewer, `CSVVIEW.MOD`) in progress; see [Implementation](#implementation).
+The rest is the design for later stages. Make the spreadsheet the default viewer and editor for
 `.csv` files in FatPak, including compound names such as `ui_strings.asm.csv`.
 Target the actual files in `~/Projects/beisbol/beisbolgb/data`, including its
 `strings/` subdirectory. Keep CSV as the document format; spreadsheet view
@@ -28,10 +29,11 @@ logical record, including header/metadata records; they are examples, not limits
 | Ten `strings/*_strings.*.csv` files | 10–169 × 9 | Label, Comment and seven language columns, including Japanese. |
 
 The current corpus uses comma delimiters and CRLF record endings, with no UTF-8
-BOM. Some files omit the final record ending. Quoted text, commas, empty values,
+BOM. All but `announcer_strings.h.csv` omit the final record ending. Quoted text, commas, empty values,
 trailing empty cells and non-ASCII text need lossless handling. The longest
-observed field is 280 Unicode characters; the largest field by UTF-8 byte length
-is 321 bytes. The current files have no embedded record newlines inside quoted
+observed field is 280 Unicode characters (`roledex.csv`); the largest field by UTF-8 byte length
+is 321 bytes (`teams.csv`). The string tables' language columns, and `items.csv` and `teams.csv`,
+have characters outside Latin-1 (Japanese), which FatPak's fonts can't draw. The current files have no embedded record newlines inside quoted
 fields, but the parser must still support them for normal CSV editing.
 
 Reviewed the CSVs and their consumers (`roledex.py`, `moves.py`, `items.py`,
@@ -248,6 +250,63 @@ resume retains the viewport, active cell, range, draft and OSK state. New/Open/
 Close use Save/Discard/Cancel for dirty documents. Temporary calculations or
 view settings alone do not mark the CSV dirty.
 
+## Implementation
+
+What FatPak already has decides much of stage 1, and differs from some of the design above in
+its first version:
+
+- **A viewer module.** `CSVVIEW.MOD` (`modules/csvview.c`, one page: 7,424 bytes with its BSS) runs
+  like `HEXVIEW.MOD`: the browser's `ShowFileView` (`src/browser/viewer.c`) opens the file read only
+  (`FileViewOpen`), draws the header, sets the 4 px fixed font and styled rows, and runs it; the
+  module reads through `ModRead` (32-bit offsets, any size), returns `VIEW_MENU` for Start, and the
+  host's viewer menu (FILE > OPEN AS, INFO; SETTINGS; HELP; CLOSE) runs before it goes on.
+  `.csv` (any case, the last extension: `ui_strings.asm.csv` too) opens it; OPEN AS has SHEET, and
+  OPEN AS > TEXT the editor. An empty file opens as text until stage 2.
+- **Rows composed in software.** Each text row is drawn whole with `ModText` and `ModStyle`: the
+  frozen header row is the module's text row 0, the gutter is the right end of every row, and
+  horizontal scrolling is by whole columns (each row drawn again). No window-register tricks, so
+  the same code works at 160x144 and in SGB fullscreen (64 columns of 4 px at 256x224 and 512x448).
+- **Fixed cells.** 4 px characters: a cell is 11 characters and a dim `|` separator; when the text is
+  cut, the separator is a dim `>`. The gutter is the record count's digits and a separator. 160x144
+  has 40 columns: three cells beside a three-digit gutter; SGB fullscreen five. Column widths stay
+  fixed until a width setting (stage 3).
+- **Header row.** Each column's letters (A..Z, AA.., from the column index) and as much of record
+  1's value as fits; record 1 is still row 1 of the grid. The header source setting comes later.
+- **Text.** UTF-8 is decoded for display only: Latin-1 characters draw, anything else is a dim `?`
+  (one per character, not per byte); a quoted field's newline is a dim `/` (the 4 px font has no `¶`); `""` is `"`. Nothing
+  is ever written in stage 1.
+- **Record index.** On entry the module reads a file up to 128 KiB whole into PSRAM `$0200-$02ff`
+  (`ModLoad`; the viewers' blocks, `MAPVIEW.MOD`'s and `TILEVIEW.MOD`'s while they run), then scans
+  it once with the quote-aware state machine (`ScanTo`, in asm: SDCC's C took ~400 cycles a byte)
+  and keeps each record's 32-bit start from `$0300` (up to 32,511 records), and the widest
+  record's column count. A bigger file is read through `ModRead` (128 bytes a call, each re-reading
+  its sector), its index from `$0200`. On DMG in Gearboy `roledex.csv` (64 KB) opens in 288
+  frames, the small string tables in about 100 (most of it loading the module and the file). `ViewContext` keeps the counts, the active cell, the
+  view's corner and the range's anchor across the menu, so the index isn't scanned again. A
+  visible row is parsed from its record's start, skipping to the first visible column.
+- **Input.** `ModKey` gives keys (A Enter, B Backspace, Start the menu, D-pad repeats); the held
+  buttons come from `ModDriver(0x44)` (`button_state`) and the keyboard's modifiers from
+  `ModDriver(0x45)` (`kb_modifiers`). D-pad: a cell; B held: a page (rows, or columns for left and
+  right); A held, or Shift with the arrows: a range from the anchor (A and B: by pages); a plain move
+  collapses it. Keyboard: arrows, Page Up/Down, Home/End (the row's first/last column), Ctrl+Home/
+  End (A1, the last cell).
+- **Selection.** The active cell is the row's highlight (`ModSelect`); a range highlights its columns
+  on each of its rows, with `ModSelect`'s new `MOD_KEEP` (set one row without clearing the others).
+  The footer shows `C12`, or `C12:F19`.
+- **Speed.** A move in view takes ~4 frames; a row's scroll (`ModScroll`, then the header and the new
+  row) 4-8; a move past the visible columns draws every row again: ~22 frames on DMG, 10 on GBC.
+- **Tests.** `tests/test_browser_menu.cpp`'s `CsvView` (a fixture with quotes, `""`, a quoted newline,
+  UTF-8 and a cut cell: the grid, styles, moves, ranges, pages, scrolling, the menu) and `CsvCorpus`
+  (each Beisbol CSV, `BEISBOL_DATA` or `~/Projects/beisbol/beisbolgb/data`: Ctrl+End's address and
+  the last record's cells and the header against a CSV parser); `FATPAK_ONLY=csv` or `corpus` runs one.
+
+Stage 2 (editing) needs more than this: a field row longer than `lib/field.c`'s 40 Latin-1
+characters, edits kept in PSRAM beside the index (the viewers' blocks), undo, and a host save that
+streams the source and the edited records to a temporary file and replaces the target (the
+`THEME_SAVE` pattern: the module leaves a request and its data, the host saves and runs it again).
+It probably needs a wide module, whose BSS is `tile_buffer` and the lexer's state: the grid then
+has to be drawn without them. Measure stage 1 first.
+
 ## Runtime, rendering and storage
 
 Begin with a normal UI module and host-owned file writes. Measure code, BSS,
@@ -291,10 +350,10 @@ borrowed module pages. Saving must not run Beisbol's generators automatically.
 
 ## Delivery sequence and verification
 
-1. **Read-only default viewer.** Route CSV to a streaming grid, support the full
+1. **Read-only default viewer** (in progress). Route CSV to a streaming grid, support the full
    corpus, fixed cell sizes, frozen column labels, right row numbers, cell/page
-   movement, A selection/ranges and footer coordinates. Validate fullscreen and
-   OSK geometry on each display mode.
+   movement, A selection/ranges and footer coordinates. Validate fullscreen
+   geometry on each display mode (the OSK comes with editing).
 2. **Complete cell editing.** Add the bottom row, long UTF-8 drafts, OSK toggle,
    Apply/Cancel, undo, Save/Save As and recoverable writes. Accept when every
    target file can be edited/reopened without truncation or unrelated changes.

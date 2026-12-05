@@ -96,6 +96,7 @@
 #define MOD_HEADER 0xFE//ModText's rows for the file name and status bars (a list row can be TB_ROWS at 256x224)
 #define MOD_STATUS 0xFF
 #define MOD_SPAN 0x80//ModSelect's row | MOD_SPAN: the row's other selection (render_spans), the first kept
+#define MOD_KEEP 0x40//ModSelect's row | MOD_KEEP: that row's selection, the other rows' kept (CSVVIEW's ranges)
 #define MOD_FIELD 0xFC//ModText's rows for the panel's text fields, between the text and the OSK: MOD_FIELD (the first) and MOD_FIELD + 1
 #define PANEL_FIELDS  0b00000011//ModPanel(state): the text fields' rows (1 or 2// 0 closes the panel, the screen as it was)
 #define PANEL_KEYS    0b00000100//the OSK has the pad (else the fields do: its highlight hidden, the D-pad moves in them)

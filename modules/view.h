@@ -1,15 +1,19 @@
 #ifndef FATPAK_MODULE_VIEW_H
 #define FATPAK_MODULE_VIEW_H
-// The read only viewers' (HEXVIEW, TILEVIEW, MAPVIEW, FILEINFO) Start: the module returns VIEW_MENU,
+// The read only viewers' (HEXVIEW, TILEVIEW, CSVVIEW, MAPVIEW, FILEINFO) Start: the module returns VIEW_MENU,
 // the host shows its menu (FILE, EDIT, SETTINGS, HELP, CLOSE: src/browser/browser.c's BrowserMenu) and,
 // unless that closed it, runs the module again to go on where it was
 #define VIEW_MENU 0xFE // ModuleMain's result (module_status)
 
-// HEXVIEW's and TILEVIEW's context (src/browser/viewer.c's ShowFileView): the file's size; where the
+// HEXVIEW's, TILEVIEW's and CSVVIEW's context (src/browser/viewer.c's ShowFileView): the file's size; where the
 // view is, kept across the menu (0 the first time)
 typedef struct {
   unsigned long size;
   unsigned long top, cursor; // HEXVIEW's byte offsets; TILEVIEW's first tile on the sheet and the selected one
   unsigned char hires; // SETTINGS > RESOLUTION is 512x448 (TILEVIEW in SGB fullscreen)
+  unsigned int records, columns; // CSVVIEW's index in PSRAM (0 records: not read yet, the rest unset)
+  unsigned int row, col, top_row, left_col, anchor_row, anchor_col; // its active cell, view and range's anchor
+  unsigned char ranged; // a range from the anchor is selected
+  const char* name; // CSVVIEW: the file's name in its folder, which the host sets as module_dir (ModLoad)
 } ViewContext;
 #endif

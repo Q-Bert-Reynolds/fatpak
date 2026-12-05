@@ -20,6 +20,7 @@
     {"name": "FIND", "id": 17, "sources": ["find.c", "lib/field.c", "lib/text.c"]},
     {"name": "BROWSER", "id": 18, "sources": ["browser.c"], "allocs": 25000},
     {"name": "NAME", "id": 19, "sources": ["name.c"]},
-    {"name": "SEARCH", "id": 20, "sources": ["search.c", "lib/field.c"]}
+    {"name": "SEARCH", "id": 20, "sources": ["search.c", "lib/field.c"]},
+    {"name": "CSVVIEW", "id": 21, "sources": ["csvview.c", "lib/text.c"]}
   ]
 }

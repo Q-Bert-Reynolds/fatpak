@@ -396,6 +396,12 @@ void ModuleAPIStyle(unsigned char row, const char* styles) {
 // row | MOD_SPAN: that row's other selection too (render_spans' first, as the editor's kept ones)
 void ModuleAPISelect(unsigned char row, unsigned char first, unsigned char end) {
   unsigned char i, at;
+  if (row != 0xFF && (row & MOD_KEEP)) { // (a row below MOD_KEEP: never with MOD_SPAN)
+    at = (render_text_top + (row & (unsigned char)~MOD_KEEP)) << 1;
+    render_sel[at] = first;
+    render_sel[at + 1] = end;
+    return;
+  }
   if (row != 0xFF && (row & MOD_SPAN)) {
     render_spans[0] = render_text_top + (row & (unsigned char)~MOD_SPAN);
     render_spans[1] = first;

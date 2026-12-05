@@ -144,7 +144,7 @@ RAM instead when `$BD06` bit 1 is set).
 | `$3d55-$3d64` | Filename prompt undo ring (64 states) |
 | `$3d65-$3d67` | The open file's syntax definition (`SYNTAX_BLOCK`, `fs_LoadSyntax`) |
 | `$3a80-$3a88` | SETTINGS > THEME: the themes' names (`THEME_LIST_BLOCK`) and a theme file's text (`THEME_JSON_BLOCK`) |
-| `$0200-$03ff` | `MAPVIEW.MOD`, while it runs: the wrapper `ASM.MOD` builds, then the map's cache, both files' tiles and drawn chunks; the cache's path at `$03ff` for the browser |
+| `$0200-$03ff` | The viewers, one at a time while it runs (and across its menu): `MAPVIEW.MOD`'s wrapper `ASM.MOD` builds, then the map's cache, both files' tiles and drawn chunks, the cache's path at `$03ff` for the browser; `TILEVIEW.MOD`'s SNES tiles (`$0240`); `CSVVIEW.MOD`'s file (`$0200-$02ff`) and record index (`$0300-$03fe`) |
 | `$0400-$3cff` | Large-file add buffer (`ADD_MAX` = `$720000` bytes), bounded before protected assets |
 | `$0400-$0bff`, `$0c00-$0fff` | While a text-buffer document is open: `ASM.MOD`'s ROM image (1 MiB) and symbol table ([ASSEMBLER.md](ASSEMBLER.md)) |
 | `$3d80-$3dc5` | Module staging, page backups and the WRAMX backup ([MODULES.md](MODULES.md)) |

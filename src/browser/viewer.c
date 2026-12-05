@@ -1,5 +1,6 @@
 // Read only views of files the editor can't show: .tiles, .tile and .2bpp (2bpp Game Boy tiles, as
-// img2rgbds.py writes them) in TILEVIEW.MOD (modules/tileview.c), Beisbol .gbmap maps in MAPVIEW.MOD
+// img2rgbds.py writes them) in TILEVIEW.MOD (modules/tileview.c), .csv tables in CSVVIEW.MOD
+// (modules/csvview.c, notes/SPREADSHEET.md), Beisbol .gbmap maps in MAPVIEW.MOD
 // (modules/mapview.c), and binary files (a NUL in the first sector; text never has one) in
 // HEXVIEW.MOD (modules/hexview.c). TILEVIEW and HEXVIEW read the file through ModRead. MAPVIEW
 // views a cache of the map assembled (ViewMap): the first time, or after the map changes, ASM.MOD and
@@ -33,10 +34,11 @@ extern void SetWindowBlock(unsigned int block);
 #define KIND_HEX   0 // ViewKind
 #define KIND_TILES 1
 #define KIND_MAP   2
+#define KIND_CSV   3
 
-// KIND_TILES for a .tiles, .tile or .2bpp name, KIND_MAP for .gbmap, any case, else KIND_HEX. Each
-// candidate ends in a space, which an extension's NUL matches after the | $20 that lower cases it
-// (FAT names can't end in a space); .gbmap is the last, so the list's end follows its match.
+// KIND_TILES for a .tiles, .tile or .2bpp name, KIND_MAP for .gbmap, KIND_CSV for .csv, by the last
+// extension, any case, else KIND_HEX. Each candidate ends in its kind (below 32), which the name's NUL
+// (| $20: a space, which FAT names can't end in) reaches together with it; a 0 ends the list.
 static unsigned char ViewKind(const char* name) __naked {
   name;
   __asm
@@ -64,27 +66,24 @@ static unsigned char ViewKind(const char* name) __naked {
 	inc	de
 	or	a, 32
 	cp	a, [hl]
-	jr	nz, .skip
 	inc	hl
+	jr	z, .cmp ;// (the name's end, 32, never matches a letter)
+	dec	hl
 	cp	a, 32
-	jr	nz, .cmp
+	jr	nz, .skip
 	ld	a, [hl]
 	cp	a, 32
-	ld	a, KIND_TILES
-	ret	nz
-	inc	a
-	ret
+	ret	c ;// both ended: the kind
 .skip:
 	ld	a, [hl+]
 	cp	a, 32
-	jr	nz, .skip
+	jr	nc, .skip ;// past the candidate's kind
 	ld	a, [hl]
-	cp	a, 32 ;// the list's end
+	or	a, a
 	jr	nz, .next
-	xor	a, a
-	ret
+	ret ;// the list's end: KIND_HEX
 .exts:
-	db	"tiles tile 2bpp gbmap ", 32
+	db	"tiles", KIND_TILES, "tile", KIND_TILES, "2bpp", KIND_TILES, "gbmap", KIND_MAP, "csv", KIND_CSV, 0
   __endasm;
 }
 
@@ -173,7 +172,8 @@ unsigned char ShowFileView(char* path, const FileEntry* entry, unsigned char mod
   char line[FS_NAME_SIZE];
   ViewContext v;
   MapContext m;
-  unsigned char result, kind = mode == VIEW_TILES ? KIND_TILES : mode ? KIND_HEX : ViewKind(entry->name), shown, action = 0;
+  unsigned char result, kind = mode == VIEW_TILES ? KIND_TILES : mode == VIEW_SHEET ? KIND_CSV : mode ? KIND_HEX : ViewKind(entry->name),
+    shown, action = 0;
   unsigned int n;
   char* slash = path;
   if (mode == VIEW_TEXT || FileViewOpen(path)) return 0; // opening it as text reports the error
@@ -187,15 +187,16 @@ unsigned char ShowFileView(char* path, const FileEntry* entry, unsigned char mod
   if (shown) {
     v.size = view_size;
     v.top = v.cursor = 0;
+    v.records = 0;
     v.hires = resolution == RESOLUTION_512;
     m.state = MAP_NEW;
     m.kept = 0;
     for (n = 0; path[n]; ++n) if (path[n] == '/') slash = path + n;
     while (1) {
       if (!m.kept) {
-        font = kind ? FONT_VWF : FONT_FIXED;
+        font = kind == KIND_TILES || kind == KIND_MAP ? FONT_VWF : FONT_FIXED;
         SetFont(font);
-        render_text = !kind; // hex: styled rows, the module dims non-printing bytes
+        render_text = font == FONT_FIXED; // hex and csv: styled rows (dim bytes, separators, row numbers)
         ViewBegin();
         *ToLatin1(line, entry->name, FS_NAME_SIZE - 1) = 0;
         DrawRow(HEADER_LINE, 1, line);
@@ -208,6 +209,14 @@ unsigned char ShowFileView(char* path, const FileEntry* entry, unsigned char mod
         m.dir = path;
         m.name = slash + 1;
         result = ViewMap(&m);
+        *slash = '/';
+      }
+      else if (kind == KIND_CSV) { // its folder for ModLoad, which reads the file whole
+        *slash = 0;
+        module_dir = path;
+        v.name = slash + 1;
+        result = RUN_MODULE(CSVVIEW);
+        module_dir = 0;
         *slash = '/';
       }
       else result = kind ? RUN_MODULE(TILEVIEW) : RUN_MODULE(HEXVIEW);

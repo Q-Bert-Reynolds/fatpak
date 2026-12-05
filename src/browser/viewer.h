@@ -5,7 +5,8 @@
 #define VIEW_TEXT  1
 #define VIEW_HEX   2
 #define VIEW_TILES 3
-// shows path read only if it's a .tiles, .tile or .2bpp file (TILEVIEW.MOD), a .gbmap (MAPVIEW.MOD) or binary, a NUL in its first sector
+#define VIEW_SHEET 4
+// shows path read only if it's a .tiles, .tile or .2bpp file (TILEVIEW.MOD), a .csv (CSVVIEW.MOD), a .gbmap (MAPVIEW.MOD) or binary, a NUL in its first sector
 // (HEXVIEW.MOD), or as mode says; returns 1 if it did and closed (the browser lists its folder again
 // after), 0 to open it as text (VIEW_TEXT, or an empty file), or ACTION_OPEN + a mode from its menu's
 // OPEN AS or INFO. Start in a viewer is BrowserMenu's (MENU_VIEWER, MENU_MAP), and the viewer goes on

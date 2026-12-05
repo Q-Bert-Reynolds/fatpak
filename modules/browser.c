@@ -385,7 +385,7 @@ static unsigned char Menu(void) {
     }
     item = 0;
     while (((item = Pick(first, count, item)) < PICK_BACK ? (item += off) : item) == 1 && !menu &&
-           (view = Pick(S_VIEW_TEXT, 3, 0)) == PICK_BACK) item -= off; // OPEN AS's B goes back to FILE
+           (view = Pick(S_VIEW_TEXT, 4, 0)) == PICK_BACK) item -= off; // OPEN AS's B goes back to FILE
     if (item == PICK_BACK) continue;
     if (item == PICK_CANCEL || view == PICK_CANCEL) return 0;
     break;

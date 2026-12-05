@@ -154,6 +154,12 @@ KBDriverInstall::
   ld bc, sys_info
   cp $43
   ret z
+  ld bc, button_state;the buttons held, pad and keyboard (CSVVIEW: A or B with the D-pad)
+  cp $44
+  ret z
+  ld bc, kb_modifiers;the keyboard's modifiers held (KB_MOD_*)
+  cp $45
+  ret z
   ld bc, kb_type
   cp $40
   ret z

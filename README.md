@@ -48,7 +48,7 @@ pad opened it, SELECT hides it). Enter keeps the filter (the footer shows it) un
 (the Menu or Super key) in the find bar offers DIRECTORY (the same), RECURSIVE or ALL FILES (every folder under this
 one, or on the card: a list of the matches with their paths, A goes to one) and CANCEL, which Escape does at once. Text files open in
 the editor, `.gb` and `.gbc` files launch, `.tiles`, `.tile` and `.2bpp` files open in the tile viewer, `.gbmap` maps in the map viewer (the
-D-pad scrolls, B held runs, the header and footer say where you are, START opens its menu: Rebuild, Full screen, Close; in SGB fullscreen the SNES draws it at 256x224, or 512x448 with the menu's Hi-res) and other binary files in the hex viewer. The viewers are read only; B goes back (from a map, its menu's Close). On a keyboard, Escape is START everywhere.
+D-pad scrolls, B held runs, the header and footer say where you are, START opens its menu: Rebuild, Full screen, Close; in SGB fullscreen the SNES draws it at 256x224, or 512x448 with the menu's Hi-res) other binary files in the hex viewer, and `.csv` tables in the spreadsheet viewer (a frozen header row of column letters, the record numbers at the right; A held or Shift selects a range, B held pages; editing comes later). The viewers are read only; B goes back (from a map, its menu's Close). On a keyboard, Escape is START everywhere.
 
 **Text editor.**
 
