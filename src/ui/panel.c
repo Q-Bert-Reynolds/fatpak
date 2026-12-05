@@ -80,6 +80,7 @@ unsigned char ModuleAPIPanel(unsigned char state) {
   if (sys_info & SYS_INFO_SGBFS) rows = 0;
   if (!(old & PANEL_OPEN)) {
     panel_saved = 0;
+    if (state & PANEL_VIEW) goto opened; // (read only: as the screen is)
     if (!bars_on) {
       bars_on = 1;
       panel_saved = 1;
@@ -89,6 +90,7 @@ unsigned char ModuleAPIPanel(unsigned char state) {
       panel_saved |= 2;
     }
   }
+opened:
   panel_state = PANEL_OPEN | rows | (state & PANEL_KEYS);
   if (!(old & PANEL_OPEN) || rows != (old & PANEL_FIELDS)) PanelLayout();
   else if (osk_shown && !(sys_info & SYS_INFO_SGBFS) && ((old ^ panel_state) & PANEL_KEYS)) {
@@ -96,4 +98,14 @@ unsigned char ModuleAPIPanel(unsigned char state) {
     OSKShow(OSK_HAS_PAD());
   }
   return (rows ? PANEL_ROWS : 0) | (osk_shown ? PANEL_OSK : 0) | (input_keys ? PANEL_INPUT_KEYS : 0);
+}
+
+// ModGrid(rows, gutter) (ABI 19, CSVVIEW's column header and row numbers): the first rows text rows stay put in
+// the window at 160x144 while the rest scroll under them (Layout, src/ui/scrollbar.asm's RenderWindowRows), and
+// each text row's last gutter tiles are drawn like the bars (src/ui/render.asm's RenderSelectionMask); 0, 0 ends it
+void ModuleAPIGrid(unsigned char rows, unsigned char gutter) {
+  grid_rows = rows;
+  grid_gutter = gutter;
+  PanelLayout();
+  EditorRedraw();
 }

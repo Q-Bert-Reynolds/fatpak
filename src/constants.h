@@ -100,6 +100,7 @@
 #define MOD_FIELD 0xFC//ModText's rows for the panel's text fields, between the text and the OSK: MOD_FIELD (the first) and MOD_FIELD + 1
 #define PANEL_FIELDS  0b00000011//ModPanel(state): the text fields' rows (1 or 2// 0 closes the panel, the screen as it was)
 #define PANEL_KEYS    0b00000100//the OSK has the pad (else the fields do: its highlight hidden, the D-pad moves in them)
+#define PANEL_VIEW    0b00001000//ModPanel(state): fields to read, not edit: opening them shows neither the bars nor the OSK
 #define PANEL_OPEN    0b10000000//(panel_state: the panel is up)
 #define PANEL_ROWS    1//ModPanel's result: the fields have rows (not in SGB fullscreen: the status bar instead)
 #define PANEL_OSK     2//and the OSK is shown
@@ -149,7 +150,7 @@
 #define ASM_SECTOR_BLOCK 0x3A03u//a directory sector LINK.MOD reads (ModSector)
 #define ASM_OLD_BLOCK    0x307Eu//the last build.obj, loaded at the files' end (up to ASM_FILE_END) while it's used
 #define ASM_BUILD_BLOCK  0x2130u//the new build.obj, put together over the files after the link (FileWriteImage $2000)
-#define MODULE_ABI     18//newest ABI the host provides, modules built for older ones still load
+#define MODULE_ABI     19//newest ABI the host provides, modules built for older ones still load
 #define MODULE_FORMAT  1//one page, BSS after the code
 #define MODULE_FORMAT_WIDE 2//pages MODULE_PAGE and MODULE_PAGE2, BSS at MODULE_BSS
 #define MODULE_HEADER  32//bytes before the payload

@@ -26,12 +26,18 @@ static unsigned char IsOSKBlock(unsigned char block, unsigned char rows) { // on
 // while the text scrolls. Stages SCY and LCDC (RenderStage), applied at line 144
 // On GBC the ring has a spare block (18) for the row scrolling in or out (see src/ui/render.asm)
 // Text row 0 keeps its block, so rows that keep theirs aren't drawn again
+// ModGrid's pinned rows (grid_pin) are text rows too, but in the window with their own block, like the bars
+static unsigned char pinned_block;
 void Layout(void) {
   unsigned char row, line, block, map_row, i = 0, osk = screen_rows - (bars << 1) - tb_rows; // the panel's rows (src/ui/panel.h)
-  unsigned char length = tb_rows + render_gbc, first = ring_blocks[ring_pos];
+  unsigned char length, first = ring_blocks[ring_pos];
+  grid_pin = screen_rows == TB_ROWS && grid_rows < tb_rows ? grid_rows : 0;
+  length = tb_rows - grid_pin + render_gbc;
+  pinned_block = 0xFF;
   if (screen_rows == TB_ROWS) for (block = 0; block < screen_rows + render_gbc; ++block) {
     if (bars && (block == HEADER_BLOCK || block == STATUS_BLOCK)) continue;
     if (osk && IsOSKBlock(block, osk)) continue;
+    if (grid_pin && pinned_block == 0xFF) { pinned_block = block; continue; } // (one pinned row)
     if (block == first) ring_pos = i;
     ring_blocks[i++] = block;
   }
@@ -41,10 +47,15 @@ void Layout(void) {
   render_text_top = bars;
   for (row = 0; row < screen_rows; ++row) {
     line = row - bars;
-    if (line < tb_rows) {
+    if (line < grid_pin) { // in the window, put
+      block = pinned_block;
+      map_row = BG_MAP_ROWS;
+      render_row_fonts[row] = font;
+    }
+    else if (line < tb_rows) {
       block = ring_blocks[i];
       if (++i == length) i = 0;
-      map_row = (ring_top + line) & (BG_MAP_ROWS - 1);
+      map_row = (ring_top + line - grid_pin) & (BG_MAP_ROWS - 1);
       render_row_fonts[row] = font;
     }
     else {
@@ -68,13 +79,13 @@ void Layout(void) {
       }
     }
   }
-  render_pending_scy = (ring_top - bars) << 3;
+  render_pending_scy = (ring_top - bars - grid_pin) << 3;
   if (screen_rows == TB_ROWS) RenderStage();
 }
 
 // scrolls the screen one row with SCY (dir 1 = down), the block leaving the screen draws the new row
 void ScrollRing(unsigned char down) {
-  unsigned char length = tb_rows + render_gbc;
+  unsigned char length = tb_rows - grid_pin + render_gbc;
   if (down) {
     ring_pos = ring_pos == length - 1 ? 0 : ring_pos + 1;
     ring_top = (ring_top + 1) & (BG_MAP_ROWS - 1);

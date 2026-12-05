@@ -559,7 +559,8 @@ static void CaretUI(const char* image, const char* symbols, const char* data, bo
         s.memory->Write(at,code); s.memory->Write(at+1,mods); s.memory->Write(s.syms.at("kb_event_write"),(w+1)&15);
         Frames(s.core,frames);};
     const unsigned CTRL=0x20;
-    auto idle=[&](){for(unsigned n=0;n<900 && Byte(s,"_module_busy");++n) Frames(s.core,1);return !Byte(s,"_module_busy");};
+    auto idle=[&](){for(unsigned n=0;n<900 && Byte(s,"_module_busy");++n) Frames(s.core,1);
+        Frames(s.core,10);return !Byte(s,"_module_busy");}; // (module_busy clears before the host's CaretFound runs)
     auto next=[&](){key('d',CTRL,10);return idle();};
     auto text=[&](){key('s',CTRL,200);auto b=Read(s.root+"/Cats.txt");return std::string(b.begin(),b.end());};
     auto expect=[&](const char* want,const char* what){std::string got=text();if(got!=want)fprintf(stderr,"%s: '%s'\n",what,got.c_str());Check(got==want,what);};

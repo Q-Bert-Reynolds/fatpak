@@ -537,6 +537,12 @@ RenderWindowRowsPage:
     ld a, c
     sub a, e
     ld e, a
+    ld a, [_grid_pin];(ModGrid's pinned rows are laid out like the bars)
+    ld d, a
+    ld a, e
+    cp a, d
+    ld a, [scroll_shown]
+    jr c, .bar
     ld a, [_tb_rows]
     dec a
     cp a, e;carry: not a text row

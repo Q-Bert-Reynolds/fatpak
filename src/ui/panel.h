@@ -14,6 +14,7 @@ extern unsigned char panel_state; // PANEL_* as ModPanel last set them, PANEL_OP
 extern unsigned char panel_saved; // what opening it changed: 1 the bars were hidden, 2 the OSK was
 extern unsigned char field_sel[4]; // each field row's selected columns: first, end (equal: none)
 extern unsigned char field_caret[2]; // the cursor sprite in a field: its screen row (0 none), x
+extern unsigned char grid_rows, grid_gutter, grid_pin; // ModGrid's (src/wram.asm)
 extern void FieldCaret(void); // moves the cursor sprite there, if a field has it (src/editor/editor.asm)
 
 unsigned char PanelRows(void); // rows the panel takes from the text

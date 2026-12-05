@@ -262,16 +262,24 @@ its first version:
   host's viewer menu (FILE > OPEN AS, INFO; SETTINGS; HELP; CLOSE) runs before it goes on.
   `.csv` (any case, the last extension: `ui_strings.asm.csv` too) opens it; OPEN AS has SHEET, and
   OPEN AS > TEXT the editor. An empty file opens as text until stage 2.
-- **Rows composed in software.** Each text row is drawn whole with `ModText` and `ModStyle`: the
-  frozen header row is the module's text row 0, the gutter is the right end of every row, and
-  horizontal scrolling is by whole columns (each row drawn again). No window-register tricks, so
-  the same code works at 160x144 and in SGB fullscreen (64 columns of 4 px at 256x224 and 512x448).
+- **Rows composed in software, the header in the window.** Each text row is drawn whole with `ModText`
+  and `ModStyle`. At 160x144 `ModGrid(1, gutter)` pins text row 0, the column header, in the window
+  (its own block, like the bars: `Layout`, `RenderWindowRows`), so the rows scroll under it and a row's
+  scroll draws only the incoming row (the header's text is written again, unchanged, so the row cache
+  skips it); the gutter is each row's last two tiles, drawn like the bars (`RenderSelectionMask`).
+  Horizontal moves go by whole columns, every row drawn again: the DMG/SGB's VRAM has no tiles for
+  rows wider than the screen. In SGB fullscreen (64 columns of 4 px at 256x224 and 512x448) the same
+  rows go to the SNES, the header and gutter as text (a `|` before the gutter there).
 - **Fixed cells.** 4 px characters: a cell is 11 characters and a dim `|` separator; when the text is
-  cut, the separator is a dim `>`. The gutter is the record count's digits and a separator. 160x144
-  has 40 columns: three cells beside a three-digit gutter; SGB fullscreen five. Column widths stay
+  cut, the separator is a dim `>`. The gutter is a space and the record count's digits, whole tiles
+  (4 characters to 999 records). 160x144 has 40 columns: three cells beside the gutter; SGB fullscreen five.
+- **The cell's row.** A panel field row above the footer (`ModPanel(1 | PANEL_VIEW)`: no OSK, the
+  bars as they were), drawn like the find bar, shows the active cell's text (a dim `Empty` hint);
+  in SGB fullscreen, where fields are the status bar's, the footer shows it after the address. Column widths stay
   fixed until a width setting (stage 3).
 - **Header row.** Each column's letters (A..Z, AA.., from the column index) and as much of record
-  1's value as fits; record 1 is still row 1 of the grid. The header source setting comes later.
+  1's value as fits, drawn like the bars; record 1 is still row 1 of the grid. The header source
+  setting comes later. 160x144 shows 14 records under it.
 - **Text.** UTF-8 is decoded for display only: Latin-1 characters draw, anything else is a dim `?`
   (one per character, not per byte); a quoted field's newline is a dim `/` (the 4 px font has no `¶`); `""` is `"`. Nothing
   is ever written in stage 1.
@@ -293,8 +301,7 @@ its first version:
 - **Selection.** The active cell is the row's highlight (`ModSelect`); a range highlights its columns
   on each of its rows, with `ModSelect`'s new `MOD_KEEP` (set one row without clearing the others).
   The footer shows `C12`, or `C12:F19`.
-- **Speed.** A move in view takes ~4 frames; a row's scroll (`ModScroll`, then the header and the new
-  row) 4-8; a move past the visible columns draws every row again: ~22 frames on DMG, 10 on GBC.
+- **Speed.** A move in view takes ~4 frames; a row's scroll (`ModScroll`, the new row) 4-6; a move past the visible columns draws every row again: ~22 frames on DMG, 10 on GBC.
 - **Tests.** `tests/test_browser_menu.cpp`'s `CsvView` (a fixture with quotes, `""`, a quoted newline,
   UTF-8 and a cut cell: the grid, styles, moves, ranges, pages, scrolling, the menu) and `CsvCorpus`
   (each Beisbol CSV, `BEISBOL_DATA` or `~/Projects/beisbol/beisbolgb/data`: Ctrl+End's address and

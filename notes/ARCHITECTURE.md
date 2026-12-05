@@ -330,7 +330,10 @@ Text is drawn as pixels so fonts can be any width. Every cell has its own tile
   rows ring through the BG map from `ring_top`/`ring_pos`. The filename bar
   (`tile_buffer` row 18, block 8), OSK (blocks 9-13) and status bar (row 19, block
   17) live in the window, stacked from window row 0, so they don't scroll. Bars
-  draw fully selected. `render_text_top` is text row 0's screen row.
+  draw fully selected. `render_text_top` is text row 0's screen row. A module's
+  `ModGrid` pins its first text rows (`grid_pin`: CSVVIEW's column header) in the
+  window too, each with its own block outside the ring, and draws each text row's
+  last tiles like the bars (`grid_gutter`, `RenderSelectionMask`).
 - **LCDC events:** `RenderStage` builds per-frame `render_events` (LY, tile mode,
   window bit); `RenderLCDInterrupt` fires the line before and writes LCDC in
   HBlank. Tile-mode switches land mid-band of shared blocks to tolerate late

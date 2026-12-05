@@ -10,12 +10,16 @@
 - Encodings: UTF-8 in large documents, CP437/CP1252, and a way to see or change a file's encoding.
 - `tb_Load` scans up to 64 KB at boot (~0.9 s on DMG): tighten the loop; profile large gap moves.
 
-# Pad, keyboard and the find bars
+# Find / Replace
+- B should close the find menu when there's no text
+- Start should submit text 
+- Selecting the search type shouldn't immediately trigger the search
+
+# Window Layer
 
 - Hints follow the last input (`input_keys`, `FooterCompose`): after a key A shows ↵, B ⌫, Select ⭾ and Start the escape icon. The find bars have their own keyboard hint (`FIND_KEYS_FOOTER`: Escape closes them, Enter finds, Menu or Super opens their menu; `ModPanel`'s `PANEL_INPUT_KEYS`). The Menu and Super keys are `KEY_MENU` everywhere; the iGKB's Menu key (HID Application) is mapped but untested, and it can't send Super.
 - Status bar strings too wide beside the clock are cut at build time (`strings.py`'s `fit`, a warning), not at runtime: a message's numbers can still run under the clock.
 - `img/ui_font.png`'s layout (2026-12-04, `src/charmap.asm` names every code): ⌫ (8) and ⌦ (127) have light grey pixels the 1 bpp fonts don't draw; 157 is the last free code below 160.
-- Test on hardware: the footer's icons flipping, Tab for INFO and B leaving it, Select moving the find/replace bars, the pad opening FIND with the OSK, the close button's ink (DMG, GBC, SGB), the bars' menus, Escape closing them, the Menu and Super keys (PS/2 and iGKB), the new glyphs on DMG, GBC and the SNES.
 
 # Text Editor
 
@@ -66,7 +70,7 @@
 
 Plan: [SPREADSHEET.md](notes/SPREADSHEET.md#implementation). `CSVVIEW.MOD`, opened on a `.csv`.
 
-- Stage 1, the read only viewer (`CSVVIEW.MOD`): done in Gearboy, all sixteen Beisbol CSVs (`CsvCorpus`). Left: try it on hardware (DMG, GBC, SGB fullscreen's 64 columns, untested); a move past the visible columns draws every row (~22 frames on DMG); a file over 128 KiB is read through `ModRead`, 128 bytes a call re-reading its sector (slow: make `FileViewRead` keep its sector, or `ModRead` 512); the 4 px font has no ¶ ¬ ¦ » (a quoted newline is a dim `/`, the others blank); HELP has no CSV page; an empty `.csv` opens as text.
+- Stage 1, the read only viewer (`CSVVIEW.MOD`): done in Gearboy, all sixteen Beisbol CSVs (`CsvCorpus`). Left: try it on hardware (DMG, GBC, SGB fullscreen's 64 columns, untested; the window header with the mouse's scroll bar); a move past the visible columns draws every row (~22 frames on DMG): on GBC, 32-tile rows (its second VRAM bank) could scroll sideways with SCX, the row numbers then in a window column (`RenderWindowRows`, pointing at each row's last two tiles; it would snap while GBC's smooth scroll moves the rows under it); a file over 128 KiB is read through `ModRead`, 128 bytes a call re-reading its sector (slow: make `FileViewRead` keep its sector, or `ModRead` 512); the 4 px font has no ¶ ¬ ¦ » (a quoted newline is a dim `/`, the others blank); HELP has no CSV page; an empty `.csv` opens as text.
 - Stage 2, editing: a long UTF-8 field row with the OSK, Apply/Cancel, undo, edits in PSRAM, a host save through a temporary file (byte-identical when unchanged); an empty `.csv` opens here; probably a wide module.
 - Stage 3: clipboard ranges, fill/clear, insert/delete rows and columns, Go To, Find, column width, header source (record 4 for `learned_moves.csv`).
 - Stage 4: temporary sort/filter, selection sums, Beisbol profiles (team groups).
@@ -93,13 +97,13 @@ Plan: [ANIMATION.md](notes/ANIMATION.md). `ANIM.MOD`, opened on a `.gbms`; the m
 - Shared metasprite decoder in `modules/lib`, used by `ANIM.MOD` and the map editor.
 - Static pose, then frames/timeline/playback. Done when the ball's cutter clip is made on the joypad and thrown in Beisbol.
 
-# Tile Viewer
+# Tile Editor
 
 - SGB fullscreen (the SNES's map): try it on hardware.
 - FULL SCREEN doesn't hide its bars.
 - The menu after Start redraws the page.
 
-# Hex Viewer
+# Hex Editor
 
 - FULL SCREEN doesn't hide its bars.
 - The menu after Start redraws the page.

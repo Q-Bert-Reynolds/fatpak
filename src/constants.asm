@@ -118,6 +118,7 @@ DEF MOD_KEEP EQU $40;ModSelect's row | MOD_KEEP: that row's selection, the other
 DEF MOD_FIELD EQU $FC;ModText's rows for the panel's text fields, between the text and the OSK: MOD_FIELD (the first) and MOD_FIELD + 1
 DEF PANEL_FIELDS  EQU %00000011;ModPanel(state): the text fields' rows (1 or 2; 0 closes the panel, the screen as it was)
 DEF PANEL_KEYS    EQU %00000100;the OSK has the pad (else the fields do: its highlight hidden, the D-pad moves in them)
+DEF PANEL_VIEW    EQU %00001000;ModPanel(state): fields to read, not edit: opening them shows neither the bars nor the OSK
 DEF PANEL_OPEN    EQU %10000000;(panel_state: the panel is up)
 DEF PANEL_ROWS    EQU 1;ModPanel's result: the fields have rows (not in SGB fullscreen: the status bar instead)
 DEF PANEL_OSK     EQU 2;and the OSK is shown
@@ -178,7 +179,7 @@ DEF ASM_PREP_BLOCK   EQU $3A00;LINK.MOD's check of build.obj before ASM.MOD runs
 DEF ASM_SECTOR_BLOCK EQU $3A03;a directory sector LINK.MOD reads (ModSector)
 DEF ASM_OLD_BLOCK    EQU $307E;the last build.obj, loaded at the files' end (up to ASM_FILE_END) while it's used
 DEF ASM_BUILD_BLOCK  EQU $2130;the new build.obj, put together over the files after the link (FileWriteImage $2000)
-DEF MODULE_ABI     EQU 18;newest ABI the host provides, modules built for older ones still load
+DEF MODULE_ABI     EQU 19;newest ABI the host provides, modules built for older ones still load
 DEF MODULE_TABLE   EQU $7F00;ABI jump table in resident bank 1, 3 bytes per entry
 DEF MODULE_SLOTS   EQU 48;entries reserved for it
 DEF MODULE_FORMAT  EQU 1;one page, BSS after the code

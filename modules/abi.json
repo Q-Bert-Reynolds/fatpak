@@ -46,6 +46,7 @@
     ["Wait", "unsigned char", "void", 17],
     ["Panel", "unsigned char", "unsigned char state", 18, "far"],
     ["Field", "void", "unsigned char row, unsigned int caret_anchor", 18],
-    ["Width", "unsigned char", "const char* text", 18]
+    ["Width", "unsigned char", "const char* text", 18],
+    ["Grid", "void", "unsigned char rows, unsigned char gutter", 19, "far"]
   ]
 }

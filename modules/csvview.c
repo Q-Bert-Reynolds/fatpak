@@ -28,6 +28,7 @@
 static ViewContext* v;
 static unsigned int records, columns, row, col, top, left, arow, acol; // the active cell, the view's corner, the anchor
 static unsigned char ranged, rows, stride, cells, gutter; // text rows (the header's too), characters a row
+static unsigned char panel, sgbfs; // ModPanel's result: the cell's row (else the footer has it); SGB fullscreen
 static const unsigned char* buttons; // held (ModDriver(0x44)), and the keyboard's modifiers
 static const unsigned char* modifiers;
 static unsigned long pos, size; // the next byte
@@ -284,16 +285,15 @@ static void Row(unsigned char y) {
       x = end + 1;
     }
   }
-  x = stride - gutter;
-  text[x] = '|';
-  styles[x] = DIM;
-  if (!y) text[x + 1] = '#';
+  x = stride - gutter; // the gutter: drawn like the bars (ModGrid), a | before it in SGB fullscreen
+  if (sgbfs) text[x] = '|';
+  if (!y) text[stride - 1] = '#';
   else if (record < records) { // its number, against the right edge
     *PutNumber(digits, (unsigned long)record + 1) = 0;
     for (i = 0; digits[i]; ++i);
     for (k = 0; k < i; ++k) text[stride - i + k] = digits[k];
   }
-  for (++x; x < stride; ++x) styles[x] = DIM;
+  for (; x < stride; ++x) styles[x] = sgbfs ? DIM : PLAIN;
   text[stride] = 0;
   ModText(y, 0, text);
   ModStyle(y, styles);
@@ -304,7 +304,23 @@ static void Page(void) {
   for (y = 0; y < rows; ++y) Row(y);
 }
 
-// the active cell's address, or the range's, in the footer; the cells highlighted
+// the active cell's text from text[at] (to the row's end), a dim hint if it's empty
+static void Cell(unsigned char at) {
+  unsigned int c = ',', n;
+  window = 0;
+  Seek(Start(row));
+  for (n = 0; n < col && c == ','; ++n) { w = 0; c = Field(); }
+  x = at;
+  w = stride - 1 - at;
+  if (c == ',') Field();
+  if (x == at) {
+    text[x++] = FIELD_DIM;
+    x = (unsigned char)(ModString(text + x, S_CSV_EMPTY) - text);
+  }
+  text[x] = 0;
+}
+
+// the active cell's address, or the range's, in the footer, its text in the field row; the cells highlighted
 static void Show(void) {
   unsigned int r1 = row, r2 = row, c1 = col, c2 = col, r;
   unsigned char y, a, b;
@@ -314,6 +330,7 @@ static void Show(void) {
     if (acol < c1) c1 = acol; else c2 = acol;
   }
   ModSelect(0xFF, 0, 0);
+  ModSelect(0 | MOD_KEEP, 0, 0xFF); // the column header, like the bars
   for (r = r1; r <= r2; ++r) {
     if (r < top || r >= top + rows - 1) continue;
     y = (unsigned char)(r - top) + 1;
@@ -333,15 +350,26 @@ static void Show(void) {
     end = PutNumber(text + x, (unsigned long)r2 + 1);
   }
   *end = 0;
-  ModText(MOD_STATUS, 1, text);
+  if (panel & PANEL_ROWS) ModText(MOD_STATUS, 1, text);
+  else { // the cell's text after it (SGB fullscreen: no field row)
+    *end++ = ' ';
+    *end++ = ' ';
+    Cell((unsigned char)(end - text));
+    ModText(MOD_STATUS, 1, text);
+    return;
+  }
+  Cell(1); // the field row: the cell's text, as the find bar's
+  text[0] = ' ';
+  ModText(MOD_FIELD, 0, text);
+  ModField(MOD_FIELD, 0xFF);
 }
 
 unsigned char ModuleMain(ViewContext* context) {
   unsigned int r, c, page;
   unsigned char key, shift, across;
   v = context;
-  stride = *(const unsigned char*)ModDriver(0x43) & SYS_INFO_SGBFS ? MAX_ROW_STRIDE : 40;
-  rows = (unsigned char)ModStat(MODULE_STAT_ROWS);
+  sgbfs = *(const unsigned char*)ModDriver(0x43) & SYS_INFO_SGBFS;
+  stride = sgbfs ? MAX_ROW_STRIDE : 40;
   buttons = (const unsigned char*)ModDriver(0x44);
   modifiers = (const unsigned char*)ModDriver(0x45);
   size = v->size;
@@ -370,10 +398,14 @@ unsigned char ModuleMain(ViewContext* context) {
   arow = v->anchor_row;
   acol = v->anchor_col;
   ranged = v->ranged;
-  for (gutter = 2, r = records; r >= 10; ++gutter) { // the separator and the last record's digits
+  for (gutter = 2, r = records; r >= 10; ++gutter) { // a space and the last record's digits, whole tiles
     for (c = 0; r >= 10; ++c) r -= 10;
     r = c;
   }
+  gutter = (gutter + 1) & ~1;
+  ModGrid(1, gutter >> 1); // the header row put, the gutter like the bars (160x144)
+  panel = ModPanel(1 | PANEL_VIEW); // the cell's row above the footer
+  rows = (unsigned char)ModStat(MODULE_STAT_ROWS);
   for (cells = 0, key = stride - gutter; key >= CELL + 1; ++cells) key -= CELL + 1;
   if (row >= top + rows - 1) top = row - (rows - 2);
   if (col >= left + cells) left = col - (cells - 1);
@@ -391,6 +423,8 @@ unsigned char ModuleMain(ViewContext* context) {
       v->anchor_row = arow;
       v->anchor_col = acol;
       v->ranged = ranged;
+      ModPanel(0);
+      ModGrid(0, 0);
       return VIEW_MENU;
     }
     shift = (*buttons & PADF_A) || (*modifiers & KB_MOD_SHIFT);

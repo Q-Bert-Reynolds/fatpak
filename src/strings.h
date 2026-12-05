@@ -4,8 +4,8 @@
 // PutStr(dest, id) and Str(id) (src/strings.asm), ModString in modules; S_PART(id, n) is the
 // text after its nth {}, up to the next
 #define S_PART(id, n) ((id) | ((n) << 12))
-#define STR_COUNT 303
-#define STR_HASH 0x37E4u
+#define STR_COUNT 304
+#define STR_HASH 0x339Du
 #define LANGUAGES 2
 #define LANG_CODES "ENES" // 2 characters each: /GBCSYS/LANG/<code>.DAT
 #define S_MENU_FILE 0 // FILE
@@ -235,80 +235,81 @@
 #define S_KB_PAUSED 224 // PAUSED (A resumes)
 #define S_MAP_READING 225 // Reading map...
 #define S_CSV_READING 226 // Reading table...
-#define S_MAP_LARGE 227 // Close the large
-#define S_MAP_LARGE2 228 // file to view maps
-#define S_MAP_CANT_BUILD 229 // Can't build the
-#define S_MAP_ERROR_N 230 // map: error {}
-#define S_MAP_WRAPPER 231 // (wrapper)
-#define S_MAP_CHUNK 232 // chunk
-#define S_CC_PASS 233 // Compiling {}/3
-#define S_MODULE_CRASHED 234 // CRASH LOGGED {}:{}
-#define S_HIDDEN_HIDE 235 // HIDE
-#define S_HIDDEN_SHOW 236 // SHOW
-#define S_SORT_NONE 237 // NONE
-#define S_SORT_NAME 238 // NAME
-#define S_SORT_TYPE 239 // TYPE
-#define S_SORT_CREATED 240 // CREATED
-#define S_SORT_ACCESSED 241 // ACCESSED
-#define S_SORT_MODIFIED 242 // MODIFIED
-#define S_THEME_HEADER 243 // Theme: {}
-#define S_THEME_E_TEXT 244 // Text
-#define S_THEME_E_BOLD 245 // Bold
-#define S_THEME_E_ITALIC 246 // Italic
-#define S_THEME_E_BOLD_ITALIC 247 // Bold italic
-#define S_THEME_E_MARK 248 // # * _ ` markers
-#define S_THEME_E_CODE 249 // `code`
-#define S_THEME_E_HEAD 250 // # Headings
-#define S_THEME_E_HEAD_BOLD 251 // ##### Headings 5 and 6
-#define S_THEME_E_COMMENT 252 // // comments
-#define S_THEME_E_KEYWORD 253 // keywords
-#define S_THEME_E_TYPE 254 // types
-#define S_THEME_E_STRING 255 // "strings"
-#define S_THEME_E_NUMBER 256 // 123456789
-#define S_THEME_E_PREPROC 257 // #directives
-#define S_THEME_E_LABEL 258 // labels:
-#define S_THEME_E_BARS 259 // Header and footer
-#define S_THEME_E_THEME 260 // Theme
-#define S_THEME_E_PALETTE 261 // Palette {}
-#define S_THEME_P_PALETTE 262 // PALETTE {}
-#define S_THEME_P_INK 263 // INK: COLOR {}
-#define S_THEME_P_BOLD 264 // BOLD: {}
-#define S_THEME_P_ITALIC 265 // ITALIC: {}
-#define S_THEME_P_FONT 266 // FONT: {}
-#define S_THEME_V_TEXT 267 // TEXT
-#define S_THEME_V_CODE 268 // CODE
-#define S_THEME_P_COLOR 269 // {}  R{}  G{}  B{}
-#define S_THEME_BOX_HINT 270 // <LR>Change <B>Done
-#define S_THEME_COLOR_HINT 271 // <LR>Change <A>Next <B>Done
-#define S_THEME_KEEP 272 // KEEP EDITING
-#define S_THEME_DISCARD 273 // DISCARD EDITS
-#define S_THEME_HELP 274 // <UD>Pick <A>Edit
-#define S_THEME_HELP_CHANGE 275 // <LR>Change a value
-#define S_THEME_HELP_NEXT 276 // <A>Next colour
-#define S_THEME_HELP_DONE 277 // <B>Close the box
-#define S_THEME_UNREADABLE 278 // Can't read the theme
-#define S_THEME_NAME_LONG 279 // Up to 12 characters
-#define S_FIND_HINT 280 // Find...
-#define S_REPLACE_HINT 281 // Replace...
-#define S_REPLACE_ALL_HINT 282 // Replace All
-#define S_FIND_FOOTER 283 // <SELECT>Keyboard <START>Submit
-#define S_FIND_KEYS_FOOTER 284 // <ESC>Exit ↵Find ≡Menu
-#define S_MATCHES 285 // {} of {} matches
-#define S_NOT_FOUND 286 // No matches
-#define S_REPLACED_N 287 // {} replaced
-#define S_REPLACED_LEFT 288 // {} replaced, {} left
-#define S_FMENU_FIND 289 // FIND
-#define S_FMENU_REPLACE 290 // REPLACE
-#define S_REPLACE_ALL 291 // REPLACE ALL
-#define S_REPLACE_CANCEL 292 // CANCEL
-#define S_SEARCH_DIRECTORY 293 // DIRECTORY
-#define S_SEARCH_RECURSIVE 294 // RECURSIVE
-#define S_SEARCH_ALL_FILES 295 // ALL FILES
-#define S_SEARCH_CANCEL 296 // CANCEL
-#define S_SEARCHING 297 // Searching... {}
-#define S_SEARCH_FOUND 298 // {} found
-#define S_SEARCH_PATH 299 // /GBCSYS/MODULES/SEARCH.MOD
-#define S_FIND_PATH 300 // /GBCSYS/MODULES/FIND.MOD
-#define S_BROWSER_PATH 301 // /GBCSYS/MODULES/BROWSER.MOD
-#define S_NAME_PATH 302 // /GBCSYS/MODULES/NAME.MOD
+#define S_CSV_EMPTY 227 // Empty
+#define S_MAP_LARGE 228 // Close the large
+#define S_MAP_LARGE2 229 // file to view maps
+#define S_MAP_CANT_BUILD 230 // Can't build the
+#define S_MAP_ERROR_N 231 // map: error {}
+#define S_MAP_WRAPPER 232 // (wrapper)
+#define S_MAP_CHUNK 233 // chunk
+#define S_CC_PASS 234 // Compiling {}/3
+#define S_MODULE_CRASHED 235 // CRASH LOGGED {}:{}
+#define S_HIDDEN_HIDE 236 // HIDE
+#define S_HIDDEN_SHOW 237 // SHOW
+#define S_SORT_NONE 238 // NONE
+#define S_SORT_NAME 239 // NAME
+#define S_SORT_TYPE 240 // TYPE
+#define S_SORT_CREATED 241 // CREATED
+#define S_SORT_ACCESSED 242 // ACCESSED
+#define S_SORT_MODIFIED 243 // MODIFIED
+#define S_THEME_HEADER 244 // Theme: {}
+#define S_THEME_E_TEXT 245 // Text
+#define S_THEME_E_BOLD 246 // Bold
+#define S_THEME_E_ITALIC 247 // Italic
+#define S_THEME_E_BOLD_ITALIC 248 // Bold italic
+#define S_THEME_E_MARK 249 // # * _ ` markers
+#define S_THEME_E_CODE 250 // `code`
+#define S_THEME_E_HEAD 251 // # Headings
+#define S_THEME_E_HEAD_BOLD 252 // ##### Headings 5 and 6
+#define S_THEME_E_COMMENT 253 // // comments
+#define S_THEME_E_KEYWORD 254 // keywords
+#define S_THEME_E_TYPE 255 // types
+#define S_THEME_E_STRING 256 // "strings"
+#define S_THEME_E_NUMBER 257 // 123456789
+#define S_THEME_E_PREPROC 258 // #directives
+#define S_THEME_E_LABEL 259 // labels:
+#define S_THEME_E_BARS 260 // Header and footer
+#define S_THEME_E_THEME 261 // Theme
+#define S_THEME_E_PALETTE 262 // Palette {}
+#define S_THEME_P_PALETTE 263 // PALETTE {}
+#define S_THEME_P_INK 264 // INK: COLOR {}
+#define S_THEME_P_BOLD 265 // BOLD: {}
+#define S_THEME_P_ITALIC 266 // ITALIC: {}
+#define S_THEME_P_FONT 267 // FONT: {}
+#define S_THEME_V_TEXT 268 // TEXT
+#define S_THEME_V_CODE 269 // CODE
+#define S_THEME_P_COLOR 270 // {}  R{}  G{}  B{}
+#define S_THEME_BOX_HINT 271 // <LR>Change <B>Done
+#define S_THEME_COLOR_HINT 272 // <LR>Change <A>Next <B>Done
+#define S_THEME_KEEP 273 // KEEP EDITING
+#define S_THEME_DISCARD 274 // DISCARD EDITS
+#define S_THEME_HELP 275 // <UD>Pick <A>Edit
+#define S_THEME_HELP_CHANGE 276 // <LR>Change a value
+#define S_THEME_HELP_NEXT 277 // <A>Next colour
+#define S_THEME_HELP_DONE 278 // <B>Close the box
+#define S_THEME_UNREADABLE 279 // Can't read the theme
+#define S_THEME_NAME_LONG 280 // Up to 12 characters
+#define S_FIND_HINT 281 // Find...
+#define S_REPLACE_HINT 282 // Replace...
+#define S_REPLACE_ALL_HINT 283 // Replace All
+#define S_FIND_FOOTER 284 // <SELECT>Keyboard <START>Submit
+#define S_FIND_KEYS_FOOTER 285 // <ESC>Exit ↵Find ≡Menu
+#define S_MATCHES 286 // {} of {} matches
+#define S_NOT_FOUND 287 // No matches
+#define S_REPLACED_N 288 // {} replaced
+#define S_REPLACED_LEFT 289 // {} replaced, {} left
+#define S_FMENU_FIND 290 // FIND
+#define S_FMENU_REPLACE 291 // REPLACE
+#define S_REPLACE_ALL 292 // REPLACE ALL
+#define S_REPLACE_CANCEL 293 // CANCEL
+#define S_SEARCH_DIRECTORY 294 // DIRECTORY
+#define S_SEARCH_RECURSIVE 295 // RECURSIVE
+#define S_SEARCH_ALL_FILES 296 // ALL FILES
+#define S_SEARCH_CANCEL 297 // CANCEL
+#define S_SEARCHING 298 // Searching... {}
+#define S_SEARCH_FOUND 299 // {} found
+#define S_SEARCH_PATH 300 // /GBCSYS/MODULES/SEARCH.MOD
+#define S_FIND_PATH 301 // /GBCSYS/MODULES/FIND.MOD
+#define S_BROWSER_PATH 302 // /GBCSYS/MODULES/BROWSER.MOD
+#define S_NAME_PATH 303 // /GBCSYS/MODULES/NAME.MOD
 #endif

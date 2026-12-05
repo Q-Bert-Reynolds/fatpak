@@ -630,7 +630,8 @@ _RenderStage::
   ld a, 0
   jr nz, .setWY
   ld a, [_render_text_top]
-  and a
+  ld hl, _grid_pin;(or a pinned row: the window from the top too)
+  or a, [hl]
   ld a, 0
   jr nz, .setWY
   ld a, [_tb_rows]
@@ -769,6 +770,9 @@ RenderRowWindow:
   sub a, [hl]
   jr c, .window
   ld b, a
+  ld hl, _grid_pin;(ModGrid's pinned rows are the window's)
+  cp a, [hl]
+  jr c, .window
   ld a, [_tb_rows]
   dec a
   cp a, b
@@ -1866,6 +1870,29 @@ RenderSelectionMask:
   inc de
   dec b
   jr nz, .each
+  ld a, [_grid_gutter];ModGrid's: a text row's last tiles drawn like the bars (src/ui/panel.c)
+  and a
+  ret z
+  ld b, a
+  ld a, [_render_text_top]
+  ld c, a
+  ld a, [render_row]
+  sub a, c
+  ret c
+  ld hl, _grid_pin
+  cp a, [hl]
+  ret c;(a pinned row is selected whole)
+  ld c, a
+  ld a, [_tb_rows]
+  dec a
+  cp a, c
+  ret c
+  ld hl, render_mask + TB_COLS
+.gutter
+  dec hl
+  ld [hl], $FF
+  dec b
+  jr nz, .gutter
   ret
 
 ;nz if render_spans has one on [render_row], a then a hash of the row's spans and render_sel_first, end (bc,

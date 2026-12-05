@@ -694,8 +694,8 @@ static void CsvView(const char* image,const char* symbols,const char* data,bool 
     auto row=[&](unsigned n){std::string s;for(unsigned i=0;i<40;++i)s+=char(memory->Read(syms.at("tile_buffer")+n*40+i));
         while(!s.empty() && s.back()==' ')s.pop_back();return s;};
     auto record=[&](const char* a,const char* b,const char* c,unsigned n,char sep='|'){
-        std::string s=a;s.resize(11,' ');s+=sep;std::string t=b;t.resize(11,' ');s+=t+'|';t=c;t.resize(11,' ');s+=t+"| |";
-        std::string num=std::to_string(n);s+=std::string(2-num.size(),' ')+num;return s;};
+        std::string s=a;s.resize(11,' ');s+=sep;std::string t=b;t.resize(11,' ');s+=t+'|';t=c;t.resize(11,' ');s+=t+"|";
+        std::string num=std::to_string(n);s+=std::string(4-num.size(),' ')+num;return s;}; // (the gutter: 4 characters, like the bars)
     auto sel=[&](unsigned text_row){unsigned at=syms.at("_render_sel")+(text_row+1)*2;return std::make_pair((unsigned)memory->Read(at),(unsigned)memory->Read(at+1));};
     auto footer=[&](const char* want,const char* message){if(row(19).find(want)!=0)fprintf(stderr,"footer '%s'\n",row(19).c_str());Check(row(19).find(want)==0,message);};
     Frames(core,600);
@@ -705,19 +705,21 @@ static void CsvView(const char* image,const char* symbols,const char* data,bool 
     for(unsigned waited=0;row(19).find(" A1")!=0 && waited<600;++waited)Frames(core,1);
     Frames(core,30);
     Check(row(18)==" Table.CSV","csv view header shows the file name");
-    Check(byte("_render_text")==1 && byte("_tb_rows")==16,"styled text rows between the bars");
-    if(row(0)!="A Name     |B Kind     |C Note     | |#")fprintf(stderr,"row 0 '%s'\n",row(0).c_str());
-    Check(row(0)=="A Name     |B Kind     |C Note     | |#","the header row: letters and record 1, the gutter's #");
+    Check(byte("_render_text")==1 && byte("_tb_rows")==15 && byte("_grid_pin")==1 && byte("_grid_gutter")==2,
+        "styled text rows between the bars and the cell's row; the header row put, a 2-tile gutter");
+    Check(row(15)==" Name" && sel(0)==std::make_pair(0u,255u),"the cell's row: its text; the header row drawn like the bars");
+    if(row(0)!="A Name     |B Kind     |C Note     |   #")fprintf(stderr,"row 0 '%s'\n",row(0).c_str());
+    Check(row(0)=="A Name     |B Kind     |C Note     |   #","the header row: letters and record 1, the gutter's #");
     Check(row(1)==record("Name","Kind","Note",1),"record 1 is row 1 too");
     unsigned attrs0=syms.at("tile_attrs");
     if(row(2)!=record("Smith, J","pitcher","says \"hi\" l",2).replace(35,1,">"))fprintf(stderr,"row 2 '%s'\n",row(2).c_str());
     Check(row(2)==record("Smith, J","pitcher","says \"hi\" l",2).replace(35,1,">"),"quotes, a comma, \"\" and a cut cell's >");
     Check(row(3)==record("A\xF1os","catcher","??",3),"UTF-8: Latin-1, a dim ? for each other character");
     Check(row(4)==record("two/lines","a","b",4) && memory->Read(attrs0+40*4+3)==0x44,"a quoted newline is a dim /");
-    Check(row(15)==record("R15","b15","c15",15),"the last row on screen");
+    Check(row(14)==record("R14","b14","c14",14),"the last row on screen");
     unsigned attrs=syms.at("tile_attrs");
     Check(memory->Read(attrs+40*0)==0x94 && memory->Read(attrs+40*0+2)==0x14 && memory->Read(attrs+40*2+11)==0x44,"letters, bold header text, dim separators");
-    Check(memory->Read(attrs+40*3+24)==0x44 && memory->Read(attrs+40*2+35)==0x44 && memory->Read(attrs+40*1+39)==0x44,"the dim ?, >, row number");
+    Check(memory->Read(attrs+40*3+24)==0x44 && memory->Read(attrs+40*2+35)==0x44 && memory->Read(attrs+40*1+39)==0x04,"the dim ?, >, the row number plain (the gutter's look is the bars')");
     footer(" A1","the footer: the active cell");
     Check(sel(1)==std::make_pair(0u,11u) && sel(2)==std::make_pair(0u,0u),"the active cell highlighted");
     if(const char* dir=getenv("FATPAK_SCREENSHOT")){
@@ -732,40 +734,41 @@ static void CsvView(const char* image,const char* symbols,const char* data,bool 
         if(n>8)printf("%s csv: %s after %u frames (selection changed at %u)\n",color?"CGB":"DMG",want,n,selat);Check(n<=8,"a move in view is quick");};
      t(Right_Key," B1");t(Left_Key," A1");}
     pad(Right_Key);pad(Down_Key);footer(" B2","right and down: a cell each");
-    Check(sel(2)==std::make_pair(12u,23u),"B2 highlighted");
+    Check(sel(2)==std::make_pair(12u,23u) && row(15)==" pitcher","B2 highlighted, its text in the cell's row");
     core.KeyPressed(A_Key);Frames(core,4);pad(Right_Key);pad(Down_Key);core.KeyReleased(A_Key);Frames(core,10);
     footer(" B2:C3","A held with the D-pad: a range from the anchor");
     Check(sel(2)==std::make_pair(12u,35u) && sel(3)==std::make_pair(12u,35u) && sel(4)==std::make_pair(0u,0u),"the range's rows highlighted");
     pad(Down_Key);footer(" C4","a plain move collapses it");
-    held(B_Key,Down_Key);footer(" C19","B held: a page of rows");
-    Check(row(1)==record("R5","b5","c5",5) && row(15)==record("R19","b19","c19",19),"the page's rows");
+    held(B_Key,Down_Key);footer(" C18","B held: a page of rows");
+    Check(row(1)==record("R5","b5","c5",5) && row(14)==record("R18","b18","c18",18),"the page's rows");
     unsigned ring=byte("_ring_top");
     core.KeyPressed(Down_Key);Frames(core,4);core.KeyReleased(Down_Key);unsigned scroll=4;
-    for(;row(19).find(" C20")!=0 && scroll<600;++scroll)Frames(core,1);Frames(core,10);
+    for(;row(19).find(" C19")!=0 && scroll<600;++scroll)Frames(core,1);Frames(core,10);
     printf("%s csv: a row's scroll %u frames\n",color?"CGB":"DMG",scroll);
-    footer(" C20","down past the last row");
+    footer(" C19","down past the last row");
     Check(byte("_ring_top")==((ring+1)&31),"scrolls one row through the ring");
-    Check(row(0)=="A Name     |B Kind     |C Note     | |#" && row(1)==record("R6","b6","c6",6) && row(15)==record("R20","b20","c20",20),
+    Check(row(0)=="A Name     |B Kind     |C Note     |   #" && row(1)==record("R6","b6","c6",6) && row(14)==record("R19","b19","c19",19),
         "the header stays, the rows move");
+    Check(sel(0)==std::make_pair(0u,255u) && byte("_grid_pin")==1,"the header row still drawn like the bars, put");
     auto timed=[&](Gameboy_Keys key,const char* want){core.KeyPressed(key);Frames(core,4);core.KeyReleased(key);unsigned n=4;
         for(;row(19).find(want)!=0 && n<600;++n)Frames(core,1);Frames(core,10);return n;};
-    Frames(core,300);unsigned frames=timed(Right_Key," D20");Frames(core,300);frames+=timed(Right_Key," E20");Frames(core,300);frames+=timed(Right_Key," F20");
+    Frames(core,300);unsigned frames=timed(Right_Key," D19");Frames(core,300);frames+=timed(Right_Key," E19");Frames(core,300);frames+=timed(Right_Key," F19");
     printf("%s csv: a column past the edge (every row drawn again) %u frames\n",color?"CGB":"DMG",frames/3);
-    footer(" F20","right past the last column");
-    if(row(0)!="D Count    |E E        |F F        | |#" || row(1)!=record("d6","e6","f6",6))fprintf(stderr,"row 0 '%s'\nrow 1 '%s'\n",row(0).c_str(),row(1).c_str());
-    Check(row(0)=="D Count    |E E        |F F        | |#" && row(1)==record("d6","e6","f6",6),"the columns move, the header with them");
-    Check(row(15)==record("d20","e20","f20",20),"columns D to F");
-    extended(0x69);footer(" F20","End: the row's last column (it is already)");
+    footer(" F19","right past the last column");
+    if(row(0)!="D Count    |E E        |F F        |   #" || row(1)!=record("d6","e6","f6",6))fprintf(stderr,"row 0 '%s'\nrow 1 '%s'\n",row(0).c_str(),row(1).c_str());
+    Check(row(0)=="D Count    |E E        |F F        |   #" && row(1)==record("d6","e6","f6",6),"the columns move, the header with them");
+    Check(row(14)==record("d19","e19","f19",19) && row(15)==" f19","columns D to F, the cell's text");
+    extended(0x69);footer(" F19","End: the row's last column (it is already)");
     core.QueuePS2KeyboardScanCode(0x14);Frames(core,4);extended(0x69);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(0x14);Frames(core,30);
     footer(" F26","Ctrl+End: the last cell");
-    Check(row(15)==record("d26","e26","f26",26),"the last record at the bottom");
+    Check(row(14)==record("d26","e26","f26",26),"the last record at the bottom");
     extended(0x6C);footer(" A26","Home: the row's first column");
-    Check(row(0)=="A Name     |B Kind     |C Note     | |#","the first columns again");
+    Check(row(0)=="A Name     |B Kind     |C Note     |   #","the first columns again");
     pad(Start_Key);
     Check(byte("_render_box_rows")==7,"Start: the viewer's menu");
     pad(B_Key);Frames(core,120);
     footer(" A26","closing the menu goes on where the view was");
-    Check(row(15)==record("R26","b26","c26",26),"the rows as they were");
+    Check(row(14)==record("R26","b26","c26",26) && row(15)==" R26","the rows as they were, the cell's row back");
     printf("%s csv view passed\n",color?"CGB":"DMG");
 }
 
@@ -826,17 +829,18 @@ static void CsvCorpus(const char* image,const char* symbols,const char* data,boo
         Frames(core,60);
         if(getenv("FATPAK_CSV_TIMES")){printf("%s opened in %u frames\n",name.c_str(),frames);pad(Start_Key);pad(Up_Key);pad(A_Key);
             for(unsigned waited=0;(byte("_render_text") || byte("_render_box_top")!=255) && waited<600;++waited)Frames(core,1);Frames(core,180);continue;}
+        if(row(19).find(" A1 ")!=0){fprintf(stderr,"%s: footer '%s'\n",name.c_str(),row(19).c_str());for(unsigned r=0;r<19;++r)fprintf(stderr,"%2u '%s'\n",r,row(r).c_str());}
         Check(row(19).find(" A1 ")==0,"the csv opens in the viewer");
         core.QueuePS2KeyboardScanCode(0x14);Frames(core,4);extended(0x69);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(0x14);
         Frames(core,120);
         std::string want=" "+letters(cols-1)+std::to_string(rows.size())+" ";
         if(row(19).find(want)!=0)fprintf(stderr,"%s: footer '%s', want '%s'\n",name.c_str(),row(19).c_str(),want.c_str());
         Check(row(19).find(want)==0,"Ctrl+End: the last record's last column");
-        unsigned digits=std::to_string(rows.size()).size(),cells=(40-digits-1)/12,left=cols-cells;
+        unsigned digits=std::to_string(rows.size()).size(),gutter=(digits+2)&~1u,cells=(40-gutter)/12,left=cols-cells;
         const auto& last=rows.back();
         for(unsigned k=0;k<cells;++k){
             for(unsigned header=0;header<2;++header){
-                const auto& rec=header?rows[0]:last;unsigned y=header?0:std::min<unsigned>(15,rows.size());
+                const auto& rec=header?rows[0]:last;unsigned y=header?0:std::min<unsigned>(14,rows.size());
                 std::string expect=header?letters(left+k)+" ":"";
                 auto cell=left+k<rec.size()?shown(rec[left+k],11-expect.size()):std::make_pair(std::string(),false);
                 expect+=cell.first;expect.resize(11,' ');expect+=cell.second?'>':'|';
@@ -844,7 +848,12 @@ static void CsvCorpus(const char* image,const char* symbols,const char* data,boo
                 if(got!=expect)fprintf(stderr,"%s: row %u cell %u '%s', want '%s'\n",name.c_str(),y,k,got.c_str(),expect.c_str());
                 Check(got==expect,"the cells show what a csv parser reads");}}
         printf("%s %s: %zu x %u, open in %u frames\n",color?"CGB":"DMG",name.c_str(),rows.size(),cols,frames);
-        pad(Start_Key);pad(Up_Key);pad(A_Key); // CLOSE
+        core.KeyPressed(Start_Key);Frames(core,4);core.KeyReleased(Start_Key);unsigned menu_at=4;
+        for(;byte("_render_box_top")==255 && menu_at<900;++menu_at)Frames(core,1);
+        Frames(core,60);
+        pad(Up_Key);
+        if(byte("_render_box_sel")!=5)printf("%s: menu after %u frames, rows %u, selected %u\n",name.c_str(),menu_at,byte("_render_box_rows"),byte("_render_box_sel"));
+        pad(A_Key); // CLOSE
         for(unsigned waited=0;(byte("_render_text") || byte("_render_box_top")!=255) && waited<600;++waited)Frames(core,1);
         Frames(core,180);
     }

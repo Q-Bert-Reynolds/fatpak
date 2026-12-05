@@ -84,6 +84,9 @@ col_clip_length::   DW
 _name_buffer::
 name_buffer::       DS NAME_BUFFER_SIZE
 _module_dir::       DW;ModFile/ModLoad's folder when a host sets it, else file_dir (src/modules/runtime.c); WRAM0 is full
+_grid_rows::        DB;ModGrid's: the text rows pinned at the top (the window's), and (src/ui/panel.c)
+_grid_gutter::      DB;the tiles at each text row's right drawn like the bars
+_grid_pin::         DB;the rows pinned in this layout (Layout: grid_rows at 160x144, else 0)
 ASSERT tile_buffer == MODULE_BSS
 ASSERT HIGH(sgb_pal_map) == HIGH(sgb_pal_map + 7)
 ASSERT gb_row_offsets >= MODULE_BSS+MODULE_BSS_SIZE
