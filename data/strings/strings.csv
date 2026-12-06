@@ -227,6 +227,11 @@ KB_PAUSED,row,,PAUSED (A resumes),PAUSA (A continúa)
 MAP_READING,box,map viewer: busy box,Reading map...,Leyendo mapa...
 CSV_READING,box,CSV viewer: busy box while it reads the table,Reading table...,Leyendo tabla...
 CSV_EMPTY,row,"CSV viewer: the cell row's hint, dim, for an empty cell",Empty,Vacía
+ANIM_NONE,box,animation viewer: a .gbms with no animations in it,No animations,Sin animaciones
+ANIM_BAD,bar,"animation viewer footer: a record it can't read (counts, offsets, a value that isn't a number)",Can't read this one,No se puede leer
+ANIM_FRAME,bar,animation viewer footer: the frame's number and the count follow,Frame ,Cuadro 
+ANIM_FRAMES,bar,animation viewer footer: after the frame count (the part count follows), frames  , cuadros  
+ANIM_PARTS,bar,animation viewer footer: after the part count, parts, partes
 MAP_LARGE,box,"map viewer: a large file is open; a box's 2 lines, these 2 in order",Close the large,Cierra el archivo
 MAP_LARGE2,box,,file to view maps,grande primero
 MAP_CANT_BUILD,box,"map viewer: a build that failed outside the assembler; a box's 2 lines, these 2 in order",Can't build the,No se pudo compilar

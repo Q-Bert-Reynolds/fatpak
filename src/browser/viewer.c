@@ -1,6 +1,7 @@
 // Read only views of files the editor can't show: .tiles, .tile and .2bpp (2bpp Game Boy tiles, as
 // img2rgbds.py writes them) in TILEVIEW.MOD (modules/tileview.c), .csv tables in CSVVIEW.MOD
-// (modules/csvview.c, notes/SPREADSHEET.md), Beisbol .gbmap maps in MAPVIEW.MOD
+// (modules/csvview.c, notes/SPREADSHEET.md), Beisbol .gbms metasprites in ANIMVIEW.MOD (modules/animview.c,
+// notes/ANIMATION.md), Beisbol .gbmap maps in MAPVIEW.MOD
 // (modules/mapview.c), and binary files (a NUL in the first sector; text never has one) in
 // HEXVIEW.MOD (modules/hexview.c). TILEVIEW and HEXVIEW read the file through ModRead. MAPVIEW
 // views a cache of the map assembled (ViewMap): the first time, or after the map changes, ASM.MOD and
@@ -35,8 +36,9 @@ extern void SetWindowBlock(unsigned int block);
 #define KIND_TILES 1
 #define KIND_MAP   2
 #define KIND_CSV   3
+#define KIND_ANIM  4
 
-// KIND_TILES for a .tiles, .tile or .2bpp name, KIND_MAP for .gbmap, KIND_CSV for .csv, by the last
+// KIND_TILES for a .tiles, .tile or .2bpp name, KIND_MAP for .gbmap, KIND_CSV for .csv, KIND_ANIM for .gbms, by the last
 // extension, any case, else KIND_HEX. Each candidate ends in its kind (below 32), which the name's NUL
 // (| $20: a space, which FAT names can't end in) reaches together with it; a 0 ends the list.
 static unsigned char ViewKind(const char* name) __naked {
@@ -83,7 +85,7 @@ static unsigned char ViewKind(const char* name) __naked {
 	jr	nz, .next
 	ret ;// the list's end: KIND_HEX
 .exts:
-	db	"tiles", KIND_TILES, "tile", KIND_TILES, "2bpp", KIND_TILES, "gbmap", KIND_MAP, "csv", KIND_CSV, 0
+	db	"tiles", KIND_TILES, "tile", KIND_TILES, "2bpp", KIND_TILES, "gbmap", KIND_MAP, "csv", KIND_CSV, "gbms", KIND_ANIM, 0
   __endasm;
 }
 
@@ -194,7 +196,7 @@ unsigned char ShowFileView(char* path, const FileEntry* entry, unsigned char mod
     for (n = 0; path[n]; ++n) if (path[n] == '/') slash = path + n;
     while (1) {
       if (!m.kept) {
-        font = kind == KIND_TILES || kind == KIND_MAP ? FONT_VWF : FONT_FIXED;
+        font = kind == KIND_HEX || kind == KIND_CSV ? FONT_FIXED : FONT_VWF;
         SetFont(font);
         render_text = font == FONT_FIXED; // hex and csv: styled rows (dim bytes, separators, row numbers)
         ViewBegin();
@@ -211,11 +213,11 @@ unsigned char ShowFileView(char* path, const FileEntry* entry, unsigned char mod
         result = ViewMap(&m);
         *slash = '/';
       }
-      else if (kind == KIND_CSV) { // its folder for ModLoad, which reads the file whole
+      else if (kind >= KIND_CSV) { // its folder for ModLoad, which reads the file whole
         *slash = 0;
         module_dir = path;
         v.name = slash + 1;
-        result = RUN_MODULE(CSVVIEW);
+        result = kind == KIND_CSV ? RUN_MODULE(CSVVIEW) : RUN_MODULE(ANIMVIEW);
         module_dir = 0;
         *slash = '/';
       }

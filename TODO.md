@@ -95,7 +95,8 @@ Plan: [ANIMATION.md](notes/ANIMATION.md). `ANIM.MOD`, opened on a `.gbms`; the m
 - `.gbms` v2 (in `beisbolgb`): `metasprite_format.inc` with full poses per frame, `FRAME_END` emitting the deltas; a v1 to v2 converter; both libraries assemble to the same bytes, checked by a PC decoder against `CopyMetaSpriteToOAMBuffer`.
 - Unity: v2 exporter and importer, import then export byte-identical.
 - Shared metasprite decoder in `modules/lib`, used by `ANIM.MOD` and the map editor.
-- Static pose, then frames/timeline/playback. Done when the ball's cutter clip is made on the joypad and thrown in Beisbol.
+- Viewer done (`ANIMVIEW.MOD`, v1 read directly, [ANIMATION.md](notes/ANIMATION.md#viewer)). Left: SGB fullscreen (the SNES map, so the module goes wide); playback skips poses on DMG (~3 frames a raw row: make `ModTiles` cheaper or draw fewer rows); GBC palettes from a map.
+- Static pose editing, then frames/timeline. Done when the ball's cutter clip is made on the joypad and thrown in Beisbol.
 
 # Tile Editor
 

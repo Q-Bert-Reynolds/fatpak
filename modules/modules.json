@@ -21,6 +21,7 @@
     {"name": "BROWSER", "id": 18, "sources": ["browser.c"], "allocs": 25000},
     {"name": "NAME", "id": 19, "sources": ["name.c"]},
     {"name": "SEARCH", "id": 20, "sources": ["search.c", "lib/field.c"]},
-    {"name": "CSVVIEW", "id": 21, "sources": ["csvview.c", "lib/text.c"]}
+    {"name": "CSVVIEW", "id": 21, "sources": ["csvview.c", "lib/text.c"]},
+    {"name": "ANIMVIEW", "id": 22, "sources": ["animview.c", "lib/text.c"]}
   ]
 }

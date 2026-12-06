@@ -1,6 +1,7 @@
 # Metasprite animation editor plan
 
-Status: design, not started (2026-12-04). `ANIM.MOD` creates and edits Beisbol
+Status: the viewer works (`ANIMVIEW.MOD`, 2026-12-05, [below](#viewer)); the
+editor is design. `ANIM.MOD` creates and edits Beisbol
 metasprite animations (`.gbms`) on a Game Boy with the joypad alone, using the
 existing sprite tiles. It is its own editor, opened on a `.gbms` from the
 browser, because metasprites are used outside maps (the baseball in
@@ -165,6 +166,44 @@ The same streaming write ABI as the map editor (temp file, commit with a
 `.bak`, abandon). The whole library is written again in v2 form. A line the
 reader doesn't recognize is kept as text at its place, and its clip becomes
 read-only.
+
+## Viewer
+
+`ANIMVIEW.MOD` (`modules/animview.c`) opens a `.gbms` read only. It is the
+first part of milestone 3, ahead of the v2 format:
+
+- **Reading v1 directly.** The file is loaded whole into PSRAM and each global
+  label's `DB` values (decimal, `-`, `$` hex) become its record, as rgbasm
+  would assemble them. A label with no bytes (the library's) is skipped.
+  `GBMetaSprite` is dropped from the names. A record whose counts, offsets or
+  length don't hold together, or with a value that isn't a number, is listed
+  as unreadable.
+- **Tiles by name.** `img/maps/<name>_sprites.tiles`, `img/<name>_sprites.tiles`
+  or `img/<name>_fx.tiles`, from the file's folder or one above it, where
+  `<name>` is the file name without `MetaSprites`, in snake case. That finds
+  both of Beisbol's libraries. Without a tileset each part is an outlined
+  square. The VRAM bank bit is ignored.
+- **Greys.** Colours are OBP0 `$E4` and OBP1 `$90` (Beisbol's
+  `SET_DEFAULT_PALETTE`), in the raw rows' greys. The palette source (a map or
+  scene) comes with the editor.
+- **Drawing.** Each frame is composed into text rows of raw tiles
+  (`ModTiles`): part 0 on top, colour 0 clear, flips. Zoom is 4x, 2x or 1x,
+  whichever fits every frame's box with a tile's margin. The checkerboard has
+  8-pixel squares aligned to the origin, in two dot densities so white
+  pixels show. A step draws again only the rows its changed parts were or are
+  on.
+- **Speed.** A row costs about 3 frames on DMG, mostly the host's raw-row
+  upload (`RenderBlockHash`, `RenderCopyTiles`). A step that moves a 4x part
+  takes about 16 frames, so playback at 30 poses a second skips poses to keep
+  time. Fewer rows (a smaller zoom) or a cheaper raw-row path would help.
+- **Not yet:** SGB fullscreen (`ModTiles` is the GB's: the SNES map path
+  TILEVIEW uses would need the module to go wide; 220 bytes of page 13 are
+  left), the part list, onion skin, and any editing.
+
+Controls: the list's Up/Down and A; in the view, A plays or pauses,
+Left/Right step a frame (the last wraps to the first), Up/Down change the
+animation, and B goes back to the list. Start opens the host's viewer menu,
+and the view comes back on the same frame.
 
 ## Milestones
 

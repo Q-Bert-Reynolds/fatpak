@@ -772,6 +772,145 @@ static void CsvView(const char* image,const char* symbols,const char* data,bool 
     printf("%s csv view passed\n",color?"CGB":"DMG");
 }
 
+// A .gbms opens ANIMVIEW.MOD: a list of the library's animations (a broken record listed, not drawn), then the
+// selected one composed into raw tile rows, 4x here, over a checkerboard: part 0 on top, colour 0 clear, X flip,
+// OBP1's greys. A pauses, Right/Left step a frame (the last wraps to the first), B goes back to the list, the
+// menu keeps the frame. The tiles come from img/maps/<name>_sprites.tiles one folder up. FATPAK_SCREENSHOT=dir
+static void AnimView(const char* image,const char* symbols,const char* data,bool color) {
+    char folder[]="/tmp/fatpak-anim-XXXXXX";Check(mkdtemp(folder),"anim SD");
+    std::string root(folder);mkdir((root+"/GBCSYS").c_str(),0700);
+    Write(root+"/GBCSYS/EDITOR.DAT",Read(data));InstallModules(root,data);
+    mkdir((root+"/Game").c_str(),0700);mkdir((root+"/Game/maps").c_str(),0700);
+    mkdir((root+"/Game/img").c_str(),0700);mkdir((root+"/Game/img/maps").c_str(),0700);
+    std::vector<u8> tiles(4*16,0);
+    for(unsigned i=0;i<16;++i)tiles[16+i]=0xFF; // tile 1: colour 3
+    for(unsigned i=0;i<16;i+=2){tiles[32+i]=0xFF;tiles[48+i+1]=0xF0;} // tile 2: colour 1; tile 3: the left half colour 2
+    Write(root+"/Game/img/maps/test_sprites.tiles",tiles);
+    std::string gbms="TestMetaSprites:: ;3 records\r\nGBMetaSpriteTestStill:;9 bytes\r\n  DB 1;width\r\n  DB 1;height\r\n"
+        "  DB 1;frame count\r\n  DB 1;sprite count\r\n.pose\r\n  DB 0, 0, 2, 0;Dot\r\n\r\n"
+        "GBMetaSpriteTestMove:\r\n  DB 2, 2, 3, 2\r\n.frame0\r\n  DB -4, -8, 1, 0;Block\r\n  DB 0, 0, 3, $20;Half, flipped\r\n"
+        ".frame1\r\n  DB 1;change count\r\n  DB 1, 8;Block X\r\n.frame2\r\n  DB 2\r\n  DB 0, -12;Block Y\r\n  DB 7, $30;Half props: OBP1, still flipped\r\n\r\n"
+        "GBMetaSpriteBroken:\r\n  DB 1, 1, 2, 1\r\n  DB 0, 0, 1, 0\r\n  DB 1, 9, 0;past the parts\r\n";
+    Write(root+"/Game/maps/TestMetaSprites.gbms",std::vector<u8>(gbms.begin(),gbms.end()));
+    GearboyCore core;core.Init();core.SetEverdriveFolder(folder);core.SetPS2KeyboardEnabled(true);
+    Check(core.LoadROM(image,!color),"anim OS");auto memory=core.GetMemory();auto syms=Symbols(symbols);
+    auto byte=[&](const char* name){return memory->Read(syms.at(name));};
+    auto pad=[&](Gameboy_Keys key){bool menu=key==Start_Key && memory->Read(syms.at("_render_box_top"))==255;core.KeyPressed(key);Frames(core,4);core.KeyReleased(key);Frames(core,30);for(unsigned n=0;menu && n<150 && memory->Read(syms.at("_render_box_top"))==255;++n)Frames(core,1);};
+    auto row=[&](unsigned n){std::string s;for(unsigned i=0;i<40;++i){unsigned c=memory->Read(syms.at("tile_buffer")+n*40+i);if(!c)break;s+=char(c);}
+        while(!s.empty() && s.back()==' ')s.pop_back();return s;};
+    auto footer=[&](const char* want,const char* message){if(row(19).find(want)!=0)fprintf(stderr,"footer '%s'\n",row(19).c_str());Check(row(19).find(want)==0,message);};
+    auto step=[&](Gameboy_Keys key){std::string was=row(19);core.KeyPressed(key);Frames(core,4);core.KeyReleased(key);
+        for(unsigned n=0;row(19)==was && n<300;++n)Frames(core,1);Frames(core,10);}; // (a step draws its rows: ~3 frames each on DMG)
+    auto pixel=[&](unsigned x,unsigned y){return frame[y*160+x];};
+    auto uniform=[&](unsigned x,unsigned y,unsigned w,unsigned h){u16 p=pixel(x,y);
+        for(unsigned j=0;j<h;++j)for(unsigned i=0;i<w;++i)if(pixel(x+i,y+j)!=p)return false;return true;};
+    auto shot=[&](const char* name){if(const char* dir=getenv("FATPAK_SCREENSHOT")){Frames(core,30);
+        std::string path=std::string(dir)+"/anim_"+name+(color?"_cgb.ppm":"_dmg.ppm");
+        FILE* f=fopen(path.c_str(),"wb");fprintf(f,"P6 160 144 255\n");
+        for(unsigned i=0;i<160*144;++i){u16 p=frame[i];u8 rgb[3]={u8((p>>11)<<3),u8(((p>>5)&63)<<2),u8((p&31)<<3)};fwrite(rgb,1,3,f);}
+        fclose(f);}};
+    Frames(core,600);
+    while(row(1).find("Game")==std::string::npos && row(0).find("Game")==std::string::npos)pad(Down_Key);
+    if(row(1).find("Game")!=std::string::npos)pad(Down_Key);
+    pad(A_Key);Frames(core,60);
+    for(unsigned i=0;i<4 && row(0).find("maps")==std::string::npos && row(1).find("maps")==std::string::npos;++i)pad(Down_Key);
+    if(row(1).find("maps")!=std::string::npos)pad(Down_Key);
+    pad(A_Key);Frames(core,60);
+    for(unsigned i=0;i<4 && row(0).find("TestMetaSprites")==std::string::npos;++i)pad(Down_Key);
+    core.KeyPressed(A_Key);Frames(core,4);core.KeyReleased(A_Key);
+    for(unsigned waited=0;row(19).find(" 1 frames")!=0 && waited<600;++waited)Frames(core,1);
+    Frames(core,30);
+    Check(row(18)==" TestMetaSprites.gbms","the list's header: the file's name");
+    if(row(0)!=" TestStill" || row(1)!=" TestMove" || row(2)!=" Broken")fprintf(stderr,"rows '%s' '%s' '%s'\n",row(0).c_str(),row(1).c_str(),row(2).c_str());
+    Check(row(0)==" TestStill" && row(1)==" TestMove" && row(2)==" Broken" && row(3)=="","a row each, GBMetaSprite dropped, not the library's label");
+    footer(" 1 frames  1 parts","the selected one's frames and parts");
+    pad(Down_Key);footer(" 3 frames  2 parts","Down: the next");
+    pad(Down_Key);footer(" Can't read this one","an offset past the parts: listed, not drawn");
+    pad(Up_Key);pad(A_Key);
+    Check(row(18)==" TestMove","the view's header: the animation's name");
+    {pad(A_Key);Frames(core,120);std::string f0=row(19);core.KeyPressed(Right_Key);Frames(core,4);core.KeyReleased(Right_Key);unsigned n=4;
+     for(;row(19)==f0 && n<600;++n)Frames(core,1);printf("%s anim: a step %u frames\n",color?"CGB":"DMG",n);pad(A_Key);}
+    unsigned a=0,b=0;for(unsigned i=0;i<60;++i){Frames(core,1);a|=row(19).find(" Frame 2/3")==0;b|=row(19).find(" Frame 3/3")==0;}
+    Check(a && b,"it plays");
+    pad(A_Key);std::string paused=row(19);Frames(core,30);
+    Check(paused==row(19),"A pauses");
+    for(unsigned i=0;i<3 && row(19).find(" Frame 1/3")!=0;++i)step(Right_Key);
+    footer(" Frame 1/3","Right steps to the first frame (from the last)");
+    Frames(core,10);shot("frame1");
+    // 4x: the box is x -8..16, y -12..8: the view's source origin -16, -18; text row 0 is screen y 8
+    u16 ink=pixel(32+16,64+16);
+    Check(uniform(32,64,32,32),"part 0 (colour 3) at -8, -4: 32x32 pixels");
+    Check(uniform(80,80,16,32) && pixel(80,80)!=ink,"part 1 flipped: its colour 2 half on the right");
+    Check(!uniform(64,80,16,32),"its colour 0 half clear: the checkerboard shows");
+    Check(!uniform(96,64,32,32),"nothing at frame 2's place yet");
+    step(Right_Key);footer(" Frame 2/3","Right: the next frame");
+    Check(uniform(96,64,32,32) && pixel(96,64)==ink,"part 0 moved to x 8");
+    Check(!uniform(32,64,32,32),"its old place cleared");
+    u16 dark=pixel(80,80);
+    step(Right_Key);footer(" Frame 3/3","the last frame");
+    Check(uniform(96,32,32,32) && !uniform(96,64,32,16),"part 0 up to y -12");
+    Check(uniform(80,80,16,32) && pixel(80,80)!=dark,"part 1 in OBP1's greys");
+    step(Left_Key);footer(" Frame 2/3","Left: the previous frame");
+    Check(uniform(96,64,32,32) && pixel(80,80)==dark,"frame 2 as it was");
+    pad(Start_Key);Check(byte("_render_box_rows")==7,"Start: the viewer's menu");
+    pad(B_Key);for(unsigned n=0;row(18)!=" TestMove" && n<600;++n)Frames(core,1);Frames(core,90); // (every row drawn again)
+    footer(" Frame 2/3","the menu keeps the frame");
+    Check(row(18)==" TestMove" && uniform(96,64,32,32),"and the view");
+    pad(B_Key);Frames(core,30);
+    Check(row(18)==" TestMetaSprites.gbms" && row(1)==" TestMove","B: back to the list");
+    footer(" 3 frames  2 parts","the list's footer");
+    printf("%s anim view passed\n",color?"CGB":"DMG");
+}
+
+// Beisbol's metasprite libraries (~/Projects/beisbol/beisbolgb, BEISBOL_GB; skipped without them) with their
+// tiles: every animation readable and drawn. FATPAK_SCREENSHOT=dir saves each one's first frame.
+static void AnimCorpus(const char* image,const char* symbols,const char* data,bool color) {
+    const char* home=getenv("HOME");
+    std::string game=getenv("BEISBOL_GB")?getenv("BEISBOL_GB"):std::string(home?home:"")+"/Projects/beisbol/beisbolgb";
+    if(Read(game+"/maps/BaseballMetaSprites.gbms").empty()){printf("anim corpus skipped: no %s\n",game.c_str());return;}
+    char folder[]="/tmp/fatpak-animc-XXXXXX";Check(mkdtemp(folder),"anim corpus SD");
+    std::string root(folder);mkdir((root+"/GBCSYS").c_str(),0700);
+    Write(root+"/GBCSYS/EDITOR.DAT",Read(data));InstallModules(root,data);
+    for(const char* d:{"/Game","/Game/maps","/Game/img","/Game/img/maps"})mkdir((root+d).c_str(),0700);
+    for(const char* f:{"maps/BaseballMetaSprites.gbms","maps/WorldMetaSprites.gbms","img/baseball_fx.tiles","img/maps/world_sprites.tiles"})
+        Write(root+"/Game/"+f,Read(game+"/"+f));
+    GearboyCore core;core.Init();core.SetEverdriveFolder(folder);core.SetPS2KeyboardEnabled(true);
+    Check(core.LoadROM(image,!color),"anim corpus OS");auto memory=core.GetMemory();auto syms=Symbols(symbols);
+    auto pad=[&](Gameboy_Keys key){core.KeyPressed(key);Frames(core,4);core.KeyReleased(key);Frames(core,30);};
+    auto row=[&](unsigned n){std::string s;for(unsigned i=0;i<40;++i){unsigned c=memory->Read(syms.at("tile_buffer")+n*40+i);if(!c)break;s+=char(c);}
+        while(!s.empty() && s.back()==' ')s.pop_back();return s;};
+    auto shot=[&](std::string name){if(const char* dir=getenv("FATPAK_SCREENSHOT")){
+        std::string path=std::string(dir)+"/animc_"+name+(color?"_cgb.ppm":"_dmg.ppm");
+        FILE* f=fopen(path.c_str(),"wb");fprintf(f,"P6 160 144 255\n");
+        for(unsigned i=0;i<160*144;++i){u16 p=frame[i];u8 rgb[3]={u8((p>>11)<<3),u8(((p>>5)&63)<<2),u8((p&31)<<3)};fwrite(rgb,1,3,f);}
+        fclose(f);}};
+    Frames(core,600);
+    while(row(1).find("Game")==std::string::npos && row(0).find("Game")==std::string::npos)pad(Down_Key);
+    if(row(1).find("Game")!=std::string::npos)pad(Down_Key);
+    pad(A_Key);Frames(core,60);
+    for(unsigned i=0;i<4 && row(0).find("maps")==std::string::npos && row(1).find("maps")==std::string::npos;++i)pad(Down_Key);
+    if(row(1).find("maps")!=std::string::npos)pad(Down_Key);
+    pad(A_Key);Frames(core,60);
+    for(const char* lib:{"BaseballMetaSprites.gbms","WorldMetaSprites.gbms"}){
+        pad(Down_Key); // (from .., then from the one before)
+        core.KeyPressed(A_Key);Frames(core,4);core.KeyReleased(A_Key);
+        for(unsigned n=0;row(19).find(" frames")==std::string::npos && row(19).find(" Can't")!=0 && n<900;++n)Frames(core,1);Frames(core,30);
+        unsigned count=0;while(count<16 && !row(count).empty())++count;
+        printf("%s %s: %u animations\n",color?"CGB":"DMG",lib,count);
+        Check(count>0,"its animations listed");
+        for(unsigned i=0;i<count;++i){
+            Check(row(19).find(" Can't")!=0,"each one readable");
+            std::string name=row(i).substr(1);
+            pad(A_Key);for(unsigned n=0;row(18)!=" "+name && n<300;++n)Frames(core,1);
+            pad(A_Key);Frames(core,120); // paused, every row drawn
+            printf("  %s: %s\n",name.c_str(),row(19).substr(0,row(19).find("  ")).c_str());
+            shot(name);
+            pad(B_Key);Frames(core,30);pad(Down_Key);}
+        pad(Start_Key);Frames(core,30);pad(Up_Key);pad(A_Key);Frames(core,120); // CLOSE
+    }
+    printf("%s anim corpus passed\n",color?"CGB":"DMG");
+}
+
 // Beisbol's CSVs (~/Projects/beisbol/beisbolgb/data, BEISBOL_DATA; skipped without them), each opened in
 // CSVVIEW.MOD: Ctrl+End reaches the last record's last column, and its last three cells and the header row show
 // what a CSV parser reads there (Latin-1 or a ?, cut to 11 characters with a >). The scan's time is printed.
@@ -1429,6 +1568,8 @@ int main(int argc,char** argv) {
     if(const char* only=getenv("FATPAK_ONLY")){ // one test, both models (FATPAK_ONLY=csv)
         if(!strcmp(only,"csv")){CsvView(argv[1],argv[2],argv[3],false);CsvView(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"corpus")){CsvCorpus(argv[1],argv[2],argv[3],false);}
+        if(!strcmp(only,"anim")){AnimView(argv[1],argv[2],argv[3],false);AnimView(argv[1],argv[2],argv[3],true);}
+        if(!strcmp(only,"animcorpus")){AnimCorpus(argv[1],argv[2],argv[3],false);AnimCorpus(argv[1],argv[2],argv[3],true);}
         return 0;}
     Operations(argv[1],argv[2]);UI(argv[1],argv[2],argv[3],false);UI(argv[1],argv[2],argv[3],true);
     GameProperties(argv[1],argv[2],argv[3],false);GameProperties(argv[1],argv[2],argv[3],true);
@@ -1438,6 +1579,8 @@ int main(int argc,char** argv) {
     HexView(argv[1],argv[2],argv[3],false);HexView(argv[1],argv[2],argv[3],true);
     CsvView(argv[1],argv[2],argv[3],false);CsvView(argv[1],argv[2],argv[3],true);
     CsvCorpus(argv[1],argv[2],argv[3],false);
+    AnimView(argv[1],argv[2],argv[3],false);AnimView(argv[1],argv[2],argv[3],true);
+    AnimCorpus(argv[1],argv[2],argv[3],true);
     TileView(argv[1],argv[2],argv[3],false);TileView(argv[1],argv[2],argv[3],true);
     MapView(argv[1],argv[2],argv[3],false);MapView(argv[1],argv[2],argv[3],true);
     FileMenu(argv[1],argv[2],argv[3],false);FileMenu(argv[1],argv[2],argv[3],true);
