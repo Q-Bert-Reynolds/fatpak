@@ -1,7 +1,8 @@
 // Read only views of files the editor can't show: .tiles, .tile and .2bpp (2bpp Game Boy tiles, as
 // img2rgbds.py writes them) in TILEVIEW.MOD (modules/tileview.c), .csv tables in CSVVIEW.MOD
 // (modules/csvview.c, notes/SPREADSHEET.md), Beisbol .gbms metasprites in ANIMVIEW.MOD (modules/animview.c,
-// notes/ANIMATION.md), Beisbol .gbmap maps in MAPVIEW.MOD
+// notes/ANIMATION.md), Beisbol .tilemap images (with their .asm) in TMAPVIEW.MOD (modules/tmapview.c),
+// Beisbol .gbmap maps in MAPVIEW.MOD
 // (modules/mapview.c), and binary files (a NUL in the first sector; text never has one) in
 // HEXVIEW.MOD (modules/hexview.c). TILEVIEW and HEXVIEW read the file through ModRead. MAPVIEW
 // views a cache of the map assembled (ViewMap): the first time, or after the map changes, ASM.MOD and
@@ -37,8 +38,9 @@ extern void SetWindowBlock(unsigned int block);
 #define KIND_MAP   2
 #define KIND_CSV   3
 #define KIND_ANIM  4
+#define KIND_TILEMAP 5
 
-// KIND_TILES for a .tiles, .tile or .2bpp name, KIND_MAP for .gbmap, KIND_CSV for .csv, KIND_ANIM for .gbms, by the last
+// KIND_TILES for a .tiles, .tile or .2bpp name, KIND_MAP for .gbmap, KIND_CSV for .csv, KIND_ANIM for .gbms, KIND_TILEMAP for .tilemap, by the last
 // extension, any case, else KIND_HEX. Each candidate ends in its kind (below 32), which the name's NUL
 // (| $20: a space, which FAT names can't end in) reaches together with it; a 0 ends the list.
 static unsigned char ViewKind(const char* name) __naked {
@@ -85,7 +87,37 @@ static unsigned char ViewKind(const char* name) __naked {
 	jr	nz, .next
 	ret ;// the list's end: KIND_HEX
 .exts:
-	db	"tiles", KIND_TILES, "tile", KIND_TILES, "2bpp", KIND_TILES, "gbmap", KIND_MAP, "csv", KIND_CSV, "gbms", KIND_ANIM, 0
+	db	"tiles", KIND_TILES, "tile", KIND_TILES, "2bpp", KIND_TILES, "gbmap", KIND_MAP, "csv", KIND_CSV, "gbms", KIND_ANIM, "tilemap", KIND_TILEMAP, 0
+  __endasm;
+}
+
+// CSVVIEW's, ANIMVIEW's or TMAPVIEW's path for KIND_CSV, KIND_ANIM or KIND_TILEMAP into to (here, not
+// literals: bank 1 is full; their IDs follow each other as the kinds do)
+#if MODULE_ANIMVIEW != MODULE_CSVVIEW + 1 || MODULE_TMAPVIEW != MODULE_CSVVIEW + 2
+#error "the viewers' module IDs must follow their kinds"
+#endif
+static void ViewerPath(char* to, unsigned char kind) __naked {
+  to; kind;
+  __asm
+	ld	hl, .paths
+	sub	a, KIND_CSV
+	jr	z, .copy
+	ld	b, a
+.skip:
+	ld	a, [hl+]
+	or	a, a
+	jr	nz, .skip
+	dec	b
+	jr	nz, .skip
+.copy:
+	ld	a, [hl+]
+	ld	[de], a
+	inc	de
+	or	a, a
+	jr	nz, .copy
+	ret
+.paths:
+	db	"/GBCSYS/MODULES/CSVVIEW.MOD", 0, "/GBCSYS/MODULES/ANIMVIEW.MOD", 0, "/GBCSYS/MODULES/TMAPVIEW.MOD", 0
   __endasm;
 }
 
@@ -217,7 +249,9 @@ unsigned char ShowFileView(char* path, const FileEntry* entry, unsigned char mod
         *slash = 0;
         module_dir = path;
         v.name = slash + 1;
-        result = kind == KIND_CSV ? RUN_MODULE(CSVVIEW) : RUN_MODULE(ANIMVIEW);
+        v.dir = path;
+        ViewerPath(line, kind);
+        result = RunModule(line, MODULE_CSVVIEW + kind - KIND_CSV);
         module_dir = 0;
         *slash = '/';
       }

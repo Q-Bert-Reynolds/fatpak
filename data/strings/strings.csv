@@ -232,6 +232,11 @@ ANIM_BAD,bar,"animation viewer footer: a record it can't read (counts, offsets, 
 ANIM_FRAME,bar,animation viewer footer: the frame's number and the count follow,Frame ,Cuadro 
 ANIM_FRAMES,bar,animation viewer footer: after the frame count (the part count follows), frames  , cuadros  
 ANIM_PARTS,bar,animation viewer footer: after the part count, parts, partes
+TMAP_TILES,bar,tilemap viewer footer: after the tile count, tiles, tiles
+TMAP_PALETTES,bar,tilemap viewer footer: after the palette count, palettes, paletas
+TMAP_NO_SIZE,box,"tilemap viewer: no DEF _NAME_ROWS and _COLUMNS in <name>.asm or the folder's .asm (an SGB border's has none)",No size in .asm,Sin tamaño en .asm
+TMAP_TOO_BIG,box,tilemap viewer: wider or taller than 32 tiles,Over 32x32 tiles,Más de 32x32 tiles
+TMAP_NO_TILES,box,"tilemap viewer: the .asm's Tiles: INCBIN file isn't in the folder",No .tiles file,Falta su .tiles
 MAP_LARGE,box,"map viewer: a large file is open; a box's 2 lines, these 2 in order",Close the large,Cierra el archivo
 MAP_LARGE2,box,,file to view maps,grande primero
 MAP_CANT_BUILD,box,"map viewer: a build that failed outside the assembler; a box's 2 lines, these 2 in order",Can't build the,No se pudo compilar

@@ -7,7 +7,7 @@ FatPak is an operating system for the Game Boy that runs on the EverDrive GB X7.
 - Markdown is styled; C and RGBDS assembly are syntax highlighted
 - Assemble an `.asm` file into a `.gb` ROM on the Game Boy, and run it
 - Launch games with battery saves, RTC, save states and cheats compatible with the stock EverDrive OS
-- View binary files as hex, `.tiles`, `.tile` and `.2bpp` files as tiles, `.csv` files as a spreadsheet, Beisbol `.gbms` metasprite animations (played, stepped a frame at a time), and Beisbol `.gbmap` maps (assembled on the device, cached, scrolled like the game)
+- View binary files as hex, `.tiles`, `.tile` and `.2bpp` files as tiles, `.csv` files as a spreadsheet, Beisbol `.gbms` metasprite animations (played, stepped a frame at a time), Beisbol `.tilemap` images (with their `.asm`'s size, tiles and colours), and Beisbol `.gbmap` maps (assembled on the device, cached, scrolled like the game)
 - Themes (`/GBCSYS/THEMES/*.json`): light, dark, pink, high contrast, pastel, sepia, toybox and arcade, and an editor for every palette and each style's look
 
 | | DMG | GBC | SGB 256x224 | SGB 512x448 |
@@ -49,7 +49,7 @@ pad opened it, SELECT hides it). Enter keeps the filter (the footer shows it) un
 (the Menu or Super key) in the find bar offers DIRECTORY (the same), RECURSIVE or ALL FILES (every folder under this
 one, or on the card: a list of the matches with their paths, A goes to one) and CANCEL, which Escape does at once. Text files open in
 the editor, `.gb` and `.gbc` files launch, `.tiles`, `.tile` and `.2bpp` files open in the tile viewer, `.gbmap` maps in the map viewer (the
-D-pad scrolls, B held runs, the header and footer say where you are, START opens its menu: Rebuild, Full screen, Close; in SGB fullscreen the SNES draws it at 256x224, or 512x448 with the menu's Hi-res) other binary files in the hex viewer, `.csv` tables in the spreadsheet viewer (a frozen header row of column letters, the record numbers at the right; A held or Shift selects a range, B held pages; editing comes later), and `.gbms` metasprite libraries in the animation viewer (a list of the animations; A plays or pauses, Left/Right step a frame, Up/Down change the animation, B goes back to the list; not yet in SGB fullscreen). The viewers are read only; B goes back (from a map, its menu's Close). On a keyboard, Escape is START everywhere.
+D-pad scrolls, B held runs, the header and footer say where you are, START opens its menu: Rebuild, Full screen, Close; in SGB fullscreen the SNES draws it at 256x224, or 512x448 with the menu's Hi-res) other binary files in the hex viewer, `.csv` tables in the spreadsheet viewer (a frozen header row of column letters, the record numbers at the right; A held or Shift selects a range, B held pages; editing comes later), `.gbms` metasprite libraries in the animation viewer (a list of the animations; A plays or pauses, Left/Right step a frame, Up/Down change the animation, B goes back to the list; not yet in SGB fullscreen), and `.tilemap` images in the tilemap viewer (its `.asm` gives the size, the tiles and the GBC colours; the D-pad scrolls one bigger than the screen, B held runs). The viewers are read only; B goes back (from a map, its menu's Close). On a keyboard, Escape is START everywhere.
 
 **Text editor.**
 

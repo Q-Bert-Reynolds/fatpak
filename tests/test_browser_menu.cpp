@@ -862,6 +862,161 @@ static void AnimView(const char* image,const char* symbols,const char* data,bool
     printf("%s anim view passed\n",color?"CGB":"DMG");
 }
 
+// A .tilemap opens TMAPVIEW.MOD with what its .asm says: the size, the tiles' file and (GBC) the colours
+// and a palette a cell, the map in the BG map at its tile numbers, centred; a _2x image's quarters doubled;
+// a folder's set's <folder>.asm (away_ dropped); a bigger map scrolls; an .asm without a size is reported.
+static void TilemapView(const char* image,const char* symbols,const char* data,bool color) {
+    char folder[]="/tmp/fatpak-tmap-XXXXXX";Check(mkdtemp(folder),"tilemap SD");
+    std::string root(folder);mkdir((root+"/GBCSYS").c_str(),0700);
+    Write(root+"/GBCSYS/EDITOR.DAT",Read(data));InstallModules(root,data);
+    mkdir((root+"/Img").c_str(),0700);mkdir((root+"/Img/away_set").c_str(),0700);
+    auto text=[&](const std::string& path,const std::string& t){Write(root+path,std::vector<u8>(t.begin(),t.end()));};
+    auto bytes=[&](const std::string& path,std::vector<u8> b){Write(root+path,b);};
+    std::vector<u8> t3(48,0);for(unsigned i=0;i<16;i+=2){t3[i]=0xFF;t3[16+i+1]=0xFF;t3[32+i]=0xFF;t3[32+i+1]=0xFF;} // colours 1, 2, 3
+    text("/Img/pic.asm","IF !DEF(_PIC_TILE_COUNT)\r\nDEF _PIC_TILE_COUNT EQU 3\r\nDEF _PIC_ROWS EQU 2\r\nDEF _PIC_COLUMNS EQU 3\r\n"
+        "DEF _PIC_PALETTE_COUNT EQU 2\r\n_PicColors:\r\n  RGB 31,  0,  0\r\n  RGB  0, 31,  0\r\n  RGB  0,  0, 31\r\n  RGB 31, 31,  0\r\n"
+        "_PicPaletteMap:\r\n  DB 0,1,0\r\n  DB 1,0,1\r\n_PicTiles: INCBIN \"img/pic.tiles\"\r\n_PicTileMap: INCBIN \"img/pic.tilemap\"\r\nENDC\r\n");
+    bytes("/Img/pic.tiles",t3);bytes("/Img/pic.tilemap",{0,1,2,2,1,0});
+    std::vector<u8> half(16,0);for(unsigned i=0;i<8;i+=1)half[i]=0xF0;for(unsigned i=8;i<16;i+=2)half[i]=0xFF; // top: the left half colour 3; bottom: colour 1
+    text("/Img/big_2x.asm","DEF _BIG_2X_ROWS EQU 2\nDEF _BIG_2X_COLUMNS EQU 2\n_Big2xTiles: INCBIN \"img/big_2x.tiles\"\n_Big2xTileMap: INCBIN \"img/big_2x.tilemap\"\n");
+    bytes("/Img/big_2x.tiles",half);bytes("/Img/big_2x.tilemap",{0,1,2,3});
+    text("/Img/away_set/set.asm","_SetTiles: INCBIN \"img/away_set/set.tiles\"\nDEF _ONE_ROWS EQU 1\nDEF _ONE_COLUMNS EQU 2\n_OneTileMap: INCBIN \"img/away_set/one.tilemap\"\n");
+    bytes("/Img/away_set/set.tiles",t3);bytes("/Img/away_set/one.tilemap",{2,0});
+    text("/Img/wide.asm","DEF _WIDE_ROWS EQU 20\nDEF _WIDE_COLUMNS EQU 32\n_WideTiles: INCBIN \"img/wide.tiles\"\n");
+    bytes("/Img/wide.tiles",t3);std::vector<u8> wide(640);for(unsigned i=0;i<640;++i)wide[i]=(i%32+i/32)%3;bytes("/Img/wide.tilemap",wide);
+    text("/Img/border.asm","BorderTiles: INCBIN \"img/border.tiles\"\n");bytes("/Img/border.tilemap",std::vector<u8>(64,0));
+    GearboyCore core;core.Init();core.SetEverdriveFolder(folder);core.SetPS2KeyboardEnabled(true);
+    Check(core.LoadROM(image,!color),"tilemap OS");auto memory=core.GetMemory();auto syms=Symbols(symbols);
+    auto byte=[&](const char* name){return memory->Read(syms.at(name));};
+    auto pad=[&](Gameboy_Keys key){bool menu=key==Start_Key && memory->Read(syms.at("_render_box_top"))==255;core.KeyPressed(key);Frames(core,4);core.KeyReleased(key);Frames(core,30);for(unsigned n=0;menu && n<150 && memory->Read(syms.at("_render_box_top"))==255;++n)Frames(core,1);};
+    auto row=[&](unsigned n){std::string s;for(unsigned i=0;i<40;++i){unsigned c=memory->Read(syms.at("tile_buffer")+n*40+i);if(!c)break;s+=char(c);}
+        while(!s.empty() && s.back()==' ')s.pop_back();return s;};
+    auto footer=[&](const char* want,const char* message){if(row(19).find(want)!=0)fprintf(stderr,"footer '%s'\n",row(19).c_str());Check(row(19).find(want)==0,message);};
+    auto bg=[&](unsigned p,unsigned c){return (unsigned)(*core.GetVideo()->GetCGBBackgroundPalettes())[p][c][0];};
+    auto cell=[&](unsigned x,unsigned y){return (unsigned)memory->GetVRAMBank0()[0x1800+y*32+x];};
+    auto attr=[&](unsigned x,unsigned y){return (unsigned)memory->GetVRAMBank1()[0x1800+y*32+x];};
+    auto shot=[&](const char* name){if(const char* dir=getenv("FATPAK_SCREENSHOT")){
+        std::string path=std::string(dir)+"/tmap_"+name+(color?"_cgb.ppm":"_dmg.ppm");
+        FILE* f=fopen(path.c_str(),"wb");fprintf(f,"P6 160 144 255\n");
+        for(unsigned i=0;i<160*144;++i){u16 p=frame[i];u8 rgb[3]={u8((p>>11)<<3),u8(((p>>5)&63)<<2),u8((p&31)<<3)};fwrite(rgb,1,3,f);}
+        fclose(f);}};
+    auto selected=[&](){for(unsigned r=0;r<18;++r)if(memory->Read(syms.at("_render_sel")+(r+1)*2+1))return r;return 99u;};
+    auto pick=[&](const std::string& name){ // the list's row with name selected
+        unsigned at=18;
+        for(unsigned n=0;n<300 && at==18;++n){Frames(core,1);for(at=0;at<18 && row(at)!=" "+name;++at);}
+        if(at==18)for(unsigned r=0;r<20;++r)fprintf(stderr,"row %u '%s'\n",r,row(r).c_str());
+        Check(at<18,"the file in the list");
+        for(unsigned n=0;n<20 && selected()!=at;++n)pad(selected()<at?Down_Key:Up_Key);
+        Check(selected()==at,"selected");};
+    auto open=[&](const char* name,const char* want){ // from the folder's list: name's row, then until the footer says want
+        pick(name);
+        core.KeyPressed(A_Key);Frames(core,4);core.KeyReleased(A_Key);
+        for(unsigned n=0;row(19).find(want)!=0 && n<900;++n)Frames(core,1);Frames(core,30);};
+    auto close=[&](){pad(Start_Key);Frames(core,90);pad(Up_Key);pad(A_Key);Frames(core,120);}; // (the menu over a map takes a while)
+    Frames(core,600);
+    while(row(1).find("Img")==std::string::npos && row(0).find("Img")==std::string::npos)pad(Down_Key);
+    if(row(1).find("Img")!=std::string::npos)pad(Down_Key);
+    pad(A_Key);Frames(core,60);
+    open("pic.tilemap"," 3x2");
+    Check(row(18)==" pic.tilemap","the header: the file's name");
+    footer(" 3x2 3 tiles 2 palettes","the footer: its size, tiles and palettes");
+    Check(cell(0,0)==0 && cell(1,0)==1 && cell(2,0)==2 && cell(0,1)==2 && cell(2,1)==0,"the map at its tile numbers, from the BG map's top left");
+    Check(cell(3,0)==255 && cell(0,2)==255,"the backdrop around it");
+    Check(memory->Read(0xFF43)==(unsigned)((256-68)&255) && memory->Read(0xFF42)==(unsigned)((256-56-8)&255),"centred under the header");
+    if(color){
+        Check(attr(0,0)==8 && attr(1,0)==9 && attr(0,1)==9 && attr(1,1)==8,"a palette a cell, tiles 0-127 from VRAM bank 1");
+        Check(bg(0,1)==31 && bg(0,2)==(31u<<5) && bg(1,1)==(31u<<10) && bg(1,2)==(31u|31u<<5),"the colours: the asm's two middle ones a palette");
+        Check(bg(0,0)==(29u|29u<<5|27u<<10) && bg(0,3)==0,"white and black around them");}
+    shot("pic");
+    close();
+    open("big_2x.tilemap"," 2x2");
+    const u8* vram=color?memory->GetVRAMBank1():memory->GetVRAMBank0(); // (GBC: tiles 0-127 in bank 1)
+    Check(vram[0x1000]==0xFF && vram[0x1001]==0xFF && vram[0x100E]==0xFF,"_2x: quarter 0 (top left) doubled: colour 3");
+    Check(vram[0x1010]==0 && vram[0x1011]==0,"quarter 1 (top right): colour 0");
+    Check(vram[0x1020]==0xFF && vram[0x1021]==0,"quarter 2 (bottom left): colour 1");
+    close();
+    open("wide.tilemap"," 32x20");
+    Check(memory->Read(0xFF43)==0 && memory->Read(0xFF42)==248,"bigger than the view: from its top left");
+    core.KeyPressed(Right_Key);Frames(core,40);core.KeyReleased(Right_Key);Frames(core,10);
+    unsigned scx=memory->Read(0xFF43);Check(scx>=30 && scx<=50,"Right scrolls a pixel a frame");
+    core.KeyPressed(B_Key);core.KeyPressed(Down_Key);Frames(core,60);core.KeyReleased(Down_Key);core.KeyReleased(B_Key);Frames(core,10);
+    Check(memory->Read(0xFF42)==(unsigned)((160-128-8)&255),"B held runs, to the map's bottom");
+    pad(Start_Key);Frames(core,90);Check(byte("_render_box_rows")==7,"Start: the viewer's menu");
+    pad(B_Key);Frames(core,240);
+    if(memory->Read(0xFF43)!=scx)fprintf(stderr,"scx %u (was %u) scy %u footer '%s' box %u\n",memory->Read(0xFF43),scx,memory->Read(0xFF42),row(19).c_str(),byte("_render_box_top"));
+    Check(memory->Read(0xFF43)==scx && memory->Read(0xFF42)==(unsigned)((160-128-8)&255),"the menu keeps the place");
+    close();
+    open("border.tilemap","");
+    for(unsigned n=0;n<300 && byte("_render_box_top")==255;++n)Frames(core,1);
+    Check(byte("_render_box_top")!=255,"an .asm without a size: a box");
+    pad(A_Key);Frames(core,60);
+    Check(row(18)==" /Img","a key goes back to the folder");
+    pick("away_set/");
+    pad(A_Key);Frames(core,60);
+    open("one.tilemap"," 2x1");
+    Check(cell(0,0)==2 && cell(1,0)==0,"a folder's set: <folder>.asm, away_ dropped");
+    footer(" 2x1 3 tiles","no palettes");
+    printf("%s tilemap view passed\n",color?"CGB":"DMG");
+}
+
+// Beisbol's images (~/Projects/beisbol/beisbolgb/img, BEISBOL_GB; skipped without them): each viewed with its
+// .asm's size (an SGB border's has none: reported). FATPAK_SCREENSHOT=dir saves each one.
+static void TilemapCorpus(const char* image,const char* symbols,const char* data,bool color) {
+    const char* home=getenv("HOME");
+    std::string game=getenv("BEISBOL_GB")?getenv("BEISBOL_GB"):std::string(home?home:"")+"/Projects/beisbol/beisbolgb";
+    if(Read(game+"/img/field.tilemap").empty()){printf("tilemap corpus skipped: no %s\n",game.c_str());return;}
+    char folder[]="/tmp/fatpak-tmapc-XXXXXX";Check(mkdtemp(folder),"tilemap corpus SD");
+    std::string root(folder);mkdir((root+"/GBCSYS").c_str(),0700);
+    Write(root+"/GBCSYS/EDITOR.DAT",Read(data));InstallModules(root,data);
+    mkdir((root+"/Img").c_str(),0700);
+    struct Pic{const char* dir;const char* name;const char* want;};
+    const Pic pics[]={{"","field"," 32x32"},{"","town_map"," 20x18"},{"coaches/","calvin"," 7x7"},{"coaches/","calvin_back_2x"," 8x8"},
+        {"away_version/","away_version_sgb_border",""},{"version_sprites/","intro_stance0"," 8x6"}};
+    mkdir((root+"/Img/version_sprites").c_str(),0700);
+    for(const Pic& p:pics)for(const char* ext:{".asm",".tiles",".tilemap"}){ // (a folder's set in its folder, as the game has it)
+        std::string dir=p.dir;bool set=dir=="version_sprites/";
+        auto b=Read(game+"/img/"+(set?"away_version/":"")+dir+p.name+ext);if(!b.empty())Write(root+"/Img/"+(set?dir:"")+p.name+ext,b);}
+    for(const char* ext:{".asm",".tiles"})
+        Write(root+"/Img/version_sprites/version_sprites"+ext,Read(game+"/img/away_version/version_sprites/version_sprites"+ext));
+    GearboyCore core;core.Init();core.SetEverdriveFolder(folder);core.SetPS2KeyboardEnabled(true);
+    Check(core.LoadROM(image,!color),"tilemap corpus OS");auto memory=core.GetMemory();auto syms=Symbols(symbols);
+    auto byte=[&](const char* name){return memory->Read(syms.at(name));};
+    auto pad=[&](Gameboy_Keys key){core.KeyPressed(key);Frames(core,4);core.KeyReleased(key);Frames(core,30);};
+    auto row=[&](unsigned n){std::string s;for(unsigned i=0;i<40;++i){unsigned c=memory->Read(syms.at("tile_buffer")+n*40+i);if(!c)break;s+=char(c);}
+        while(!s.empty() && s.back()==' ')s.pop_back();return s;};
+    auto selected=[&](){for(unsigned r=0;r<18;++r)if(memory->Read(syms.at("_render_sel")+(r+1)*2+1))return r;return 99u;};
+    auto shot=[&](std::string name){if(const char* dir=getenv("FATPAK_SCREENSHOT")){
+        std::string path=std::string(dir)+"/tmapc_"+name+(color?"_cgb.ppm":"_dmg.ppm");
+        FILE* f=fopen(path.c_str(),"wb");fprintf(f,"P6 160 144 255\n");
+        for(unsigned i=0;i<160*144;++i){u16 p=frame[i];u8 rgb[3]={u8((p>>11)<<3),u8(((p>>5)&63)<<2),u8((p&31)<<3)};fwrite(rgb,1,3,f);}
+        fclose(f);}};
+    Frames(core,600);
+    while(row(1).find("Img")==std::string::npos && row(0).find("Img")==std::string::npos)pad(Down_Key);
+    if(row(1).find("Img")!=std::string::npos)pad(Down_Key);
+    pad(A_Key);Frames(core,60);
+    for(const Pic& p:pics){
+        if(std::string(p.dir)=="version_sprites/"){ // into its folder
+            unsigned at=18;for(unsigned n=0;n<300 && at==18;++n){Frames(core,1);for(at=0;at<18 && row(at)!=" version_sprites/";++at);}
+            for(unsigned n=0;n<30 && selected()!=at;++n)pad(selected()<at?Down_Key:Up_Key);
+            pad(A_Key);Frames(core,60);}
+        std::string name=std::string(" ")+p.name+".tilemap";unsigned at=18;
+        for(unsigned n=0;n<300 && at==18;++n){Frames(core,1);for(at=0;at<18 && row(at)!=name;++at);}
+        Check(at<18,"the image in the list");
+        for(unsigned n=0;n<30 && selected()!=at;++n)pad(selected()<at?Down_Key:Up_Key);
+        core.KeyPressed(A_Key);Frames(core,4);core.KeyReleased(A_Key);
+        if(!*p.want){ // an SGB border: reported
+            for(unsigned n=0;n<600 && byte("_render_box_top")==255;++n)Frames(core,1);
+            Check(byte("_render_box_top")!=255,"an SGB border's .asm has no size: a box");shot(p.name);
+            pad(A_Key);Frames(core,60);printf("  %s: reported\n",p.name);continue;}
+        for(unsigned n=0;row(19).find(p.want)!=0 && n<900;++n)Frames(core,1);Frames(core,60);
+        printf("  %s:%s\n",p.name,row(19).substr(0,row(19).find("  ")).c_str());
+        Check(row(19).find(p.want)==0,"its size from its .asm");
+        shot(p.name);
+        pad(Start_Key);Frames(core,90);pad(Up_Key);pad(A_Key);Frames(core,120);
+    }
+    printf("%s tilemap corpus passed\n",color?"CGB":"DMG");
+}
+
 // Beisbol's metasprite libraries (~/Projects/beisbol/beisbolgb, BEISBOL_GB; skipped without them) with their
 // tiles: every animation readable and drawn. FATPAK_SCREENSHOT=dir saves each one's first frame.
 static void AnimCorpus(const char* image,const char* symbols,const char* data,bool color) {
@@ -1569,6 +1724,8 @@ int main(int argc,char** argv) {
         if(!strcmp(only,"csv")){CsvView(argv[1],argv[2],argv[3],false);CsvView(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"corpus")){CsvCorpus(argv[1],argv[2],argv[3],false);}
         if(!strcmp(only,"anim")){AnimView(argv[1],argv[2],argv[3],false);AnimView(argv[1],argv[2],argv[3],true);}
+        if(!strcmp(only,"tilemap")){TilemapView(argv[1],argv[2],argv[3],false);TilemapView(argv[1],argv[2],argv[3],true);}
+        if(!strcmp(only,"tmapcorpus")){TilemapCorpus(argv[1],argv[2],argv[3],false);TilemapCorpus(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"animcorpus")){AnimCorpus(argv[1],argv[2],argv[3],false);AnimCorpus(argv[1],argv[2],argv[3],true);}
         return 0;}
     Operations(argv[1],argv[2]);UI(argv[1],argv[2],argv[3],false);UI(argv[1],argv[2],argv[3],true);
@@ -1581,6 +1738,8 @@ int main(int argc,char** argv) {
     CsvCorpus(argv[1],argv[2],argv[3],false);
     AnimView(argv[1],argv[2],argv[3],false);AnimView(argv[1],argv[2],argv[3],true);
     AnimCorpus(argv[1],argv[2],argv[3],true);
+    TilemapView(argv[1],argv[2],argv[3],false);TilemapView(argv[1],argv[2],argv[3],true);
+    TilemapCorpus(argv[1],argv[2],argv[3],true);
     TileView(argv[1],argv[2],argv[3],false);TileView(argv[1],argv[2],argv[3],true);
     MapView(argv[1],argv[2],argv[3],false);MapView(argv[1],argv[2],argv[3],true);
     FileMenu(argv[1],argv[2],argv[3],false);FileMenu(argv[1],argv[2],argv[3],true);

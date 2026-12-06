@@ -14,6 +14,7 @@ typedef struct {
   unsigned int records, columns; // CSVVIEW's index in PSRAM (0 records: not read yet, the rest unset)
   unsigned int row, col, top_row, left_col, anchor_row, anchor_col; // its active cell, view and range's anchor
   unsigned char ranged; // a range from the anchor is selected
-  const char* name; // CSVVIEW: the file's name in its folder, which the host sets as module_dir (ModLoad)
+  const char* name; // CSVVIEW, ANIMVIEW, TMAPVIEW: the file's name in its folder, which the host sets as module_dir (ModLoad)
+  const char* dir; // TMAPVIEW: that folder ("/beisbolgb/img/coaches"), for a folder's set's <folder>.asm
 } ViewContext;
 #endif

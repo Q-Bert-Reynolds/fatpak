@@ -98,6 +98,10 @@ Plan: [ANIMATION.md](notes/ANIMATION.md). `ANIM.MOD`, opened on a `.gbms`; the m
 - Viewer done (`ANIMVIEW.MOD`, v1 read directly, [ANIMATION.md](notes/ANIMATION.md#viewer)). Left: SGB fullscreen (the SNES map, so the module goes wide); playback skips poses on DMG (~3 frames a raw row: make `ModTiles` cheaper or draw fewer rows); GBC palettes from a map.
 - Static pose editing, then frames/timeline. Done when the ball's cutter clip is made on the joypad and thrown in Beisbol.
 
+# Tilemap Viewer
+
+`TMAPVIEW.MOD` (`.tilemap` with its `.asm`). Left: try SGB fullscreen (written like MAPVIEW's SNES path, not run in a test yet); the image's palettes replace the bars' on GBC (as MAPVIEW's do): keep the bars' palette; SGB at 160x144 colours (MAPVIEW's attribute packets); SGB borders (`sgb_border.py`'s 4bpp tiles and 2-byte map: no size in their `.asm`, 32x28).
+
 # Tile Editor
 
 - SGB fullscreen (the SNES's map): try it on hardware.
