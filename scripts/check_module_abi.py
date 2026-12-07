@@ -112,6 +112,7 @@ ASM = {
     'TBSyncState': ['TBLineStart', 'TBLineState', 'TBResetState', 'TBScanRow'], '_tb_LineStart': ['TBLineStartC'],
     'TBLineStartC': ['TBLineStart'], '_RenderCursorX': [], '_tb_GetChar': ['TBReadSeek'], '_HeadingCharWidth': [],
     '_tb_CountLines': ['TBCountLines'], 'TBCountLines': ['TBLogToPhys', 'TBMin', 'TBPhysRun'],
+    '_TerminalCursor': ['RenderWaitDMA', 'mem_SetVRAM'], # ROM0: terminal borrows/restores the resident cursor tile
     '_FieldCaret': ['gbdk_MoveSprite'], '_ModuleAPIField': ['_RowAddress', '_RenderTextWidth', '_FieldCaret', 'gbdk_MoveSprite'],
     '_EditorShowCursor': ['RenderCursorX', 'gbdk_MoveSprite'], 'RenderCursorX': ['RenderRowAddress'],
     'gbdk_MoveSprite': [], '_Redo': ['_undo_Redo'], '_log_Read': [],

@@ -258,43 +258,59 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     pad(Down_Key); // select Document.txt
     Check(row(19).find(" \001Open \003Term \004Menu")==0,"browser footer shows button shortcuts");
     pad(Select_Key);Frames(core,180);
-    Check(row(0)==" >" && row(1).empty(),"terminal launches with an empty sprite-cursor prompt");
+    Check(row(0)==">" && row(1).empty(),"terminal launches with an empty sprite-cursor prompt");
     Check(byte("_osk_shown") && byte("_tb_rows")==11 && !(byte("_panel_state")&3),"pad entry opens OSK without a field row");
-    Check(byte("_field_caret")==1 && memory->Read(syms.at("_field_caret")+1)>0,"sprite caret belongs to prompt");
+    Check(byte("_field_caret")==2 && memory->Read(syms.at("_field_caret")+1)>0,"sprite caret belongs to prompt");
     Check(row(19).find(" \003Keyboard \004Menu")==0,"terminal pad footer uses localized shortcuts");
+    for(unsigned i=0;i<14;++i)Check(memory->GetVRAMBank0()[i]==0,"underline sprite has no vertical stroke");
+    Check(memory->GetVRAMBank0()[14]==0xF0 && memory->GetVRAMBank0()[15]==0xF0,"underline sprite is below the glyph");
+    Check(memory->Read(0xFE00)==25 && memory->Read(0xFE01)==8+memory->Read(syms.at("_field_caret")+1),"prompt caret aligns with character baseline and x");
     auto closeTerminal=[&](){pad(Start_Key);Check(byte("_render_box_rows")==6,"terminal has four menu categories");
         Check(Text(memory,syms.at("tile_buffer")+20*40)==" EDIT" && Text(memory,syms.at("tile_buffer")+20*40+20)==" SETTINGS" &&
               Text(memory,syms.at("tile_buffer")+20*40+40)==" HELP" && Text(memory,syms.at("tile_buffer")+20*40+60)==" CLOSE","terminal menu omits File");
         pad(Up_Key);pad(A_Key);Frames(core,180);};
     key(0x4D);key(0x1D); // unfinished pw
-    Check(row(0)==" >pw" && byte("_field_caret")==1,"input uses a sprite, with no underscore text");
+    Check(row(0)==">pw" && byte("_field_caret")==2,"input uses a sprite, with no underscore text");
     pad(Select_Key);Check(!byte("_osk_shown") && byte("_tb_rows")==16,"Select hides OSK");
+    pad(B_Key);Check(row(0)==">pw","B leaves hidden-OSK input intact");
     core.KeyPressed(A_Key);Frames(core,4);pad(Left_Key);core.KeyReleased(A_Key);Frames(core,10);
-    Check(memory->Read(syms.at("_render_sel")+2)==3 && memory->Read(syms.at("_render_sel")+3)==4,"pad A+Left selects one input range");
+    Check(memory->Read(syms.at("_render_sel")+2)==2 && memory->Read(syms.at("_render_sel")+3)==3,"pad A+Left selects one input range");
     Check(byte("cursor_white")==1,"sprite cursor contrasts with selected text");
-    ctrl(0x1C);ctrl(0x21);ctrl(0x22);Check(row(0)==" >","Ctrl+X cuts selected input");
-    ctrl(0x2A);Check(row(0)==" >pw","Ctrl+V pastes the shared text clipboard");
-    ctrl(0x23);Check(byte("_carets")==0 && row(0)==" >pw","Ctrl+D cannot create multiple carets");
+    pad(Select_Key);
+    for(unsigned r=12;r<17;++r)Check(memory->Read(syms.at("_render_sel")+2*r)==0 && memory->Read(syms.at("_render_sel")+2*r+1)==0,"OSK rows discard old input selection");
+    pad(Select_Key);
+    ctrl(0x1C);ctrl(0x21);ctrl(0x22);Check(row(0)==">","Ctrl+X cuts selected input");
+    ctrl(0x2A);Check(row(0)==">pw","Ctrl+V pastes the shared text clipboard");
+    ctrl(0x23);Check(byte("_carets")==0 && row(0)==">pw","Ctrl+D cannot create multiple carets");
     // Edit menu uses the same selection/clipboard operations.
     pad(Start_Key);pad(A_Key);pad(Up_Key);pad(A_Key); // EDIT > SELECT ALL
     pad(Start_Key);pad(A_Key);pad(Down_Key);pad(A_Key); // COPY
-    pad(Start_Key);pad(A_Key);pad(A_Key);Check(row(0)==" >","EDIT > CUT");
-    pad(Start_Key);pad(A_Key);pad(Down_Key);pad(Down_Key);pad(A_Key);Check(row(0)==" >pw","EDIT > PASTE");
+    pad(Start_Key);pad(A_Key);pad(A_Key);Check(row(0)==">","EDIT > CUT");
+    pad(Start_Key);pad(A_Key);pad(Down_Key);pad(Down_Key);pad(A_Key);Check(row(0)==">pw","EDIT > PASTE");
     // Help is terminal-specific and keeps the pending input.
     pad(Start_Key);pad(Down_Key);pad(Down_Key);pad(A_Key);
     Check(row(18)==" HELP" && row(0).find("help pwd")!=std::string::npos && !byte("_field_caret"),"terminal Help opens with the sprite hidden");
-    pad(B_Key);Check(row(0)==" >pw" && byte("_field_caret")==1,"Help returns to pending input");
+    pad(B_Key);Check(row(0)==">pw" && byte("_field_caret")==2,"Help returns to pending input");
     pad(Start_Key);pad(Down_Key);pad(A_Key);Frames(core,180);
     Check(Text(memory,syms.at("tile_buffer")+20*40)==" FULL SCREEN","terminal opens shared Settings");
+    Check(!byte("_osk_shown"),"Settings handoff dismisses the keyboard cleanly");
     pad(B_Key);Frames(core,180);Check(byte("_render_box_rows")==6 && byte("_render_box_sel")==2,"Settings B returns to terminal menu on Settings");
-    pad(B_Key);Check(row(0)==" >pw","Settings handoff preserves input");
+    pad(B_Key);Check(row(0)==">pw","Settings handoff preserves input");
+    // Toggle full screen with the keyboard shown, then restore it.
+    pad(Start_Key);pad(Down_Key);pad(A_Key);Frames(core,180);pad(A_Key);Frames(core,180);
+    Check(!byte("_bars") && byte("_tb_rows")==13 && byte("_field_caret")==1,"terminal full screen uses the top row and reserves only OSK rows");
+    Check(row(0)==">pw" && memory->Read(0xFE00)==17,"fullscreen prompt and sprite start at screen row zero");
+    pad(Select_Key);Check(byte("_tb_rows")==18 && row(0)==">pw","fullscreen hides OSK without losing prompt");
+    pad(Start_Key);pad(Down_Key);pad(A_Key);Frames(core,180);pad(A_Key);Frames(core,180);
+    Check(byte("_bars") && byte("_tb_rows")==11,"terminal returns from fullscreen with OSK");
     pad(Select_Key); // Settings return used the pad and opened the OSK; hide it again.
     closeTerminal();settle();
     Check(row(19).find(" \001Open \003Term \004Menu")==0,"Menu > Close returns to browser");
+    for(unsigned i=0;i<16;++i)Check(memory->GetVRAMBank0()[i]==0x80,"closing terminal restores the editor cursor tile");
     key(0x0D);Frames(core,180); // keyboard Tab opens terminal
-    Check(row(0)==" >pw" && !byte("_osk_shown") && byte("_tb_rows")==16,"keyboard entry preserves input and leaves OSK hidden");
+    Check(row(0)==">pw" && !byte("_osk_shown") && byte("_tb_rows")==16,"keyboard entry preserves input and leaves OSK hidden");
     key(0x23);key(0x5A); // pwd, Enter
-    Check(row(0)==" >pwd" && row(1)==" /" && row(2)==" >","sprite prompt follows command output");
+    Check(row(0)==">pwd" && row(1)=="/" && row(2)==">","sprite prompt follows command output");
     auto command=[&](const std::string& text){
         const unsigned char scans[]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,
             0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};
@@ -304,12 +320,26 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     command("cd gbcsys");Check(row(18)==" /gbcsys","terminal has its own cwd");
     command("cd /..");Check(row(18)==" /gbcsys","failed root traversal retains cwd");
     command("ls");
-    command("clear");Check(row(0)==" >" && row(1).empty(),"clear leaves only the sprite prompt");
-    command("pwd");Check(row(1)==" /gbcsys","pwd uses terminal cwd");
+    for(unsigned i=0;i<9;++i)command("pwd");
+    key(0x4D);key(0x1D); // pending pw below a full screen of output
+    std::string latest=row(0);
+    core.KeyPressed(B_Key);pad(Up_Key);core.KeyReleased(B_Key);Frames(core,10);
+    Check(row(0)!=latest && row(15)==">pw","B+Up scrolls previous results without editing input");
+    core.KeyPressed(B_Key);pad(Down_Key);core.KeyReleased(B_Key);Frames(core,10);
+    Check(row(0)==latest && row(15)==">pw","B+Down returns to recent results");
+    ctrl(0x1C);
+    Check(memory->Read(syms.at("_render_sel")+33)>0,"selection reaches the bottom row with OSK hidden");
+    pad(Select_Key);
+    for(unsigned r=12;r<17;++r)Check(memory->Read(syms.at("_render_sel")+2*r)==0 && memory->Read(syms.at("_render_sel")+2*r+1)==0,"reopened keyboard clears selection from rows it covers");
+    pad(Start_Key);pad(Down_Key);pad(A_Key);Frames(core,180);
+    Check(!byte("_osk_shown") && row(11).find("1 2 3 4")==std::string::npos,"Settings repaints released keyboard rows");
+    pad(B_Key);Frames(core,180);pad(B_Key);pad(Select_Key);ctrl(0x22);
+    command("clear");Check(row(0)==">" && row(1).empty(),"clear leaves only the sprite prompt");
+    command("pwd");Check(row(1)=="/gbcsys","pwd uses terminal cwd");
     closeTerminal();settle();
     Check(row(18)==" /" && row(1)==" Document.txt","browser folder and entries survive terminal navigation");
     pad(Select_Key);Frames(core,180);
-    Check(row(18)==" /gbcsys" && row(1)==" /gbcsys","cwd and output survive switching");
+    Check(row(18)==" /gbcsys" && row(1)=="/gbcsys","cwd and output survive switching");
 
     closeTerminal();settle();
     auto info=[&](){menu();pad(A_Key);pad(Down_Key);pad(Down_Key);pad(A_Key);Frames(core,180);};

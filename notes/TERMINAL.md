@@ -26,7 +26,8 @@ above root. `ls` uses the browser's directory service (including its hidden-file
 setting), lists at most twelve entries and reports that limit explicitly.
 It is not yet the raw iterator or streaming shell proposed below.
 
-The prompt starts as `>` with the editor's sprite cursor and no introduction.
+The prompt starts at the left edge as `>` with an underline sprite cursor
+one pixel below the character and no introduction.
 Input wraps in the output background, with a forty-byte command limit.
 Shift+Left/Right (or A held with the D-pad) selects one input range; Ctrl+A
 selects the command. EDIT provides CUT, COPY, PASTE and SELECT ALL, also bound
@@ -35,7 +36,10 @@ or multiline contents without replacing any input. Multiple carets are disabled.
 SETTINGS uses the host preferences menu and restores the console on return;
 HELP shows terminal commands and controls.
 Up/Down recall four commands; Page Up/Page Down view sixteen wrapped output
-rows. Pad entry opens the OSK automatically; keyboard entry keeps it hidden.
+rows. With the OSK hidden, B + Up/Down scrolls output; B + Left/Right jumps
+to the oldest/newest visible results. B alone leaves the command intact.
+Full screen hides the bars and adds their rows to the console.
+Pad entry opens the OSK automatically; keyboard entry keeps it hidden.
 Select shows/hides the on-screen keyboard. Closing through the menu keeps
 pending input intact. Footer hints live in `strings.csv` in both languages.
 The terminal reserves PSRAM `$3a05-$3a07`: one block for cwd, input and history,

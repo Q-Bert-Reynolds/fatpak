@@ -14,6 +14,8 @@
 #include "../sgb/client.h"
 #include "../input.h"
 
+extern void TerminalCursor(unsigned char underline); // tile 0, restored when the inline panel closes
+
 #define PANEL_BLOCK        9 // the panel's blocks if it can't have the rows' it covers (PanelBlocks), 9 to 15
 #define KB_TYPE_NONE       0 // kb_type (src/keyboard/keyboard.asm): no keyboard, the pad types with the OSK
 #define KB_TYPE_SNES_ONLY  5 // the SGB's SNES mouse without a keyboard
@@ -57,11 +59,13 @@ void PanelLayout(void) {
     Layout();
     if (n) PanelBlocks(n);
   }
+  if (panel_state & PANEL_INLINE) NoHighlight(); // rows becoming keys must lose their text selection
   SetRows();
 }
 
 void PanelClose(void) {
   if (!(panel_state & PANEL_OPEN)) return;
+  if (panel_state & PANEL_INLINE) { TerminalCursor(0); osk_shown = 0; }
   panel_state = 0;
   field_caret[0] = 0;
   if (panel_saved & 1) bars_on = 0;
@@ -81,8 +85,9 @@ unsigned char ModuleAPIPanel(unsigned char state) {
   if ((sys_info & SYS_INFO_SGBFS) || (state & PANEL_INLINE)) rows = 0;
   if (!(old & PANEL_OPEN)) {
     panel_saved = 0;
+    if (state & PANEL_INLINE) TerminalCursor(1);
     if (state & PANEL_VIEW) goto opened; // (read only: as the screen is)
-    if (!bars_on) {
+    if (!bars_on && !(state & PANEL_INLINE)) {
       bars_on = 1;
       panel_saved = 1;
     }
@@ -113,6 +118,7 @@ void ModuleAPIGrid(unsigned char rows, unsigned char gutter) {
 
 static void CaretStyle(unsigned char row, unsigned char column) {
   row += render_text_top;
+  field_caret[0] = row + ((panel_state & PANEL_INLINE) ? 1 : 0); // fullscreen row zero needs a nonzero sentinel
   EditorInvertCursor(column == render_sel[row << 1] && column != render_sel[(row << 1) + 1]);
 }
 
@@ -130,7 +136,6 @@ void ModuleAPICaret(unsigned char row, unsigned char column) {
   text = RowAddress(row);
   while (i < column && text[i]) { copy[i] = text[i]; ++i; }
   copy[i] = 0;
-  field_caret[0] = render_text_top + row;
   field_caret[1] = font == FONT_MONO ? (screen_cells ? i << 2 : i << 3) : RenderTextWidth(copy);
   FieldCaret();
 }

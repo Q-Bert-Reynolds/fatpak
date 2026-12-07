@@ -38,6 +38,25 @@ _EditorSetup::
   DISPLAY_ON
   ret
 
+;The terminal borrows tile 0 while its inline panel is open; tile 2 starts the background.
+_TerminalCursor::;a: underline (1) or the editor's vertical cursor (0)
+  push af
+  call RenderWaitDMA;the last CGB row can leave a transfer and VBK = 1
+  xor a
+  ldh [rVBK], a;sprite tile 0 lives in bank 0
+  pop af
+  and a
+  ld hl, _VRAM8000
+  ld bc, 16
+  ld a, %10000000
+  jp z, mem_SetVRAM
+  xor a
+  ld bc, 14
+  call mem_SetVRAM
+  ld a, %11110000;four pixels under the glyph; FieldCaret adds one pixel to its y
+  ld bc, 2
+  jp mem_SetVRAM
+
 _EditorInvertCursor::;a = 1 for a white cursor (0 black), as on a light theme
   ld [cursor_white], a
   ld b, a
@@ -65,6 +84,15 @@ _FieldCaret::;the cursor sprite at a text field's caret (src/ui/panel.c's field_
   ld a, [hli]
   and a
   ret z
+  ld c, 0
+  ld b, a
+  ld a, [_panel_state]
+  bit 4, a;PANEL_INLINE: one-based row, including fullscreen row zero
+  ld a, b
+  jr z, .row
+  dec a
+  inc c;underline is one pixel below the character cell
+.row
   add a, a
   add a, a
   ld e, a
@@ -74,6 +102,7 @@ _FieldCaret::;the cursor sprite at a text field's caret (src/ui/panel.c's field_
   jr nz, .position
   add a, a
 .position
+  add a, c
   add a, OAM_Y_OFS
   ld e, a
   ld a, [hl]

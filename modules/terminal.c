@@ -116,16 +116,16 @@ static void Draw(void) {
       src = Slot((state.next + LINES - n - offset + row) & (LINES - 1));
       for (i = 0; (line[i] = src[i]); ++i);
     }
-    ModText(row, 1, line);
+    ModText(row, 0, line);
   }
   at = 0;
   while (path[at]) {
     i = Segment(path + at);
-    ModText(n, 1, piece);
+    ModText(n, 0, piece);
     lo = first > at ? first : at;
     hi = last < at + i ? last : at + i;
-    if (lo < hi) ModSelect(n | MOD_KEEP, lo - at + 1, hi - at + 1);
-    if (caret >= at && caret < at + i) ModCaret(n, caret - at + 1);
+    if (lo < hi) ModSelect(n | MOD_KEEP, lo - at, hi - at);
+    if (caret >= at && caret < at + i) ModCaret(n, caret - at);
     ++n;
     at += i;
   }
@@ -184,7 +184,7 @@ static void Help(void) {
   for (row = 0; row < rows; ++row) {
     if (row < 10) ModString(line, S_TERMINAL_HELP_COMMANDS + row);
     else line[0] = 0;
-    ModText(row, 1, line);
+    ModText(row, 0, line);
   }
   ModString(line, S_HELP_HINT);
   ModText(MOD_STATUS, 1, line);
@@ -332,7 +332,7 @@ unsigned char ModuleMain(BrowseContext* context) {
   recalled = state.histories;
   while (1) {
     panel = ModPanel(1 | PANEL_INLINE);
-    rows = c->rows - ((panel & PANEL_OSK) && c->rows == TB_ROWS - 2 ? OSK_ROWS : 0);
+    rows = c->rows - ((panel & PANEL_OSK) && c->rows <= TB_ROWS ? OSK_ROWS : 0);
     Draw();
     ModString(line, panel & PANEL_INPUT_KEYS ? S_TERMINAL_KEYS_FOOTER : S_TERMINAL_FOOTER);
     ModText(MOD_STATUS, 1, line);
@@ -375,13 +375,17 @@ unsigned char ModuleMain(BrowseContext* context) {
                recalled < state.histories ? Length(state.history[recalled]) : 0);
       state.input.anchor = state.input.caret;
     }
+    else if ((mods & KB_MOD_PAD) && key == KEY_HOME) offset = state.count > visible ? state.count - visible : 0;
+    else if ((mods & KB_MOD_PAD) && key == KEY_END) offset = 0;
     else if (key == KEY_PAGE_UP && offset + visible < state.count) ++offset;
     else if (key == KEY_PAGE_DOWN && offset) --offset;
     else if (FieldKey(&state.input, key, mods)) offset = 0;
   }
+  ModPanel(0);
+  // Settings runs in the host: repaint rows released by the keyboard before yielding.
+  if (request == TERMINAL_SETTINGS) { rows = c->rows; Draw(); }
   ModCaret(0xFF, 0);
   Save(0);
   Copy(c->path, browser_path);
-  ModPanel(0);
   return request;
 }

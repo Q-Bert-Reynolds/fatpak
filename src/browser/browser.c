@@ -42,7 +42,7 @@ static void RunTerminal(BrowseContext* c) {
   c->result = 0;
   while (1) {
     ListLayout();
-    c->rows = tb_rows;
+    c->rows = screen_rows - (bars_on << 1);
     c->stride = screen_stride;
     module_context = c;
     result = RunModule(Str(S_TERMINAL_PATH), MODULE_TERMINAL);
