@@ -7,7 +7,21 @@
 
 static unsigned char memory[3][512];
 static char screen[20][WIDTH + 1];
+static unsigned char caret_row, caret_column, selections[20][2];
+static char clipboard[128];
+static unsigned char clipboard_length;
 unsigned char* psram_window;
+void ModCaret(unsigned char row, unsigned char column) { caret_row = row; caret_column = column; }
+void ModSelect(unsigned char row, unsigned char first, unsigned char end) {
+  if (row == 0xFF) { memset(selections, 0, sizeof(selections)); return; }
+  row &= ~MOD_KEEP;
+  assert(row < 20); selections[row][0] = first; selections[row][1] = end;
+}
+unsigned char ModClipboard(unsigned char write, char* text, unsigned char capacity) {
+  if (write) { memcpy(clipboard, text, capacity); clipboard_length = capacity; return capacity; }
+  if (clipboard_length > capacity) return 0xFF;
+  memcpy(text, clipboard, clipboard_length); return clipboard_length;
+}
 unsigned char ModWidth(const char* text) { return strlen(text) * 4; }
 void ModText(unsigned char row, unsigned char col, const char* text) {
   (void)col;
@@ -76,16 +90,27 @@ int main(void) {
   Save(0); memset(&state, 0, sizeof(state)); Save(1);
   assert(state.count == LINES && !strcmp(state.input.text, "pending"));
   memset(&state, 0, sizeof(state)); rows = 16;
-  Draw(); assert(!strcmp(screen[0], ">_") && !*screen[1]);
+  Draw(); assert(!strcmp(screen[0], "> ") && !*screen[1] && caret_row == 0 && caret_column == 2);
   strcpy(state.input.text, "abc"); state.input.length = 3; state.input.caret = 1;
-  Draw(); assert(!strcmp(screen[0], ">a_bc"));
+  Draw(); assert(!strcmp(screen[0], ">abc ") && caret_row == 0 && caret_column == 3);
   memset(state.input.text, 'w', FIELD_MAX); state.input.text[FIELD_MAX] = 0;
   state.input.length = state.input.caret = FIELD_MAX;
-  Draw(); assert(strlen(screen[0]) == 30 && strlen(screen[1]) == 12 && screen[1][11] == '_');
+  state.input.anchor = 27;
+  Draw(); assert(strlen(screen[0]) == 30 && strlen(screen[1]) == 12 && screen[1][11] == ' ');
+  assert(caret_row == 1 && caret_column == 12);
+  assert(selections[0][0] == 29 && selections[0][1] == 31 && selections[1][0] == 1 && selections[1][1] == 12);
   memset(&state.input, 0, sizeof(state.input));
   Print("first"); Draw();
-  assert(!strcmp(screen[0], "first") && !strcmp(screen[1], ">_") && !*screen[2]);
+  assert(!strcmp(screen[0], "first") && !strcmp(screen[1], "> ") && !*screen[2]);
   for (int i = 0; i < LINES; ++i) Print("output");
-  Draw(); assert(visible == 15 && !strcmp(screen[15], ">_"));
+  Draw(); assert(visible == 15 && !strcmp(screen[15], "> "));
+  FieldSet(&state.input, "abcdef", 6); state.input.anchor = 2; state.input.caret = 4;
+  Edit(1); assert(clipboard_length == 2 && !memcmp(clipboard, "cd", 2));
+  Edit(0); assert(!strcmp(state.input.text, "abef") && state.input.anchor == 2 && state.input.caret == 2);
+  Edit(2); assert(!strcmp(state.input.text, "abcdef"));
+  Edit(3); Edit(2); assert(!strcmp(state.input.text, "cd"));
+  FieldKey(&state.input, 'd', KB_MOD_CTRL); assert(state.input.caret == 2 && state.input.anchor == 2);
+  clipboard_length = 41; Edit(2); assert(!strcmp(state.input.text, "cd"));
+  memcpy(clipboard, "a\nb", 3); clipboard_length = 3; Edit(2); assert(!strcmp(state.input.text, "cd"));
   puts("Terminal parser, paths, output bounds, inline prompt and PSRAM state passed");
 }

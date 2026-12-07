@@ -67,7 +67,13 @@ _FieldCaret::;the cursor sprite at a text field's caret (src/ui/panel.c's field_
   ret z
   add a, a
   add a, a
+  ld e, a
+  ld a, [_screen_cells]
+  and a
+  ld a, e
+  jr nz, .position
   add a, a
+.position
   add a, OAM_Y_OFS
   ld e, a
   ld a, [hl]

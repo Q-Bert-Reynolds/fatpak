@@ -6,6 +6,7 @@
 #include "render.h"
 #include "screen.h"
 #include "../editor/osk.h"
+#include "../editor/editor.h"
 #include "../editor/state.h"
 #include "../editor/text_buffer.h"
 #include "../editor/view.h"
@@ -91,7 +92,7 @@ unsigned char ModuleAPIPanel(unsigned char state) {
     }
   }
 opened:
-  panel_state = PANEL_OPEN | rows | (state & PANEL_KEYS);
+  panel_state = PANEL_OPEN | rows | (state & (PANEL_KEYS | PANEL_INLINE));
   if (!(old & PANEL_OPEN) || rows != (old & PANEL_FIELDS)) PanelLayout();
   else if (osk_shown && !(sys_info & SYS_INFO_SGBFS) && ((old ^ panel_state) & PANEL_KEYS)) {
     OSKSelect(osk_x, osk_y);
@@ -108,4 +109,28 @@ void ModuleAPIGrid(unsigned char rows, unsigned char gutter) {
   grid_gutter = gutter;
   PanelLayout();
   EditorRedraw();
+}
+
+static void CaretStyle(unsigned char row, unsigned char column) {
+  row += render_text_top;
+  EditorInvertCursor(column == render_sel[row << 1] && column != render_sel[(row << 1) + 1]);
+}
+
+// ABI 20: background-row sprite caret; font-page reads need host-owned text.
+void ModuleAPICaret(unsigned char row, unsigned char column) {
+  char copy[MAX_ROW_STRIDE + 1];
+  char* text;
+  unsigned char i = 0;
+  if (row >= tb_rows || column >= screen_stride) {
+    field_caret[0] = 0;
+    EditorShowCursor(0);
+    return;
+  }
+  CaretStyle(row, column);
+  text = RowAddress(row);
+  while (i < column && text[i]) { copy[i] = text[i]; ++i; }
+  copy[i] = 0;
+  field_caret[0] = render_text_top + row;
+  field_caret[1] = font == FONT_MONO ? (screen_cells ? i << 2 : i << 3) : RenderTextWidth(copy);
+  FieldCaret();
 }

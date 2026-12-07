@@ -233,7 +233,14 @@ void ModuleAPIText(unsigned char row, unsigned char col, const char* text) {
   DrawRow(row, col, copy);
 }
 // ABI 18: text's width in the variable width font (the bars' and the fields'), 4 a character at 512x448
-unsigned char ModuleAPIWidth(const char* text) { return RenderTextWidth(text); }
+unsigned char ModuleAPIWidth(const char* text) {
+  unsigned char width = 0;
+  if ((panel_state & PANEL_INLINE) && font == FONT_MONO && !screen_cells) {
+    while (*text++) width += 8;
+    return width;
+  }
+  return RenderTextWidth(text);
+}
 unsigned char ModuleAPIKey(void) {
   EditorDraw();
   return MenuKey();

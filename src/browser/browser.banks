@@ -4,4 +4,5 @@
 11: ListLayout RunBrowser
 4: BrowserMenu MenuAction
 6: DeleteSelected BrowserError
+6: RunTerminal
 ROM0: ListMessage

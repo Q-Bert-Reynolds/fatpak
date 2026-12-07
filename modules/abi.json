@@ -47,6 +47,8 @@
     ["Panel", "unsigned char", "unsigned char state", 18, "far"],
     ["Field", "void", "unsigned char row, unsigned int caret_anchor", 18],
     ["Width", "unsigned char", "const char* text", 18],
-    ["Grid", "void", "unsigned char rows, unsigned char gutter", 19, "far"]
+    ["Grid", "void", "unsigned char rows, unsigned char gutter", 19, "far"],
+    ["Caret", "void", "unsigned char row, unsigned char column", 20, "far"],
+    ["Clipboard", "unsigned char", "unsigned char write, char* text, unsigned char capacity", 20]
   ]
 }

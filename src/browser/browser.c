@@ -26,6 +26,7 @@
 #include "../sgb/client.h"
 
 #include "browse.h"
+#include "terminal.h"
 
 #define LIST_ROWS      ((unsigned char)(screen_rows - 2)) // file browser rows between the bars
 #define FR_DENIED      7 // FRESULTs for DELETE's messages (fatfs/lib/ff.h)
@@ -33,6 +34,24 @@
 
 static FileEntry entry; // the selection's (BROWSER.MOD reads it here through its context)
 static unsigned char RunBrowser(BrowseContext* c);
+static void ListLayout(void);
+
+// Settings may load modules; the console saves and returns before opening them.
+static void RunTerminal(BrowseContext* c) {
+  unsigned char result;
+  c->result = 0;
+  while (1) {
+    ListLayout();
+    c->rows = tb_rows;
+    c->stride = screen_stride;
+    module_context = c;
+    result = RunModule(Str(S_TERMINAL_PATH), MODULE_TERMINAL);
+    if (result) { ShowModuleError(result); break; }
+    if (module_status != TERMINAL_SETTINGS) break;
+    c->result = PreferencesMenu(1) == BACK;
+    SettingsSaveSwap();
+  }
+}
 
 // shows a string in the status bar until a key is pressed
 static void ListMessage(unsigned int text) {
@@ -193,8 +212,7 @@ unsigned char Browse(void) {
       }
     }
     else if (request == BROWSE_TERMINAL) {
-      module_context = &c;
-      if ((result = RunModule(Str(S_TERMINAL_PATH), MODULE_TERMINAL))) ShowModuleError(result);
+      RunTerminal(&c);
     }
     else if (request == BROWSE_HELP) ShowBrowserHelp();
     else if (request == BROWSE_FIND) { // the find bar over the list: its filter, then the list again

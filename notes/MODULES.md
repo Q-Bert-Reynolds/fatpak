@@ -273,7 +273,7 @@ around `tb_Read`, since the module may have moved the window.
 
 ### ABI
 
-The table at `MODULE_TABLE` (`$7F00`, bank 1) reserves `MODULE_SLOTS` (48)
+The table at `MODULE_TABLE` (`$7F00`, bank 1) reserves `MODULE_SLOTS` (50)
 entries. Entries are append-only; changing one's meaning needs a new entry.
 
 | Entry | ABI | Does |
@@ -323,6 +323,15 @@ entries. Entries are append-only; changing one's meaning needs a new entry.
 | `ModField(row, caret_anchor)` | 18 | After `ModText` draws a field row: columns from the high byte to the low one selected, the cursor sprite at the low byte's column; a low byte of `0xFF`: no cursor, only the high byte's column selected (0: none), as FIND.MOD's close button. In a row's text (not a text row), `FIELD_DIM` draws the rest in dim ink and `FIELD_RIGHT` puts the rest at the right edge |
 | `ModWidth(text)` | 18 | `RenderTextWidth`: the text's width in the variable width font (a field scrolled to its cursor) |
 | `ModGrid(rows, gutter)` | 19 | At 160x144 the first `rows` text rows (CSVVIEW's column header: 1) stay put in the window, their own block like the bars, while the rest scroll under them (`Layout`, `RenderWindowRows`; `grid_pin`), and each text row's last `gutter` tiles are drawn like the bars (`RenderSelectionMask`). `0, 0` ends it; call it before returning |
+| `ModCaret(row, column)` | 20 | Sprite cursor in a background row after drawing text; row `0xFF` hides it. Selection is a single logical range rendered with `ModSelect` spans. No document cursor or caret set is modified. |
+| `ModClipboard(write, text, capacity)` | 20 | Shared editor text clipboard through host-owned copying. Write: copy `capacity` bytes (up to 40). Read: return the length, or `0xFF` if it exceeds capacity; no partial read. Module pointers survive only the call; PSRAM window is restored. Empty writes are a no-op. |
+
+`PANEL_INLINE` (in `ui/panel.h`) keeps input in background rows and reserves only
+the OSK. Opening follows normal pad/keyboard detection. `ModWidth` measures the
+inline background font, including mono, while ordinary field callers retain VWF
+measurement. Text passed for font measurement must survive page switches (use a
+stack buffer). `ModCaret` handles that copying internally.
+
 
 `ModInput`, `ModGoto` and `ModType` live on pages (`src/editor/find.c`, `editor.c`; `abi.json`'s `"far"`: the
 table jumps to their resident thunks, which `bank_split.py` always makes for a `ModuleAPI*` on a page), so page

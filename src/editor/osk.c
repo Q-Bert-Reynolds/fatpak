@@ -97,7 +97,7 @@ unsigned char PadKey(void) {
     OSKMove(held);
     return KEY_NONE;
   }
-  if (FIELD_ROWS) { // the fields have the pad: B deletes, a tap of A is Enter (A held with the D-pad selects)
+  if (FIELD_ROWS || (panel_state & PANEL_INLINE)) { // B deletes, tap A enters, hold A + D-pad selects
     if (pressed & PADF_B) return KEY_BACKSPACE;
     if (pressed & PADF_A) field_tap = 1;
     if (button_state & (PADF_UP | PADF_DOWN | PADF_LEFT | PADF_RIGHT)) field_tap = 0;

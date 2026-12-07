@@ -1,3 +1,5 @@
 # Code placement; feature ownership follows the source files.
 *: 11
 4: PanelBlocks
+8: ModuleAPICaret
+ROM0: CaretStyle

@@ -2,6 +2,7 @@
 // no module-owned pointer survives return. File arguments/entries use host WRAM.
 #include "../build/modules/sdk.h"
 #include "../src/browser/browse.h"
+#include "../src/browser/terminal.h"
 #include "../src/ui/panel.h"
 #include "lib/field.h"
 #include "lib/psram.h"
@@ -26,6 +27,7 @@ static char words[FIELD_MAX + 1];
 static char line[WIDTH + 1];
 static char piece[WIDTH];
 static unsigned char rows, visible, offset, recalled;
+static char menu_lines[BOX_STRIDE * 4];
 
 static char* Copy(char* d, const char* s) {
   while ((*d = *s++)) ++d;
@@ -87,7 +89,7 @@ static void Print(const char* text) {
 }
 
 static void Draw(void) {
-  unsigned char row, n, i, at, prompt_rows = 0;
+  unsigned char row, n, i, at, prompt_rows = 0, first, last, lo, hi, caret;
   char* src;
   for (i = 0; i < WIDTH - 2 && state.cwd[i]; ++i)
     line[i] = (unsigned char)state.cwd[i] < 32 || (unsigned char)state.cwd[i] >= 127 ? '?' : state.cwd[i];
@@ -95,15 +97,16 @@ static void Draw(void) {
   if (!i) line[i++] = '/';
   line[i] = 0;
   ModText(MOD_HEADER, 1, line);
-  // The prompt shares the output's background and wraps with the same font.
-  at = 0;
-  path[at++] = '>';
-  for (i = 0; i <= state.input.length; ++i) {
-    if (i == state.input.caret) path[at++] = '_';
-    if (i < state.input.length) path[at++] = state.input.text[i];
-  }
+  // One editable range. The trailing blank gives an end-of-line sprite room.
+  Copy(Copy(path, ">"), state.input.text);
+  at = state.input.length + 1;
+  path[at++] = ' ';
   path[at] = 0;
+  caret = state.input.caret + 1;
+  first = (state.input.caret < state.input.anchor ? state.input.caret : state.input.anchor) + 1;
+  last = (state.input.caret > state.input.anchor ? state.input.caret : state.input.anchor) + 1;
   for (at = 0; path[at]; at += Segment(path + at)) ++prompt_rows;
+  ModSelect(0xFF, 0, 0xFF);
   n = visible = rows - prompt_rows;
   if (offset + n > state.count) offset = state.count > n ? state.count - n : 0;
   if (n > state.count) n = state.count;
@@ -118,20 +121,93 @@ static void Draw(void) {
   at = 0;
   while (path[at]) {
     i = Segment(path + at);
-    ModText(n++, 1, piece);
+    ModText(n, 1, piece);
+    lo = first > at ? first : at;
+    hi = last < at + i ? last : at + i;
+    if (lo < hi) ModSelect(n | MOD_KEEP, lo - at + 1, hi - at + 1);
+    if (caret >= at && caret < at + i) ModCaret(n, caret - at + 1);
+    ++n;
     at += i;
   }
 }
 
-// Standard menu input: A/Enter chooses Close; B, Start or Escape dismisses it.
-static unsigned char Menu(void) {
-  unsigned char key;
-  line[0] = ' ';
-  ModString(line + 1, S_MENU_CLOSE);
-  ModMenu(line, 1, 0);
-  do key = ModKey(); while (key != KEY_ENTER && key != KEY_BACKSPACE && key != KEY_MENU && key != KEY_ESCAPE);
+// The same text clipboard as the editor, with all-or-nothing bounded paste.
+static void Edit(unsigned char action) {
+  unsigned char first, last, count, i, ch;
+  first = state.input.caret < state.input.anchor ? state.input.caret : state.input.anchor;
+  last = state.input.caret > state.input.anchor ? state.input.caret : state.input.anchor;
+  if (action == 3) { FieldKey(&state.input, 'a', KB_MOD_CTRL); return; }
+  if (action == 2) {
+    count = ModClipboard(0, words, FIELD_MAX - state.input.length + last - first);
+    if (count == 0xFF) { Print("Clipboard exceeds line limit"); return; }
+    for (i = 0; i < count; ++i) {
+      ch = words[i];
+      if (ch < ' ' || (ch >= 0x7F && ch < 0xA0)) { Print("Paste requires one text line"); return; }
+    }
+    if (!count) return;
+    if (first != last) FieldKey(&state.input, KEY_DELETE, 0);
+    for (i = 0; i < count; ++i) FieldKey(&state.input, words[i], 0);
+  }
+  else if (first != last) {
+    count = last - first;
+    for (i = 0; i < count; ++i) words[i] = state.input.text[first + i];
+    if (ModClipboard(1, words, count) == 0xFF) { Print("Clipboard unavailable"); return; }
+    if (!action) FieldKey(&state.input, KEY_DELETE, 0);
+  }
+  offset = 0;
+}
+
+// Same menu controls and localized labels as the editor; no File category.
+static unsigned char Pick(unsigned int first, unsigned char count, unsigned char selected) {
+  unsigned char i, key;
+  for (i = 0; i < count; ++i) {
+    menu_lines[i * BOX_STRIDE] = ' ';
+    ModString(menu_lines + i * BOX_STRIDE + 1, first + i);
+  }
+  while (1) {
+    ModMenu(menu_lines, count, selected);
+    do key = ModKey(); while (!key);
+    if (key == KEY_UP) selected = selected ? selected - 1 : count - 1;
+    else if (key == KEY_DOWN) selected = selected + 1 < count ? selected + 1 : 0;
+    else if (key == KEY_ENTER) return selected;
+    else if (key == KEY_BACKSPACE) return 0xFE;
+    else if (key == KEY_MENU || key == KEY_ESCAPE) return 0xFF;
+  }
+}
+
+static void Help(void) {
+  unsigned char row, key;
   ModHideBox();
-  return key == KEY_ENTER;
+  ModSelect(0xFF, 0, 0xFF);
+  ModString(line, S_MENU_HELP);
+  ModText(MOD_HEADER, 1, line);
+  for (row = 0; row < rows; ++row) {
+    if (row < 10) ModString(line, S_TERMINAL_HELP_COMMANDS + row);
+    else line[0] = 0;
+    ModText(row, 1, line);
+  }
+  ModString(line, S_HELP_HINT);
+  ModText(MOD_STATUS, 1, line);
+  do key = ModKey(); while (key != KEY_BACKSPACE && key != KEY_MENU && key != KEY_ESCAPE);
+}
+
+static unsigned char Menu(void) {
+  unsigned char choice, edit, selected = c->result ? 1 : 0;
+  c->result = 0;
+  ModCaret(0xFF, 0);
+  while (1) {
+    choice = Pick(S_MENU_EDIT, 4, selected);
+    if (choice >= 0xFE) break;
+    if (choice == 3) { ModHideBox(); return 0; }
+    if (choice == 1) { ModHideBox(); return TERMINAL_SETTINGS; }
+    if (choice == 2) { Help(); break; }
+    edit = Pick(S_SUB_CUT, 4, 0);
+    if (edit == 0xFE) { selected = 0; continue; }
+    if (edit != 0xFF) Edit(edit);
+    break;
+  }
+  ModHideBox();
+  return 0xFF;
 }
 
 // One optional word, quotes and backslash escapes. Unsupported composition is
@@ -243,7 +319,7 @@ static void Execute(void) {
 
 unsigned char ModuleMain(BrowseContext* context) {
   unsigned int event;
-  unsigned char key, mods, panel, i;
+  unsigned char key, mods, panel, i, request = 0;
   c = context;
   Copy(browser_path, c->path);
   if (c->terminal) Save(1);
@@ -255,16 +331,27 @@ unsigned char ModuleMain(BrowseContext* context) {
   ModSelect(0xFF, 0, 0xFF);
   recalled = state.histories;
   while (1) {
-    panel = ModPanel(1 | PANEL_INLINE | PANEL_VIEW);
+    panel = ModPanel(1 | PANEL_INLINE);
     rows = c->rows - ((panel & PANEL_OSK) && c->rows == TB_ROWS - 2 ? OSK_ROWS : 0);
     Draw();
     ModString(line, panel & PANEL_INPUT_KEYS ? S_TERMINAL_KEYS_FOOTER : S_TERMINAL_FOOTER);
     ModText(MOD_STATUS, 1, line);
-    do event = ModInput(); while (!(key = (unsigned char)event));
-    mods = event >> 8;
+    if (c->result) { key = KEY_MENU; mods = 0; }
+    else {
+      do event = ModInput(); while (!(key = (unsigned char)event));
+      mods = event >> 8;
+    }
+    if (mods & KB_MOD_CTRL) {
+      i = key | 0x20;
+      if (i == 'x' || i == 'c' || i == 'v') {
+        Edit(i == 'x' ? 0 : i == 'c' ? 1 : 2);
+        continue;
+      }
+    }
     if (key == KEY_LAYOUT) continue; // Select toggled the OSK; redraw the background.
     if (key == KEY_MENU || key == KEY_ESCAPE) {
-      if (Menu()) break;
+      request = Menu();
+      if (request != 0xFF) break;
       continue;
     }
     if (key == KEY_ENTER) {
@@ -292,8 +379,9 @@ unsigned char ModuleMain(BrowseContext* context) {
     else if (key == KEY_PAGE_DOWN && offset) --offset;
     else if (FieldKey(&state.input, key, mods)) offset = 0;
   }
+  ModCaret(0xFF, 0);
   Save(0);
   Copy(c->path, browser_path);
   ModPanel(0);
-  return 0;
+  return request;
 }

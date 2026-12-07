@@ -258,26 +258,43 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     pad(Down_Key); // select Document.txt
     Check(row(19).find(" \001Open \003Term \004Menu")==0,"browser footer shows button shortcuts");
     pad(Select_Key);Frames(core,180);
-    if(row(0)!=" >_" || !row(1).empty()){fprintf(stderr,"terminal launch: busy %u rows %u panel %u osk %u\n",byte("_module_busy"),byte("_tb_rows"),byte("_panel_state"),byte("_osk_shown"));for(unsigned r=0;r<20;++r)fprintf(stderr,"%u|%s\n",r,row(r).c_str());}
-    Check(row(0)==" >_" && row(1).empty(),"terminal launches with only an inline prompt");
-    Check(!byte("_osk_shown") && byte("_tb_rows")==16 && !(byte("_panel_state")&3),"prompt reserves no panel row or keyboard on launch");
+    Check(row(0)==" >" && row(1).empty(),"terminal launches with an empty sprite-cursor prompt");
+    Check(byte("_osk_shown") && byte("_tb_rows")==11 && !(byte("_panel_state")&3),"pad entry opens OSK without a field row");
+    Check(byte("_field_caret")==1 && memory->Read(syms.at("_field_caret")+1)>0,"sprite caret belongs to prompt");
     Check(row(19).find(" \003Keyboard \004Menu")==0,"terminal pad footer uses localized shortcuts");
-    auto closeTerminal=[&](){pad(Start_Key);Check(byte("_render_box_rows")==3,"terminal Start opens Close menu");
-        Check(Text(memory,syms.at("tile_buffer")+20*40)==" CLOSE","terminal menu has Close");
-        pad(A_Key);Frames(core,180);};
+    auto closeTerminal=[&](){pad(Start_Key);Check(byte("_render_box_rows")==6,"terminal has four menu categories");
+        Check(Text(memory,syms.at("tile_buffer")+20*40)==" EDIT" && Text(memory,syms.at("tile_buffer")+20*40+20)==" SETTINGS" &&
+              Text(memory,syms.at("tile_buffer")+20*40+40)==" HELP" && Text(memory,syms.at("tile_buffer")+20*40+60)==" CLOSE","terminal menu omits File");
+        pad(Up_Key);pad(A_Key);Frames(core,180);};
     key(0x4D);key(0x1D); // unfinished pw
-    Check(row(0)==" >pw_","input is drawn with output on the background");
-    pad(Select_Key);
-    Check(byte("_osk_shown") && byte("_tb_rows")==11 && row(0)==" >pw_","Select shows OSK without a field row or exiting");
-    pad(Select_Key);
-    Check(!byte("_osk_shown") && byte("_tb_rows")==16,"Select hides OSK");
-    pad(Start_Key);pad(B_Key);Check(row(0)==" >pw_","B dismisses terminal menu without losing input");
+    Check(row(0)==" >pw" && byte("_field_caret")==1,"input uses a sprite, with no underscore text");
+    pad(Select_Key);Check(!byte("_osk_shown") && byte("_tb_rows")==16,"Select hides OSK");
+    core.KeyPressed(A_Key);Frames(core,4);pad(Left_Key);core.KeyReleased(A_Key);Frames(core,10);
+    Check(memory->Read(syms.at("_render_sel")+2)==3 && memory->Read(syms.at("_render_sel")+3)==4,"pad A+Left selects one input range");
+    Check(byte("cursor_white")==1,"sprite cursor contrasts with selected text");
+    ctrl(0x1C);ctrl(0x21);ctrl(0x22);Check(row(0)==" >","Ctrl+X cuts selected input");
+    ctrl(0x2A);Check(row(0)==" >pw","Ctrl+V pastes the shared text clipboard");
+    ctrl(0x23);Check(byte("_carets")==0 && row(0)==" >pw","Ctrl+D cannot create multiple carets");
+    // Edit menu uses the same selection/clipboard operations.
+    pad(Start_Key);pad(A_Key);pad(Up_Key);pad(A_Key); // EDIT > SELECT ALL
+    pad(Start_Key);pad(A_Key);pad(Down_Key);pad(A_Key); // COPY
+    pad(Start_Key);pad(A_Key);pad(A_Key);Check(row(0)==" >","EDIT > CUT");
+    pad(Start_Key);pad(A_Key);pad(Down_Key);pad(Down_Key);pad(A_Key);Check(row(0)==" >pw","EDIT > PASTE");
+    // Help is terminal-specific and keeps the pending input.
+    pad(Start_Key);pad(Down_Key);pad(Down_Key);pad(A_Key);
+    Check(row(18)==" HELP" && row(0).find("help pwd")!=std::string::npos && !byte("_field_caret"),"terminal Help opens with the sprite hidden");
+    pad(B_Key);Check(row(0)==" >pw" && byte("_field_caret")==1,"Help returns to pending input");
+    pad(Start_Key);pad(Down_Key);pad(A_Key);Frames(core,180);
+    Check(Text(memory,syms.at("tile_buffer")+20*40)==" FULL SCREEN","terminal opens shared Settings");
+    pad(B_Key);Frames(core,180);Check(byte("_render_box_rows")==6 && byte("_render_box_sel")==2,"Settings B returns to terminal menu on Settings");
+    pad(B_Key);Check(row(0)==" >pw","Settings handoff preserves input");
+    pad(Select_Key); // Settings return used the pad and opened the OSK; hide it again.
     closeTerminal();settle();
     Check(row(19).find(" \001Open \003Term \004Menu")==0,"Menu > Close returns to browser");
-    pad(Select_Key);Frames(core,180);
-    Check(row(0)==" >pw_","terminal retains pending input");
+    key(0x0D);Frames(core,180); // keyboard Tab opens terminal
+    Check(row(0)==" >pw" && !byte("_osk_shown") && byte("_tb_rows")==16,"keyboard entry preserves input and leaves OSK hidden");
     key(0x23);key(0x5A); // pwd, Enter
-    Check(row(0)==" >pwd" && row(1)==" /" && row(2)==" >_","prompt follows command output");
+    Check(row(0)==" >pwd" && row(1)==" /" && row(2)==" >","sprite prompt follows command output");
     auto command=[&](const std::string& text){
         const unsigned char scans[]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,
             0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};
@@ -287,7 +304,7 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     command("cd gbcsys");Check(row(18)==" /gbcsys","terminal has its own cwd");
     command("cd /..");Check(row(18)==" /gbcsys","failed root traversal retains cwd");
     command("ls");
-    command("clear");Check(row(0)==" >_" && row(1).empty(),"clear leaves only the inline prompt");
+    command("clear");Check(row(0)==" >" && row(1).empty(),"clear leaves only the sprite prompt");
     command("pwd");Check(row(1)==" /gbcsys","pwd uses terminal cwd");
     closeTerminal();settle();
     Check(row(18)==" /" && row(1)==" Document.txt","browser folder and entries survive terminal navigation");
@@ -395,6 +412,8 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     for(unsigned waited=0;!byte("_render_text") && waited<300;++waited)Frames(core,1);
     Check(byte("_render_text")==1,"opening a file goes to the editor");
     const unsigned len0=memory->Read(syms.at("tb_len"));
+    ctrl(0x2A);Check(memory->Read(syms.at("tb_len"))==len0+2,"terminal clipboard pastes into the editor");
+    ctrl(0x1A);Check(memory->Read(syms.at("tb_len"))==len0,"editor undo restores document after clipboard test");
     menu();pad(Down_Key);pad(Down_Key);pad(A_Key);
     Check(byte("_render_box_rows")==11,"editor has nine settings");
     Check(Text(memory,syms.at("tile_buffer")+20*40)==" LINE WRAP","line wrap is an editor setting");
@@ -481,8 +500,8 @@ static void GameProperties(const char* image,const char* symbols,const char* dat
     Frames(core,600);info();
     Check(row(0)==" Type: Folder" && row(1)==" Size: --","folder properties avoid misleading total size");
     close();pad(A_Key); // enter GBCSYS, select its parent row
-    pad(Select_Key);Frames(core,180);Check(row(18).find("GBCSYS")!=std::string::npos && row(0).find(">_")!=std::string::npos,"Select opens terminal on parent navigation row");
-    pad(Start_Key);pad(A_Key);Frames(core,180);
+    pad(Select_Key);Frames(core,180);Check(row(18).find("GBCSYS")!=std::string::npos && row(0).find(">")!=std::string::npos,"Select opens terminal on parent navigation row");
+    pad(Start_Key);pad(Up_Key);pad(A_Key);Frames(core,180);
     pad(B_Key);pad(Down_Key);info();
     Check(row(18)==" Crystal.gbc" && row(0)==" Type: Game Boy ROM" && row(1)==" Size: 1.5KB","game properties filename, type and scaled size");
     Check(row(7)==" Title: CRYSTAL" && row(8)==" Platform: Color only" && row(9)==" Super GB: Yes","cartridge title and platform fields");
