@@ -1,5 +1,7 @@
 #ifndef FATPAK_TERMINAL_SHELL_H
 #define FATPAK_TERMINAL_SHELL_H
+static const char* document_dir;
+static unsigned char spelling_error;
 static char tokens[FIELD_MAX + 1];
 // Bounded words, quotes and escapes. Validate all options before any I/O.
 static unsigned char Parse(char** command, char** argument) {
@@ -32,6 +34,15 @@ static unsigned char Parse(char** command, char** argument) {
   }
   *d = 0;
   if (quote) return 0;
+  if (DirectoryWrite(*command)) {
+    i = word > 1 && Equal(args[1], "--") ? 2 : 1;
+    if (word > i + 1) return 0;
+    if (word > i) {
+      if (i == 1 && args[i][0] == '-') return 0;
+      *argument = args[i];
+    }
+    return 1;
+  }
   if (!Equal(*command, "ls")) {
     if (word > 2) return 0;
     if (word == 2) *argument = args[1];
@@ -49,6 +60,45 @@ static unsigned char Parse(char** command, char** argument) {
   return 1;
 }
 
+static unsigned char PathFold(unsigned char ch) { return ch >= 'a' && ch <= 'z' ? ch - 32 : ch; }
+// Require actual directory-entry spelling (ASCII case aside). FAT also accepts
+// short-name aliases and strips trailing dots/spaces; those must not bypass
+// the occupied-directory checks below. Scan raw names, including hidden entries.
+static unsigned char Spelled(const char* name, unsigned char create) {
+  unsigned char i = 0, end, j, found, error;
+  c->path[0] = 0;
+  while (name[i]) {
+    end = i + 1;
+    while (name[end] && name[end] != '/') ++end;
+    if (name[end - 1] == '.' || name[end - 1] == ' ') return 0;
+    if (ModDirectory(FS_DIR_OPEN, c->path, 0)) return 0;
+    found = 0;
+    for (;;) {
+      error = ModDirectory(FS_DIR_NEXT, 0, c->entry);
+      if (error || !c->entry->name[0]) break;
+      j = 0;
+      while (i + 1 + j < end && c->entry->name[j] &&
+        (PathFold(name[i + 1 + j]) == PathFold(c->entry->name[j]))) ++j;
+      if (i + 1 + j == end && !c->entry->name[j]) { found = 1; break; }
+    }
+    if (found && !create && !c->entry->dir) {
+      spelling_error = 1;
+      found = 0;
+    }
+    if (ModDirectory(FS_DIR_CLOSE, 0, 0)) return 0;
+    if (error || (!found && !(create && !name[end]))) return 0;
+    while (i < end) { c->path[i] = name[i]; ++i; }
+    c->path[i] = 0;
+  }
+  return 1;
+}
+// Match an occupied directory or its ancestor, respecting component boundaries.
+// FAT lookup is case insensitive; follow the host's ASCII path comparisons.
+static unsigned char Occupied(const char* dir) {
+  const char* target = path;
+  while (*target && *dir && (PathFold(*target) == PathFold(*dir))) { ++target; ++dir; }
+  return !*target && (!*dir || *dir == '/');
+}
 static unsigned char Execute(void) {
   char *command, *arg;
   unsigned char i, action;
@@ -57,6 +107,21 @@ static unsigned char Execute(void) {
   if (!Parse(&command, &arg)) { Print("Syntax: command [word]"); return 0; }
   if (!*command) return 0;
   action = Command(command);
+  if (action == TERMINAL_MKDIR || action == TERMINAL_RMDIR) {
+    if (!(c->terminal & TERMINAL_WRITES)) { ModString(line, S_TERMINAL_WRITE_HOST); Print(line); return 0; }
+    if (!arg || !*arg) { ModString(line, S_TERMINAL_PATH_REQUIRED); Print(line); return 0; }
+    if (!Resolve(arg)) { Print("Invalid/long path"); return 0; }
+    if (action == TERMINAL_RMDIR && (!*path || Occupied(state.cwd) || Occupied(state.browser) || Occupied(document_dir))) {
+      ModString(line, S_TERMINAL_DIRECTORY_BUSY); Print(line); return 0;
+    }
+    spelling_error = 0;
+    if (!Spelled(path, action == TERMINAL_MKDIR) ||
+        (action == TERMINAL_RMDIR && (!Spelled(state.cwd, 0) || !Spelled(state.browser, 0) || !Spelled(document_dir, 0)))) {
+      ModString(line, spelling_error ? S_TERMINAL_NOT_DIRECTORY : S_TERMINAL_WRITE_PATH); Print(line); return 0;
+    }
+    Copy(c->path, path);
+    return action;
+  }
   if (action >= TERMINAL_LIST && action <= TERMINAL_HEX) {
     if (!arg && action != TERMINAL_LIST) { ModString(line, S_TERMINAL_PATH_REQUIRED); Print(line); return 0; }
     if (!Resolve(arg ? (const char*)arg : ".")) { Print("Invalid/long path"); return 0; }
@@ -78,6 +143,7 @@ static unsigned char Execute(void) {
     Print("ls [-al] [--] [dir]");
     Print("stat cat more head hexdump");
     Print("clear history modules");
+    Print("mkdir rmdir [--] dir");
     Print("Up/Down: history");
     Print("PgUp/PgDn: scroll output");
     Print("Select: keyboard");

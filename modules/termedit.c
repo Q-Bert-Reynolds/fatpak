@@ -32,14 +32,14 @@ static unsigned char Lex(void) {
       if (active) {
         token[n] = 0;
         if (word == 1) Copy(command_word, token);
-        else if (Equal(command_word, "ls") && options && Equal(token, "--")) options = 0;
+        else if ((Equal(command_word, "ls") || DirectoryWrite(command_word)) && options && Equal(token, "--")) options = 0;
         else if (!(Equal(command_word, "ls") && options && ListOption(token))) have_arg = 1;
         active = 0;
       }
       continue;
     }
     if (!active) {
-      if (have_arg || ++word > (Equal(command_word, "ls") ? 5 : 2)) return 0;
+      if (have_arg || ++word > (Equal(command_word, "ls") ? 5 : DirectoryWrite(command_word) ? 3 : 2)) return 0;
       start = i;
       n = 0;
       active = 1;
@@ -55,7 +55,7 @@ static unsigned char Lex(void) {
     else if (!quote && (ch == ';' || ch == '|' || ch == '&' || ch == '<' || ch == '>' || ch == '$')) return 0;
     token[n++] = ch;
   }
-  if (!active) { if (have_arg || ++word > (Equal(command_word, "ls") ? 5 : 2)) return 0; start = state.input.length; n = 0; }
+  if (!active) { if (have_arg || ++word > (Equal(command_word, "ls") ? 5 : DirectoryWrite(command_word) ? 3 : 2)) return 0; start = state.input.length; n = 0; }
   token[n] = 0;
   return 1;
 }
@@ -125,10 +125,10 @@ static void Complete(void) {
   }
   else {
     action = Command(command_word);
-    if (action != COMMAND_CD && (action < TERMINAL_LIST || action > TERMINAL_HEX)) {
+    if (!DirectoryWrite(command_word) && action != COMMAND_CD && (action < TERMINAL_LIST || action > TERMINAL_HEX)) {
       Message(S_TERMINAL_NO_MATCH); return;
     }
-    only_dirs = action == COMMAND_CD || action == TERMINAL_LIST;
+    only_dirs = DirectoryWrite(command_word) || action == COMMAND_CD || action == TERMINAL_LIST;
     for (i = 0; token[i]; ++i) if (token[i] == '/') stem = i + 1;
     if (!stem && (Equal(token, ".") || Equal(token, ".."))) {
       if (!Resolve(token)) { Message(S_TERMINAL_NO_MATCH); return; }

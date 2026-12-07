@@ -4,8 +4,8 @@
 // PutStr(dest, id) and Str(id) (src/strings.asm), ModString in modules; S_PART(id, n) is the
 // text after its nth {}, up to the next
 #define S_PART(id, n) ((id) | ((n) << 12))
-#define STR_COUNT 348
-#define STR_HASH 0xCD86u
+#define STR_COUNT 354
+#define STR_HASH 0xD37Cu
 #define LANGUAGES 2
 #define LANG_CODES "ENES" // 2 characters each: /GBCSYS/LANG/<code>.DAT
 #define S_MENU_FILE 0 // FILE
@@ -325,35 +325,41 @@
 #define S_TERMINAL_PATH 314 // /GBCSYS/MODULES/TERMINAL.MOD
 #define S_TERMINAL_FOOTER 315 // <SELECT>Keyboard <START>Menu
 #define S_TERMINAL_KEYS_FOOTER 316 // ↵Run ≡Menu
-#define S_TERMINAL_HELP_COMMANDS 317 // help pwd cd ls [-al] stat hexdump
-#define S_TERMINAL_HELP_MORE 318 // clear history modules cat more head
-#define S_TERMINAL_HELP_MOVE 319 // Left/Right: move cursor
-#define S_TERMINAL_HELP_SELECT 320 // Shift+arrows: select
-#define S_TERMINAL_HELP_PAD 321 // Hold A + D-pad: select
-#define S_TERMINAL_HELP_ALL 322 // Ctrl+A: select all
-#define S_TERMINAL_HELP_COPY 323 // Ctrl+X/C/V: cut/copy/paste
-#define S_TERMINAL_HELP_HISTORY 324 // Up/Down: history
-#define S_TERMINAL_HELP_OSK 325 // Tab/Edit: complete; Select: OSK
-#define S_TERMINAL_HELP_MENU 326 // Start: menu; Close: browser
-#define S_TERMINAL_READ_PATH 327 // /GBCSYS/MODULES/TERMREAD.MOD
-#define S_TERMINAL_MORE 328 // -- more --
-#define S_TERMINAL_PAGE_HINT 329 // <A>More <B>Cancel <START>Menu
-#define S_TERMINAL_FILE_ERROR 330 // Cannot open path
-#define S_TERMINAL_READ_ERROR 331 // File read failed
-#define S_TERMINAL_DIRECTORY_ERROR 332 // Cannot read directory
-#define S_TERMINAL_ENTRY_ERROR 333 // Cannot read entry
-#define S_TERMINAL_EMPTY 334 // (empty)
-#define S_TERMINAL_FILE 335 // File
-#define S_TERMINAL_DIRECTORY 336 // Directory
-#define S_TERMINAL_SIZE 337 // Bytes:
-#define S_TERMINAL_MODIFIED 338 // Modified:
-#define S_TERMINAL_PATH_REQUIRED 339 // A path is required
-#define S_TERMINAL_EDIT_PATH 340 // /GBCSYS/MODULES/TERMEDIT.MOD
-#define S_TERMINAL_COMPLETE 341 // COMPLETE
-#define S_TERMINAL_NO_MATCH 342 // No matching completion
-#define S_TERMINAL_COMPLETE_LONG 343 // Completion exceeds line limit
-#define S_TERMINAL_COMPLETE_POSITION 344 // Complete at end without selection
-#define S_TERMINAL_COMPLETE_SYNTAX 345 // Cannot complete this syntax
-#define S_TERMINAL_NO_MODULES 346 // No registered modules found
-#define S_TERMINAL_SHELL_PATH 347 // /GBCSYS/MODULES/TERMCMD.MOD
+#define S_TERMINAL_HELP_COMMANDS 317 // help pwd cd ls [-al] stat
+#define S_TERMINAL_HELP_MORE 318 // cat more head hexdump
+#define S_TERMINAL_HELP_WRITES 319 // clear history modules mkdir rmdir
+#define S_TERMINAL_HELP_MOVE 320 // Left/Right: move cursor
+#define S_TERMINAL_HELP_SELECT 321 // Shift+arrows: select
+#define S_TERMINAL_HELP_PAD 322 // Hold A + D-pad: select
+#define S_TERMINAL_HELP_ALL 323 // Ctrl+A: select all
+#define S_TERMINAL_HELP_COPY 324 // Ctrl+X/C/V: cut/copy/paste
+#define S_TERMINAL_HELP_HISTORY 325 // Up/Down: history
+#define S_TERMINAL_HELP_OSK 326 // Tab/Edit: complete; Select: OSK
+#define S_TERMINAL_HELP_MENU 327 // Start: menu; Close: browser
+#define S_TERMINAL_READ_PATH 328 // /GBCSYS/MODULES/TERMREAD.MOD
+#define S_TERMINAL_MORE 329 // -- more --
+#define S_TERMINAL_PAGE_HINT 330 // <A>More <B>Cancel <START>Menu
+#define S_TERMINAL_FILE_ERROR 331 // Cannot open path
+#define S_TERMINAL_READ_ERROR 332 // File read failed
+#define S_TERMINAL_DIRECTORY_ERROR 333 // Cannot read directory
+#define S_TERMINAL_ENTRY_ERROR 334 // Cannot read entry
+#define S_TERMINAL_EMPTY 335 // (empty)
+#define S_TERMINAL_FILE 336 // File
+#define S_TERMINAL_DIRECTORY 337 // Directory
+#define S_TERMINAL_SIZE 338 // Bytes:
+#define S_TERMINAL_MODIFIED 339 // Modified:
+#define S_TERMINAL_PATH_REQUIRED 340 // A path is required
+#define S_TERMINAL_EDIT_PATH 341 // /GBCSYS/MODULES/TERMEDIT.MOD
+#define S_TERMINAL_COMPLETE 342 // COMPLETE
+#define S_TERMINAL_NO_MATCH 343 // No matching completion
+#define S_TERMINAL_COMPLETE_LONG 344 // Completion exceeds line limit
+#define S_TERMINAL_COMPLETE_POSITION 345 // Complete at end without selection
+#define S_TERMINAL_COMPLETE_SYNTAX 346 // Cannot complete this syntax
+#define S_TERMINAL_NO_MODULES 347 // No registered modules found
+#define S_TERMINAL_SHELL_PATH 348 // /GBCSYS/MODULES/TERMCMD.MOD
+#define S_TERMINAL_WRITE_HOST 349 // Host lacks write support
+#define S_TERMINAL_DIRECTORY_BUSY 350 // Directory is in use
+#define S_TERMINAL_NOT_DIRECTORY 351 // Not a directory
+#define S_TERMINAL_WRITE_ERROR 352 // Directory operation failed
+#define S_TERMINAL_WRITE_PATH 353 // Use exact directory entry names
 #endif

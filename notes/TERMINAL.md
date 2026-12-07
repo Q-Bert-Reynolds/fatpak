@@ -20,7 +20,7 @@ folder, selection and filter. Its state lasts for the current browser session.
 
 The commands are `help`, `pwd`, `cd [directory]`, `ls [-al] [--] [directory]`,
 `stat path`, `cat path`, `more path`, `head path`, `hexdump path`, `clear`,
-`history` and `modules`. Commands accept a path word with quotes and backslash
+`history`, `modules`, `mkdir [--] directory` and `rmdir [--] directory`. Commands accept a path word with quotes and backslash
 escapes; `ls` additionally accepts `-a`, `-l`, `-al`/`-la` and `--` (end of
 options). Up to five words fit within the forty-byte input limit. Unsupported
 options, composition and excess arguments are rejected before directory I/O.
@@ -33,6 +33,18 @@ row (type `d`/`-`, bytes, FAT date/time when available) followed by the complete
 wrapped name. `--` permits a directory whose name begins with `-`. The browser's
 directory state is rebuilt after returning from the terminal. Names that cannot
 be represented exactly within filesystem limits produce an error, never an alias.
+
+`mkdir` creates one directory, and `rmdir` removes one empty directory. Neither
+accepts recursive/parent flags. Use `--` before a name beginning with `-`.
+Successful writes are silent; failures return to the prompt with an error.
+`rmdir` refuses files, SD root, and the cwd, browser return folder, document
+folder or their ancestors (including an unsaved document's folder). Write paths
+require actual entry names, accepting ASCII case differences; FAT short-name
+aliases and trailing-dot/space variants cannot bypass these checks. Existing
+parent components and all occupied paths are verified with the raw iterator,
+including hidden entries. Missing/unrepresentable entries or read/close errors
+refuse the write. `mkdir` permits a new final component. A session entered through
+an alias must return to an actual directory spelling before removing folders.
 
 `stat` reports file/directory type, byte size and the FAT modification timestamp
 (the mounted root has no timestamp). `cat` and `more` stream text in 64-byte
@@ -52,7 +64,12 @@ output already produced, the command history and the browser session intact.
 
 `TERMINAL.MOD` saves its state and returns before the host runs `TERMCMD.MOD`
 (module ID 27) to parse/execute a command and update history. It then returns a
-host action; file commands open the exact file before `TERMREAD.MOD` (ID 25)
+host action; directory mutations run in the host after the module returns, then
+invoke `TERMCMD.MOD` again to report the result without duplicating history.
+The host advertises this private write protocol in `BrowseContext.terminal`;
+new command modules refuse writes on older hosts. The request's document-folder
+pointer is read only when that capability is present. No filesystem mutation
+runs while a module owns page 13. Read commands open the exact file before `TERMREAD.MOD` (ID 25)
 runs. The reader uses `ModRead` for files and `ModDirectory` (ABI 21) for sequential
 directory iteration. Both return before another module loads. The foreground
 iterator borrows the browser's DIR, preserving document/file handles; it closes
@@ -63,8 +80,9 @@ three PSRAM blocks. No module calls another module.
 Tab or EDIT > COMPLETE completes the command or its path argument. Completion
 requires the caret at the end of the input with no selection. A shared prefix
 is expanded; another invocation lists ambiguous matches through the pager.
-Directory matches end in `/`; `cd` and `ls` offer only directories. Completion
-accepts a path after `ls` options and `--`; it does not complete option names.
+Directory matches end in `/`; `cd`, `ls`, `mkdir` and `rmdir` offer only
+directories. Completion accepts a path after `ls` options or the directory-write
+commands' `--`; it does not complete option names.
 Completion still uses browser listing visibility; `-a` changes listing output.
 FAT filename
 matching ignores ASCII case. Quotes and escapes are understood, and completed
@@ -99,7 +117,7 @@ The terminal reserves PSRAM `$3a05-$3a07`: one block for cwd, browser return
 path, input and history, then two for output. It does not borrow document, sort or module scratch storage.
 Non-ASCII output currently displays as `?`; filesystem names retain their bytes.
 
-Tool dispatch, file mutations, scripts and Git remain
+Tool dispatch, file copying/moving/deletion, scripts and Git remain
 future milestones. Command modules never invoke another module directly.
 
 The useful first target is a foreground shell, streaming file commands, command
@@ -114,8 +132,11 @@ Emulator coverage:
 `FATPAK_ONLY=terminal_complete bash tests/run_browser_menu.sh` covers completion,
 the gamepad Edit menu, module discovery and Ctrl+C on DMG/CGB. Also run
 `FATPAK_ONLY=terminal_read bash tests/run_browser_menu.sh` (DMG/CGB file commands,
-paging, cancellation, strict paths and document/browser preservation), plus the
-existing `FATPAK_ONLY=terminal` UI regression.
+paging, cancellation, directory creation/removal, protected paths and
+document/browser preservation), plus the existing `FATPAK_ONLY=terminal` UI regression. Gearboy currently mirrors new
+folders to the host but leaves deleted host folders behind; removal assertions
+query the card through FatFs `stat`, not the host directory. Verify persistence
+on an SD card separately.
 
 ## What already exists
 
@@ -521,8 +542,8 @@ cooperative cancellation before any irreversible publication step.
 1. **Console and read-only shell (implemented).** Prompt, history, cwd, completion, paging,
    `ls/stat/cat/hexdump` and module discovery. Verify document/scrollback ownership.
 2. **File operations and tool commands (in progress).** Strict paths and raw
-   directory iteration are implemented. Next: writable streaming handles, safe
-   writes, `cp/mv/mkdir/rm`, build/assembler adapters and clear exit statuses.
+   directory iteration and single-directory `mkdir/rmdir` are implemented.
+   Next: writable streaming handles, safe writes, `cp/mv/rm`, build/assembler adapters and clear exit statuses.
    Keep existing menu/module callers working.
 3. **Batch composition.** Redirection, short-circuit sequences, scripts, then
    bounded spooled pipes. Test cancellation, full cards, incomplete output,

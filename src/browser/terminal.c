@@ -1,17 +1,26 @@
-// Read-only command dispatch after TERMINAL has returned and its page is restored.
+// Command dispatch after TERMINAL has returned and its page is restored.
 #include "browse.h"
 #include "terminal.h"
 #include "../modules/runtime.h"
 #include "../ui/text.h"
+#include "../editor/state.h"
+#include "../fatfs/fatfs.h"
 
 extern unsigned char FileStat(const char* path, FileEntry* entry);
 // This orchestration runs only after the prompt returns, so page 13 is restored.
 static unsigned char Shell(TerminalCommandContext* request) {
   unsigned char result;
-  module_context = request;
-  result = RunModule(Str(S_TERMINAL_SHELL_PATH), MODULE_TERMCMD);
-  if (result) { ShowModuleError(result); return 0; }
-  return module_status;
+  BrowseContext* c = request->browser;
+  c->terminal |= TERMINAL_WRITES;
+  request->document_dir = file_dir;
+  for (;;) {
+    module_context = request;
+    result = RunModule(Str(S_TERMINAL_SHELL_PATH), MODULE_TERMCMD);
+    if (result) { ShowModuleError(result); return 0; }
+    if ((unsigned char)(module_status - TERMINAL_MKDIR) > 1) return module_status;
+    request->command = module_status;
+    request->error = module_status == TERMINAL_MKDIR ? f_mkdir(c->path) : f_unlink(c->path);
+  }
 }
 void TerminalCommand(void* browser, unsigned char command) {
   BrowseContext* c = browser;
@@ -20,7 +29,6 @@ void TerminalCommand(void* browser, unsigned char command) {
   request.browser = c;
   request.command = command;
   request.error = 0;
-  request.size = 0;
   if (command == TERMINAL_EXECUTE) {
     command = request.command = Shell(&request);
     if (!command) return;

@@ -11,16 +11,29 @@ unsigned char ModuleMain(TerminalCommandContext* request) {
   Save(1);
   rows = c->rows;
   ModPanel(1 | PANEL_INLINE | PANEL_VIEW);
-  action = Execute();
-  if (state.input.length) {
-    if (state.histories == HISTORY) {
-      for (i = 1; i < HISTORY; ++i) Copy(state.history[i - 1], state.history[i]);
-      --state.histories;
+  // The host returns write results through a second invocation. Do not execute
+  // the cleared input or add another history entry while reporting the result.
+  if (request->command == TERMINAL_MKDIR || request->command == TERMINAL_RMDIR) {
+    if (request->error) {
+      ModString(line, request->error == TERMINAL_NOT_DIRECTORY ? S_TERMINAL_NOT_DIRECTORY :
+        request->error == 8 /* FR_EXIST */ ? S_NAME_EXISTS : S_TERMINAL_WRITE_ERROR);
+      Print(line);
     }
-    Copy(state.history[state.histories++], state.input.text);
+    action = 0;
   }
-  state.input.text[0] = 0;
-  state.input.length = state.input.caret = state.input.anchor = state.input.left = 0;
+  else {
+    document_dir = c->terminal & TERMINAL_WRITES ? request->document_dir : "";
+    action = Execute();
+    if (state.input.length) {
+      if (state.histories == HISTORY) {
+        for (i = 1; i < HISTORY; ++i) Copy(state.history[i - 1], state.history[i]);
+        --state.histories;
+      }
+      Copy(state.history[state.histories++], state.input.text);
+    }
+    state.input.text[0] = 0;
+    state.input.length = state.input.caret = state.input.anchor = state.input.left = 0;
+  }
   Save(0);
   ModPanel(0);
   return action;

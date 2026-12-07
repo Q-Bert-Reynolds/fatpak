@@ -11,8 +11,12 @@ static const TerminalCommandEntry commands[] = {
   {"help", COMMAND_HELP}, {"pwd", COMMAND_PWD}, {"cd", COMMAND_CD},
   {"ls", TERMINAL_LIST}, {"stat", TERMINAL_STAT}, {"cat", TERMINAL_CAT},
   {"more", TERMINAL_CAT}, {"head", TERMINAL_HEAD}, {"hexdump", TERMINAL_HEX},
-  {"clear", COMMAND_CLEAR}, {"history", COMMAND_HISTORY}, {"modules", TERMINAL_MODULES}
+  {"clear", COMMAND_CLEAR}, {"history", COMMAND_HISTORY}, {"modules", TERMINAL_MODULES},
+  {"mkdir", TERMINAL_MKDIR}, {"rmdir", TERMINAL_RMDIR}
 };
+static unsigned char DirectoryWrite(const char* name) {
+  return Equal(name, "mkdir") || Equal(name, "rmdir");
+}
 // Option spelling shared by parsing and completion. Zero means not an option.
 static unsigned char ListOption(const char* text) {
   if (Equal(text, "-a")) return TERMINAL_ALL;

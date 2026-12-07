@@ -57,7 +57,7 @@ static void Help(void) {
   ModString(line, S_MENU_HELP);
   ModText(MOD_HEADER, 1, line);
   for (row = 0; row < rows; ++row) {
-    if (row < 10) ModString(line, S_TERMINAL_HELP_COMMANDS + row);
+    if (row < 11) ModString(line, S_TERMINAL_HELP_COMMANDS + row);
     else line[0] = 0;
     ModText(row, 0, line);
   }
@@ -90,13 +90,12 @@ unsigned char ModuleMain(BrowseContext* context) {
   unsigned int event;
   unsigned char key, mods, panel, i, request = 0;
   c = context;
-  if (c->terminal) Save(1);
+  if (c->terminal & 1) Save(1);
   else {
     Copy(state.cwd, c->path);
-    c->terminal = 1;
   }
   if (!(c->terminal & TERMINAL_RESUME)) Copy(state.browser, c->path);
-  c->terminal = 1;
+  c->terminal = (c->terminal & TERMINAL_WRITES) | 1;
   ModHideBox();
   ModSelect(0xFF, 0, 0xFF);
   recalled = state.histories;

@@ -316,8 +316,9 @@ NAME_PATH,row,"NAME.MOD's path (src/editor/name.c: Str's buffer is resident), th
 TERMINAL_PATH,row,TERMINAL.MOD path,/GBCSYS/MODULES/TERMINAL.MOD,/GBCSYS/MODULES/TERMINAL.MOD
 TERMINAL_FOOTER,bar,Terminal pad shortcuts,<SELECT>Keyboard <START>Menu,<SELECT>Teclado <START>Menú
 TERMINAL_KEYS_FOOTER,bar,Terminal keyboard shortcuts,↵Run ≡Menu,↵Ejecutar ≡Menú
-TERMINAL_HELP_COMMANDS,row,Terminal help 10 consecutive lines,help pwd cd ls [-al] stat hexdump,help pwd cd ls [-al] stat hexdump
-TERMINAL_HELP_MORE,row,,clear history modules cat more head,clear history modules cat more head
+TERMINAL_HELP_COMMANDS,row,Terminal help 11 consecutive lines,help pwd cd ls [-al] stat,help pwd cd ls [-al] stat
+TERMINAL_HELP_MORE,row,,cat more head hexdump,cat more head hexdump
+TERMINAL_HELP_WRITES,row,,clear history modules mkdir rmdir,clear history modules mkdir rmdir
 TERMINAL_HELP_MOVE,row,,Left/Right: move cursor,Izq./Der.: mover cursor
 TERMINAL_HELP_SELECT,row,,Shift+arrows: select,Mayús+flechas: seleccionar
 TERMINAL_HELP_PAD,row,,Hold A + D-pad: select,Mantén A + cruceta: seleccionar
@@ -347,3 +348,8 @@ TERMINAL_COMPLETE_POSITION,row,Completion needs the caret at the end,Complete at
 TERMINAL_COMPLETE_SYNTAX,row,Completion rejected unsupported syntax,Cannot complete this syntax,No se puede completar este comando
 TERMINAL_NO_MODULES,row,No registered module filenames present,No registered modules found,Sin aplicaciones registradas
 TERMINAL_SHELL_PATH,row,Terminal parser and builtins module,/GBCSYS/MODULES/TERMCMD.MOD,/GBCSYS/MODULES/TERMCMD.MOD
+TERMINAL_WRITE_HOST,row,Terminal write protocol unavailable,Host lacks write support,El sistema no permite escribir
+TERMINAL_DIRECTORY_BUSY,row,Terminal protects occupied directories,Directory is in use,Carpeta en uso
+TERMINAL_NOT_DIRECTORY,row,Terminal rmdir refuses ordinary files,Not a directory,No es una carpeta
+TERMINAL_WRITE_ERROR,row,Terminal directory mutation failed,Directory operation failed,Error al modificar carpeta
+TERMINAL_WRITE_PATH,row,Directory writes require real names without FAT aliases,Use exact directory entry names,Usa nombres exactos de entradas

@@ -270,6 +270,31 @@ static void TerminalRead(const char* image,const char* symbols,const char* data,
     command("cat plain.txt");Check(has("hi") && byte("_module_id")==24,"cat streams the exact file and restores the console");
     command("stat plain.txt");Check(has("File") && has("Bytes: 3"),"stat reports exact file metadata");
     command("stat /");Check(has("Directory") && has("Bytes: 0"),"stat handles the mounted root");
+    // Directory writes run in the host between TERMCMD invocations. Fixtures
+    // remain disposable, and the open document must survive every operation.
+    auto exists=[&](const std::string& path){struct stat st;return stat((root+path).c_str(),&st)==0;};
+    command("mkdir fresh");Check(exists("/fresh") && byte("_module_id")==24,"mkdir creates a directory and restores the prompt");
+    command("mkdir fresh");Check(has("Name already exists"),"mkdir never overwrites an existing directory");
+    command("mkdir fresh/child");Check(exists("/fresh/child"),"mkdir resolves parent paths");
+    command("rmdir fresh");Check(exists("/fresh/child") && has("Directory operation failed"),"rmdir refuses nonempty directories");
+    command("rmdir plain.txt");Check(exists("/plain.txt") && has("Not a directory"),"rmdir refuses files");
+    command("cd fresh/child");command("rmdir /fresh");Check(exists("/fresh/child") && has("Directory is in use"),"rmdir protects cwd ancestors");
+    command("rmdir .");Check(exists("/fresh/child"),"rmdir protects cwd itself");command("cd /");
+    command("rmdir fresh.");Check(exists("/fresh/child") && has("Use exact directory entry name"),"trailing-dot aliases cannot bypass path checks");
+    // Gearboy mirrors creations but not deletions to the host directory.
+    // Query the card through FatFs rather than checking stale host folders.
+    auto removed=[&](const std::string& path){command("clear");command("stat "+path);return has("Cannot open path");};
+    command("rmdir fresh/child");Check(removed("fresh/child"),"rmdir removes an empty child from FAT");
+    command("rmdir fresh");Check(removed("fresh"),"rmdir removes an empty directory from FAT");
+    command("mkdir -- -new");Check(exists("/-new"),"mkdir accepts a dash name after end of options");
+    command("rmdir -- -new");Check(removed("-new"),"rmdir accepts a dash name after end of options");
+    command("mkdir -p");Check(!exists("/-p") && has("Syntax: command [word]"),"unsupported mkdir flags never create paths");
+    command("rmdir /");Check(has("Directory is in use"),"rmdir refuses root");
+    command("mkdir docdir");
+    const char* docdir="/docdir";for(unsigned i=0;i<=strlen(docdir);++i)memory->Write(syms.at("_file_dir")+i,docdir[i]);
+    command("rmdir docdir");Check(exists("/docdir") && has("Directory is in use"),"rmdir protects the editor folder even without a saved file");
+    memory->Write(syms.at("_file_dir"),0);command("rmdir docdir");Check(removed("docdir"),"released editor directory can be removed");
+    Check(byte("tb_len")==length && Text(memory,syms.at("_file_name"))=="plain.txt","directory writes preserve document bytes and identity");
     command("hexdump plain.txt");bool hex=false;for(unsigned r=0;r<16;++r)hex|=row(r).find("68 69 0A")!=std::string::npos;
     Check(hex,"hexdump shows raw bytes including newline");
     command("cat /missing/plain.txt");Check(has("Cannot open path"),"missing exact paths never fall back to a basename");

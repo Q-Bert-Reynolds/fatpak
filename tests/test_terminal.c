@@ -50,6 +50,16 @@ unsigned char ModEntry(unsigned int index, void* entry) {
   (void)index; (void)entry;
   return 1;
 }
+static unsigned char directory_index, directory_error, directory_closes;
+static const char* directory_names[] = {"Folder", "Browser", "Document", "Documentary", "Child", "Nested", "Space name", "regular", ""};
+unsigned char ModDirectory(unsigned char mode, const char* path, void* entry) {
+  (void)path;
+  if (mode == FS_DIR_CLOSE) ++directory_closes;
+  if (mode + 1 == directory_error) return 1;
+  if (mode == FS_DIR_OPEN) directory_index = 0;
+  if (mode == FS_DIR_NEXT) { FileEntry* e = entry; strcpy(e->name,directory_names[directory_index++]); e->dir=strcmp(e->name,"regular") != 0; }
+  return 0;
+}
 static unsigned char Run(const char* text) {
   strcpy(state.input.text, text);
   return Execute();
@@ -61,6 +71,7 @@ int main(void) {
   c = &context;
   c->stride = 40;
   c->counts = counts;
+  FileEntry entry; c->entry = &entry;
   assert(sizeof(state) <= 512);
   strcpy(state.input.text, "cd 'Space name'");
   assert(Parse(&command, &arg) && !strcmp(command, "cd") && !strcmp(arg, "Space name"));
@@ -98,6 +109,35 @@ int main(void) {
   assert(!Run("ls -a -l -- /Folder extra"));
   assert(Run("ls -- -a") == TERMINAL_LIST && !state.options && !strcmp(c->path,"/-a"));
   assert(Run("ls") == TERMINAL_LIST && !state.options);
+  assert(!Run("mkdir /new")); // Older hosts must never receive write actions.
+  c->terminal = TERMINAL_WRITES | 1;
+  document_dir = "/Document/Nested";
+  strcpy(state.browser, "/Browser/Child");
+  strcpy(state.cwd, "/Folder");
+  assert(Run("mkdir New") == TERMINAL_MKDIR && !strcmp(c->path,"/Folder/New"));
+  assert(Run("mkdir 'Space name'") == TERMINAL_MKDIR && !strcmp(c->path,"/Folder/Space name"));
+  assert(Run("mkdir -- -p") == TERMINAL_MKDIR && !strcmp(c->path,"/Folder/-p"));
+  assert(!Run("mkdir -p") && !Run("mkdir -p New") && !Run("mkdir a b"));
+  assert(!Run("mkdir") && !Run("mkdir ''") && !Run("rmdir ''"));
+  assert(!Run("rmdir /") && !Run("rmdir .") && !Run("rmdir ../Folder"));
+  assert(!Run("rmdir /browser") && !Run("rmdir /Browser/Child"));
+  assert(!Run("rmdir /DOCUMENT") && !Run("rmdir /document/nested"));
+  assert(Run("rmdir /Documentary") == TERMINAL_RMDIR);
+  assert(Run("rmdir Child") == TERMINAL_RMDIR && !strcmp(c->path,"/Folder/Child"));
+  assert(!Run("rmdir /regular"));
+  strcpy(state.cwd,"/FOLDER~1");assert(!Run("rmdir /Child"));
+  strcpy(state.cwd,"/Folder");
+  document_dir="/DOCUME~1";assert(!Run("rmdir /Child"));
+  document_dir="/Document/Nested";
+  for (int mode=FS_DIR_OPEN; mode<=FS_DIR_CLOSE; ++mode) {
+    directory_error=mode+1;directory_closes=0;
+    assert(!Run("mkdir /new"));
+    assert(directory_closes==(mode==FS_DIR_OPEN ? 0 : 1));
+  }
+  directory_error=0;
+  assert(!Run("rmdir /Folder.") && !Run("rmdir '/Folder '") && !Run("rmdir /FOLDER~1"));
+  assert(!Run("mkdir /Folder./new") && !Run("mkdir 'trailing.'"));
+  assert(!Run("rmdir /../../oops") && !Run("rmdir x;clear"));
   Print("bad\001name\x7f");
   assert(!strcmp(Slot((state.next + LINES - 1) & (LINES - 1)), "bad?name?"));
   for (int i = 0; i < 30; ++i) Print("output");
@@ -130,12 +170,23 @@ int main(void) {
   clipboard_length = 41; Edit(2); assert(!strcmp(state.input.text, "cd"));
   memcpy(clipboard, "a\nb", 3); clipboard_length = 3; Edit(2); assert(!strcmp(state.input.text, "cd"));
   memset(&state,0,sizeof(state));FieldSet(&state.input,"pwd",3);Save(0);
-  { TerminalCommandContext request;request.browser=c;
+  { TerminalCommandContext request = {0};request.browser=c;request.command=TERMINAL_EXECUTE;
     assert(CommandMain(&request)==0);Save(1);
     assert(!state.input.length && state.histories==1 && !strcmp(state.history[0],"pwd") && state.count==2);
     FieldSet(&state.input,"ls -al /Folder",14);Save(0);
     assert(CommandMain(&request)==TERMINAL_LIST);Save(1);
     assert(!state.input.length && state.options==3 && state.histories==2 && !strcmp(c->path,"/Folder"));
+  }
+  { TerminalCommandContext request = {0}; request.browser=c;request.command=TERMINAL_EXECUTE;
+    request.document_dir="/Document";c->terminal=TERMINAL_WRITES|1;
+    FieldSet(&state.input,"mkdir /new",10);Save(0);
+    assert(CommandMain(&request)==TERMINAL_MKDIR);Save(1);
+    unsigned char histories=state.histories,count=state.count;
+    request.command=TERMINAL_MKDIR;request.error=0;
+    assert(CommandMain(&request)==0);Save(1);
+    assert(!state.input.length && state.histories==histories && state.count==count);
+    request.error=TERMINAL_NOT_DIRECTORY;assert(CommandMain(&request)==0);Save(1);
+    assert(state.histories==histories && state.count==count+1);
   }
   puts("Terminal parser, paths, output bounds, inline prompt and PSRAM state passed");
 }
