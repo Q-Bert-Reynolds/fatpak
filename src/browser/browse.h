@@ -28,7 +28,7 @@ typedef struct {
   unsigned char menu; // the line of Start's box it opens on (SETTINGS after its B)
   unsigned char sort; // SETTINGS > SORT's sort_mode (src/constants.h's SORT_*)
   unsigned char sorted; // the SORT_* key the module's order at SORT_ORDER is for, SORTED_*: kept between its runs
-  unsigned char terminal; // terminal session initialized (PSRAM), kept until Browse returns
+  unsigned char terminal; // bit 0: session initialized (PSRAM); bit 1: resume after a command; kept until Browse returns
 } BrowseContext;
 
 // BrowseContext.sorted: 0 at first (no filter, nothing sorted), and after PASTE, RENAME, DELETE (the filter kept)

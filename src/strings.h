@@ -4,8 +4,8 @@
 // PutStr(dest, id) and Str(id) (src/strings.asm), ModString in modules; S_PART(id, n) is the
 // text after its nth {}, up to the next
 #define S_PART(id, n) ((id) | ((n) << 12))
-#define STR_COUNT 327
-#define STR_HASH 0x068Eu
+#define STR_COUNT 340
+#define STR_HASH 0x440Fu
 #define LANGUAGES 2
 #define LANG_CODES "ENES" // 2 characters each: /GBCSYS/LANG/<code>.DAT
 #define S_MENU_FILE 0 // FILE
@@ -325,8 +325,8 @@
 #define S_TERMINAL_PATH 314 // /GBCSYS/MODULES/TERMINAL.MOD
 #define S_TERMINAL_FOOTER 315 // <SELECT>Keyboard <START>Menu
 #define S_TERMINAL_KEYS_FOOTER 316 // ↵Run ≡Menu
-#define S_TERMINAL_HELP_COMMANDS 317 // help pwd cd [dir] ls [dir]
-#define S_TERMINAL_HELP_MORE 318 // clear history
+#define S_TERMINAL_HELP_COMMANDS 317 // help pwd cd ls stat hexdump
+#define S_TERMINAL_HELP_MORE 318 // clear history cat more head
 #define S_TERMINAL_HELP_MOVE 319 // Left/Right: move cursor
 #define S_TERMINAL_HELP_SELECT 320 // Shift+arrows: select
 #define S_TERMINAL_HELP_PAD 321 // Hold A + D-pad: select
@@ -335,4 +335,17 @@
 #define S_TERMINAL_HELP_HISTORY 324 // Up/Down: history
 #define S_TERMINAL_HELP_OSK 325 // Select: keyboard
 #define S_TERMINAL_HELP_MENU 326 // Start: menu; Close: browser
+#define S_TERMINAL_READ_PATH 327 // /GBCSYS/MODULES/TERMREAD.MOD
+#define S_TERMINAL_MORE 328 // -- more --
+#define S_TERMINAL_PAGE_HINT 329 // <A>More <B>Cancel <START>Menu
+#define S_TERMINAL_FILE_ERROR 330 // Cannot open path
+#define S_TERMINAL_READ_ERROR 331 // File read failed
+#define S_TERMINAL_DIRECTORY_ERROR 332 // Cannot read directory
+#define S_TERMINAL_ENTRY_ERROR 333 // Cannot read entry
+#define S_TERMINAL_EMPTY 334 // (empty)
+#define S_TERMINAL_FILE 335 // File
+#define S_TERMINAL_DIRECTORY 336 // Directory
+#define S_TERMINAL_SIZE 337 // Bytes:
+#define S_TERMINAL_MODIFIED 338 // Modified:
+#define S_TERMINAL_PATH_REQUIRED 339 // A path is required
 #endif

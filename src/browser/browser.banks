@@ -3,6 +3,7 @@
 4: Browse
 11: ListLayout RunBrowser
 4: BrowserMenu MenuAction
-6: DeleteSelected BrowserError
-6: RunTerminal
+6: DeleteSelected
+13: BrowserError
+15: RunTerminal
 ROM0: ListMessage

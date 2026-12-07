@@ -18,13 +18,37 @@ File details remain under FILE > INFO. The terminal starts in the browser's
 folder but keeps its own cwd thereafter; returning preserves the browser's
 folder, selection and filter. Its state lasts for the current browser session.
 
-The starter commands are `help`, `pwd`, `cd [directory]`, `ls [directory]`,
-`clear` and `history`. Commands accept one optional word with quotes and
+The commands are `help`, `pwd`, `cd [directory]`, `ls [directory]`,
+`stat path`, `cat path`, `more path`, `head path`, `hexdump path`, `clear`
+and `history`. Commands accept one optional word with quotes and
 backslash escapes; unsupported composition and excess arguments are rejected.
 `cd` without an argument goes to SD root. Paths are checked and cannot climb
 above root. `ls` uses the browser's directory service (including its hidden-file
-setting), lists at most twelve entries and reports that limit explicitly.
-It is not yet the raw iterator or streaming shell proposed below.
+setting) and pages through every entry. Raw iteration and `ls -a/-l` remain future
+work; the browser's sort/filter state is invalidated and rebuilt after a command.
+
+`stat` reports file/directory type, byte size and the FAT modification timestamp
+(the mounted root has no timestamp). `cat` and `more` stream text in 64-byte
+chunks, wrap at the console width, expand tabs to four-character stops, and
+accept CRLF, LF and CR line endings. Control/non-ASCII bytes display as `?`.
+`head` emits the first ten logical lines; a long logical line can wrap across
+several display rows. `hexdump` shows 32-bit offsets, four raw bytes and their
+printable ASCII per row. Empty files return to the prompt without extra output.
+File arguments use exact canonical paths: missing files never fall back to a
+parent folder or a matching basename.
+
+Output pauses before a page would be lost. A, Enter, Space, Down or Page Down
+continues; B or `q` cancels the current command. Start cancels output and opens
+the terminal menu. Paging is forward-only, with sixteen rows retained in
+scrollback. The OSK stays hidden while reading. Cancellation keeps the
+output already produced, the command history and the browser session intact.
+
+`TERMINAL.MOD` saves its state and returns before the host opens a file and runs
+`TERMREAD.MOD` (module ID 25). The reader uses the existing `ModRead` service,
+never loads the whole file, then closes and restores the terminal. The host
+keeps file handles out of Settings and other application flows. Both modules
+share `modules/lib/terminal_console.h` and the same three PSRAM blocks; neither
+calls another module. No new public module ABI entry is needed.
 
 The prompt starts at the left edge as `>` with an underline sprite cursor
 one pixel below the character and no introduction.
@@ -42,18 +66,25 @@ Full screen hides the bars and adds their rows to the console.
 Pad entry opens the OSK automatically; keyboard entry keeps it hidden.
 Select shows/hides the on-screen keyboard. Closing through the menu keeps
 pending input intact. Footer hints live in `strings.csv` in both languages.
-The terminal reserves PSRAM `$3a05-$3a07`: one block for cwd, input and history,
-then two for output. It does not borrow document, sort or module scratch storage.
+The terminal reserves PSRAM `$3a05-$3a07`: one block for cwd, browser return
+path, input and history, then two for output. It does not borrow document, sort or module scratch storage.
 Non-ASCII output currently displays as `?`; filesystem names retain their bytes.
 
-Completion, a streaming pager, file inspection, tool dispatch, file mutations,
-scripts and Git remain future milestones. No command runs another module.
+Completion, module discovery, raw directory iteration, tool dispatch, file
+mutations, scripts and Git remain future milestones. Command modules never
+invoke another module directly.
 
 The useful first target is a foreground shell, streaming file commands, command
 adapters for modules and a deliberately bounded Git-compatible implementation.
 Processes, virtual memory, users/permissions, background jobs and networking are
 not prerequisites. All names and new interfaces below are proposed; this file
 does not change the current ABI or project syntax.
+
+Native regressions: `bash tests/run_terminal.sh` and
+`bash tests/run_terminal_read.sh`. Emulator coverage:
+`FATPAK_ONLY=terminal_read bash tests/run_browser_menu.sh` (DMG/CGB file commands,
+paging, cancellation, strict paths and document/browser preservation), plus the
+existing `FATPAK_ONLY=terminal` UI regression.
 
 ## What already exists
 

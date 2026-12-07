@@ -231,6 +231,65 @@ static void InstallModules(const std::string& root,const char* data)
     for(const char* name:{"Light.json","Dark.json"})Write(root+"/GBCSYS/THEMES/"+name,Read(bin.substr(0,bin.size()-12)+"data/themes/"+name));
 }
 
+// Read-only terminal services and paging, with real files and module handoffs.
+static void TerminalRead(const char* image,const char* symbols,const char* data,bool color) {
+    char folder[]="/tmp/fatpak-terminal-read-XXXXXX";Check(mkdtemp(folder),"terminal read SD");
+    std::string root(folder);mkdir((root+"/GBCSYS").c_str(),0700);
+    Write(root+"/GBCSYS/EDITOR.DAT",Read(data));InstallModules(root,data);
+    Write(root+"/plain.txt",{'h','i','\n'});
+    Write(root+"/control.txt",{'a','\t','b','\r','\n','c',1,'d','\r','e','\n'});
+    std::string longtext;for(unsigned i=0;i<40;++i)longtext+="line"+std::to_string(i)+"\n";
+    Write(root+"/long.txt",std::vector<u8>(longtext.begin(),longtext.end()));
+    GearboyCore core;core.Init();core.SetEverdriveFolder(folder);core.SetPS2KeyboardEnabled(true);
+    Check(core.LoadROM(image,!color),"terminal read ROM");auto memory=core.GetMemory();auto syms=Symbols(symbols);
+    auto byte=[&](const char* name){return memory->Read(syms.at(name));};
+    auto row=[&](unsigned n){std::string t;for(unsigned i=0;i<40;++i){unsigned ch=memory->Read(syms.at("tile_buffer")+n*40+i);if(!ch)break;t+=char(ch);}while(!t.empty()&&t.back()==' ')t.pop_back();return t;};
+    auto has=[&](const std::string& text){for(unsigned r=0;r<16;++r)if(row(r)==text)return true;return false;};
+    auto pad=[&](Gameboy_Keys k){core.KeyPressed(k);Frames(core,4);core.KeyReleased(k);Frames(core,90);};
+    auto key=[&](u8 code){core.QueuePS2KeyboardScanCode(code);Frames(core,4);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(code);Frames(core,50);};
+    auto command=[&](const std::string& text){
+        const unsigned char scans[]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,
+            0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};
+        for(char ch:text)key(ch==' '?0x29:ch=='/'?0x4A:ch=='.'?0x49:scans[ch-'a']);
+        key(0x5A);Frames(core,240);
+    };
+    Frames(core,600);
+    unsigned plain=0;while(plain<16 && row(plain)!=" plain.txt")++plain;Check(plain<16,"plain fixture listed");
+    for(unsigned i=0;i<plain;++i)pad(Down_Key);pad(A_Key);Frames(core,180);
+    Check(byte("_render_text")==1 && byte("tb_len")==3,"open document before terminal reads");
+    core.QueuePS2KeyboardScanCode(0x14);Frames(core,4);key(0x44); // Ctrl+O: browser over the open document
+    core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(0x14);Frames(core,240);
+    Check(byte("_render_text")==0,"browser retains the existing document");
+    unsigned length=byte("tb_len");
+    std::string browser_header=row(18), browser_first=row(0), browser_second=row(1);
+    key(0x0D);Frames(core,180);Check(row(0)==">","keyboard opens read-only command session");
+    command("cat plain.txt");Check(has("hi") && byte("_module_id")==24,"cat streams the exact file and restores the console");
+    command("stat plain.txt");Check(has("File") && has("Bytes: 3"),"stat reports exact file metadata");
+    command("stat /");Check(has("Directory") && has("Bytes: 0"),"stat handles the mounted root");
+    command("hexdump plain.txt");bool hex=false;for(unsigned r=0;r<16;++r)hex|=row(r).find("68 69 0A")!=std::string::npos;
+    Check(hex,"hexdump shows raw bytes including newline");
+    command("cat /missing/plain.txt");Check(has("Cannot open path"),"missing exact paths never fall back to a basename");
+    command("clear");command("cat control.txt");
+    Check(has("a   b") && has("c?d") && has("e"),"cat expands tabs, CRLF and CR; file control bytes remain visible");
+    command("clear");command("head long.txt");Check(has("line9") && !has("line10") && byte("_module_id")==24,"head stops at ten logical lines");
+    command("clear");command("more long.txt");
+    Check(row(15)=="-- more --" && has("line0") && has("line14") && !byte("_osk_shown"),"long output pauses before losing its first page");
+    pad(A_Key);Check(row(15)=="-- more --" && has("line15") && has("line29"),"A advances exactly one page");
+    pad(B_Key);Frames(core,240);Check(byte("_module_id")==24 && !has("line39"),"B cancels output and returns to the prompt");
+    if(byte("_osk_shown"))pad(Select_Key);
+    command("clear");command("cat long.txt");pad(Start_Key);Frames(core,240);
+    Check(byte("_render_box_rows")==6 && byte("_render_box_sel")==1,"Start cancels paging and opens the terminal menu on Edit");
+    pad(B_Key);if(byte("_osk_shown"))pad(Select_Key);
+    command("clear");command("ls /gbcsys/modules");Check(row(15)=="-- more --","ls pages every module entry without a twelve-entry cutoff");
+    pad(B_Key);Frames(core,240);
+    Check(byte("tb_len")==length,"file commands preserve the document buffer");
+    pad(Start_Key);pad(Up_Key);pad(A_Key);Frames(core,240);
+    if(row(18)!=browser_header || row(0)!=browser_first || row(1)!=browser_second)fprintf(stderr,"Browser restored: header [%s]/[%s], rows [%s]/[%s], [%s]/[%s]\n",row(18).c_str(),browser_header.c_str(),row(0).c_str(),browser_first.c_str(),row(1).c_str(),browser_second.c_str());
+    Check(row(18)==browser_header && row(0)==browser_first && row(1)==browser_second,"commands preserve browser folder and selection");
+    Check(byte("tb_len")==length && Text(memory,syms.at("_file_name"))=="plain.txt","file commands preserve the existing document identity");
+    fprintf(stderr,"%s terminal stat, streaming text/hex, head, paging, strict paths and cancellation passed\n",color?"CGB":"DMG");
+}
+
 static void UI(const char* image,const char* symbols,const char* data,bool color) {
     char folder[]="/tmp/fatpak-browser-XXXXXX";Check(mkdtemp(folder),"temporary browser SD");
     std::string root(folder);mkdir((root+"/GBCSYS").c_str(),0700);
@@ -319,7 +378,8 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     };
     command("cd gbcsys");Check(row(18)==" /gbcsys","terminal has its own cwd");
     command("cd /..");Check(row(18)==" /gbcsys","failed root traversal retains cwd");
-    command("ls");
+    command("ls");Frames(core,240);
+    if(row(15)=="-- more --"){pad(B_Key);Frames(core,240);if(byte("_osk_shown"))pad(Select_Key);}
     for(unsigned i=0;i<9;++i)command("pwd");
     key(0x4D);key(0x1D); // pending pw below a full screen of output
     std::string latest=row(0);
@@ -1804,6 +1864,7 @@ static void FileSearch(const char* image,const char* symbols,const char* data,bo
 int main(int argc,char** argv) {
     Check(argc==4,"usage: test GBCOS.BIN GBCOS.sym EDITOR.DAT");
     if(const char* only=getenv("FATPAK_ONLY")){ // one test, both models (FATPAK_ONLY=csv)
+        if(!strcmp(only,"terminal_read")){TerminalRead(argv[1],argv[2],argv[3],false);TerminalRead(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"terminal")){UI(argv[1],argv[2],argv[3],false);UI(argv[1],argv[2],argv[3],true);GameProperties(argv[1],argv[2],argv[3],false);GameProperties(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"csv")){CsvView(argv[1],argv[2],argv[3],false);CsvView(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"corpus")){CsvCorpus(argv[1],argv[2],argv[3],false);}
@@ -1812,6 +1873,7 @@ int main(int argc,char** argv) {
         if(!strcmp(only,"tmapcorpus")){TilemapCorpus(argv[1],argv[2],argv[3],false);TilemapCorpus(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"animcorpus")){AnimCorpus(argv[1],argv[2],argv[3],false);AnimCorpus(argv[1],argv[2],argv[3],true);}
         return 0;}
+    TerminalRead(argv[1],argv[2],argv[3],false);TerminalRead(argv[1],argv[2],argv[3],true);
     Operations(argv[1],argv[2]);UI(argv[1],argv[2],argv[3],false);UI(argv[1],argv[2],argv[3],true);
     GameProperties(argv[1],argv[2],argv[3],false);GameProperties(argv[1],argv[2],argv[3],true);
     RenameEdges(argv[1],argv[2],argv[3],false);RenameEdges(argv[1],argv[2],argv[3],true);

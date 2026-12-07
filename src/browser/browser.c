@@ -47,10 +47,16 @@ static void RunTerminal(BrowseContext* c) {
     module_context = c;
     result = RunModule(Str(S_TERMINAL_PATH), MODULE_TERMINAL);
     if (result) { ShowModuleError(result); break; }
+    if (module_status >= TERMINAL_LIST) {
+      TerminalCommand(c, module_status);
+      c->terminal |= TERMINAL_RESUME; // resume: c->path is the command path; console kept the browser folder
+      continue;
+    }
     if (module_status != TERMINAL_SETTINGS) break;
     c->result = PreferencesMenu(1) == BACK;
     SettingsSaveSwap();
   }
+  c->sorted &= SORTED_FILTER; // terminal listings changed FatFs directory marks
 }
 
 // shows a string in the status bar until a key is pressed

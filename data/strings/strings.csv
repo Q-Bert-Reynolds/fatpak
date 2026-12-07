@@ -316,8 +316,8 @@ NAME_PATH,row,"NAME.MOD's path (src/editor/name.c: Str's buffer is resident), th
 TERMINAL_PATH,row,TERMINAL.MOD path,/GBCSYS/MODULES/TERMINAL.MOD,/GBCSYS/MODULES/TERMINAL.MOD
 TERMINAL_FOOTER,bar,Terminal pad shortcuts,<SELECT>Keyboard <START>Menu,<SELECT>Teclado <START>Menú
 TERMINAL_KEYS_FOOTER,bar,Terminal keyboard shortcuts,↵Run ≡Menu,↵Ejecutar ≡Menú
-TERMINAL_HELP_COMMANDS,row,Terminal help 10 consecutive lines,help pwd cd [dir] ls [dir],help pwd cd [dir] ls [dir]
-TERMINAL_HELP_MORE,row,,clear history,clear history
+TERMINAL_HELP_COMMANDS,row,Terminal help 10 consecutive lines,help pwd cd ls stat hexdump,help pwd cd ls stat hexdump
+TERMINAL_HELP_MORE,row,,clear history cat more head,clear history cat more head
 TERMINAL_HELP_MOVE,row,,Left/Right: move cursor,Izq./Der.: mover cursor
 TERMINAL_HELP_SELECT,row,,Shift+arrows: select,Mayús+flechas: seleccionar
 TERMINAL_HELP_PAD,row,,Hold A + D-pad: select,Mantén A + cruceta: seleccionar
@@ -326,3 +326,16 @@ TERMINAL_HELP_COPY,row,,Ctrl+X/C/V: cut/copy/paste,Ctrl+X/C/V: cortar/copiar/peg
 TERMINAL_HELP_HISTORY,row,,Up/Down: history,Arriba/Abajo: historial
 TERMINAL_HELP_OSK,row,,Select: keyboard,Select: teclado
 TERMINAL_HELP_MENU,row,,Start: menu; Close: browser,Start: menú; Cerrar: explorador
+TERMINAL_READ_PATH,row,Read-only terminal command module,/GBCSYS/MODULES/TERMREAD.MOD,/GBCSYS/MODULES/TERMREAD.MOD
+TERMINAL_MORE,row,Terminal pager prompt,-- more --,-- continuar --
+TERMINAL_PAGE_HINT,bar,Terminal pager controls,<A>More <B>Cancel <START>Menu,<A>Más <B>Salir <START>Menú
+TERMINAL_FILE_ERROR,row,Exact terminal file cannot be opened,Cannot open path,No se puede abrir la ruta
+TERMINAL_READ_ERROR,row,Terminal file read failed before EOF,File read failed,Error al leer archivo
+TERMINAL_DIRECTORY_ERROR,row,Terminal directory cannot be read,Cannot read directory,No se puede leer la carpeta
+TERMINAL_ENTRY_ERROR,row,Terminal directory entry cannot be read,Cannot read entry,No se puede leer la entrada
+TERMINAL_EMPTY,row,Empty terminal directory,(empty),(sin entradas)
+TERMINAL_FILE,row,Terminal stat file type,File,Archivo
+TERMINAL_DIRECTORY,row,Terminal stat directory type,Directory,Carpeta
+TERMINAL_SIZE,row,Terminal stat byte size prefix,"Bytes: ","Bytes: "
+TERMINAL_MODIFIED,row,Terminal stat modification date prefix,"Modified: ","Modificado: "
+TERMINAL_PATH_REQUIRED,row,Terminal command missing its path,A path is required,Se requiere una ruta

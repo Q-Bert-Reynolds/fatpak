@@ -22,6 +22,7 @@ unsigned char ModClipboard(unsigned char write, char* text, unsigned char capaci
   if (clipboard_length > capacity) return 0xFF;
   memcpy(text, clipboard, clipboard_length); return clipboard_length;
 }
+char* ModString(char* dest, unsigned int id) { (void)id; *dest = 0; return dest; }
 unsigned char ModWidth(const char* text) { return strlen(text) * 4; }
 void ModText(unsigned char row, unsigned char col, const char* text) {
   (void)col;
@@ -42,9 +43,9 @@ unsigned char ModEntry(unsigned int index, void* entry) {
   (void)index; (void)entry;
   return 1;
 }
-static void Run(const char* text) {
+static unsigned char Run(const char* text) {
   strcpy(state.input.text, text);
-  Execute();
+  return Execute();
 }
 int main(void) {
   char *command, *arg;
@@ -80,15 +81,17 @@ int main(void) {
   Run("cd .."); assert(!*state.cwd);
   Run("clear;pwd"); assert(state.count); // failed syntax must not execute clear
   Run("clear"); assert(!state.count);
-  Run("ls");
-  assert(!strcmp(Slot((state.next + LINES - 1) & (LINES - 1)), "(empty)"));
+  assert(Run("ls") == TERMINAL_LIST && !*c->path);
+  assert(Run("cat /missing") == TERMINAL_CAT && !strcmp(c->path, "/missing"));
+  assert(Run("stat /Folder") == TERMINAL_STAT && !strcmp(c->path, "/Folder"));
   Print("bad\001name\x7f");
   assert(!strcmp(Slot((state.next + LINES - 1) & (LINES - 1)), "bad?name?"));
   for (int i = 0; i < 30; ++i) Print("output");
   assert(state.count == LINES);
   strcpy(state.input.text, "pending");
+  strcpy(state.browser, "/Folder/\xC3\xBC");
   Save(0); memset(&state, 0, sizeof(state)); Save(1);
-  assert(state.count == LINES && !strcmp(state.input.text, "pending"));
+  assert(state.count == LINES && !strcmp(state.input.text, "pending") && !strcmp(state.browser, "/Folder/\xC3\xBC"));
   memset(&state, 0, sizeof(state)); rows = 16;
   Draw(); assert(!strcmp(screen[0], "> ") && !*screen[1] && caret_row == 0 && caret_column == 1);
   strcpy(state.input.text, "abc"); state.input.length = 3; state.input.caret = 1;

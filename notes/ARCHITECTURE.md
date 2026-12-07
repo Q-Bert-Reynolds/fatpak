@@ -143,7 +143,7 @@ RAM instead when `$BD06` bit 1 is set).
 | `$3d00-$3d54` | `EDITOR.DAT` v5 (85 blocks): header, fonts, SGB border, help, paired shift tables (77), VWF bold widths (84) |
 | `$3d55-$3d64` | Filename prompt undo ring (64 states) |
 | `$3d65-$3d67` | The open file's syntax definition (`SYNTAX_BLOCK`, `fs_LoadSyntax`) |
-| `$3a05-$3a07` | Terminal cwd, input/history and sixteen output rows, owned by the active browser session |
+| `$3a05-$3a07` | Terminal cwd/browser return path, input/history and sixteen output rows, owned by the active browser session |
 | `$3a80-$3a88` | SETTINGS > THEME: the themes' names (`THEME_LIST_BLOCK`) and a theme file's text (`THEME_JSON_BLOCK`) |
 | `$0200-$03ff` | The viewers, one at a time while it runs (and across its menu): `MAPVIEW.MOD`'s wrapper `ASM.MOD` builds, then the map's cache, both files' tiles and drawn chunks, the cache's path at `$03ff` for the browser; `TILEVIEW.MOD`'s SNES tiles (`$0240`); `CSVVIEW.MOD`'s file (`$0200-$02ff`) and record index (`$0300-$03fe`) |
 | `$0400-$3cff` | Large-file add buffer (`ADD_MAX` = `$720000` bytes), bounded before protected assets |

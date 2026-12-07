@@ -1,0 +1,154 @@
+// Read-only terminal commands. The host opens the exact file before this module
+// runs; ModRead streams it without touching the editor document or loading it whole.
+#define TERMINAL_READER
+#include "lib/terminal_console.h"
+#include "lib/text.h"
+
+static char chunk[64];
+
+static unsigned char Message(unsigned int id) {
+  ModString(line, id);
+  return Print(line);
+}
+
+static void Listing(void) {
+  unsigned int at, total;
+  unsigned char n;
+  if (ModList(c->path, 0)) { Message(S_TERMINAL_DIRECTORY_ERROR); return; }
+  total = c->counts[0];
+  if (!total) { Message(S_TERMINAL_EMPTY); return; }
+  for (at = 0; at < total; ++at) {
+    if (ModEntry(at, c->entry)) { Message(S_TERMINAL_ENTRY_ERROR); return; }
+    n = 0;
+    while (n < WIDTH - 3 && c->entry->name[n]) { line[n] = c->entry->name[n]; ++n; }
+    // Names up to the filesystem's full component limit are printed in pieces.
+    if (c->entry->name[n]) {
+      line[n] = 0;
+      if (!Print(line)) return;
+      Copy(line, c->entry->name + n);
+      n = Length(line);
+    }
+    if (c->entry->dir) line[n++] = '/';
+    line[n] = 0;
+    if (!Print(line)) return;
+  }
+}
+
+static void Stat(void) {
+  char* end;
+  FileEntry* entry = c->entry;
+  unsigned int date = entry->date, time = entry->time;
+  if (!Message(entry->dir ? S_TERMINAL_DIRECTORY : S_TERMINAL_FILE)) return;
+  end = ModString(line, S_TERMINAL_SIZE);
+  *PutNumber(end, entry->size) = 0;
+  if (!Print(line) || !date) return; // the root directory has no FAT timestamp
+  end = ModString(line, S_TERMINAL_MODIFIED);
+  end = PutNumber(end, 1980 + (date >> 9)); *end++ = '-';
+  end = PutNumber2(end, (date >> 5) & 15); *end++ = '-';
+  end = PutNumber2(end, date & 31); *end++ = ' ';
+  end = PutNumber2(end, time >> 11); *end++ = ':';
+  *PutNumber2(end, (time >> 5) & 63) = 0;
+  Print(line);
+}
+
+// Keep the partial visual row across read chunks and tabs. Measure a host-stack
+// copy because ModWidth temporarily maps the font page over this module's data.
+static unsigned char Append(unsigned char n, unsigned char ch) {
+  char measured[WIDTH];
+  unsigned char limit = c->stride > 32 ? 30 : c->stride - 2;
+  line[n++] = ch;
+  line[n] = 0;
+  Copy(measured, line);
+  if (n > limit || ModWidth(measured) > TB_WIDTH - 8) {
+    line[--n] = 0;
+    if (!Print(line)) return 0xFF;
+    line[0] = ch;
+    n = 1;
+  }
+  return n;
+}
+
+static void Text(TerminalCommandContext* request) {
+  unsigned long pos = 0;
+  unsigned char got, i, ch, n = 0, logical = 0, cr = 0, spaces, column = 0;
+  while (pos < request->size && !cancelled) {
+    got = ModRead(pos, chunk, sizeof(chunk));
+    if (!got) { Message(S_TERMINAL_READ_ERROR); return; }
+    pos += got;
+    for (i = 0; i < got; ++i) {
+      ch = chunk[i];
+      if (ch == '\n' && cr) { cr = 0; continue; }
+      cr = ch == '\r';
+      if (ch == '\r' || ch == '\n') {
+        line[n] = 0;
+        if (!Print(line)) return;
+        n = column = 0;
+        if (request->command == TERMINAL_HEAD && ++logical == 10) return;
+      }
+      else {
+        spaces = ch == '\t' ? 4 - (column & 3) : 1;
+        do {
+          n = Append(n, ch == '\t' ? ' ' : ch < 32 || ch >= 127 ? '?' : ch);
+          if (n == 0xFF) return;
+          ++column;
+        } while (--spaces);
+      }
+    }
+  }
+  if (n) { line[n] = 0; Print(line); }
+}
+
+static char* HexOffset(char* dest, unsigned long value) {
+  unsigned char i, digit;
+  for (i = 0; i < 8; ++i) {
+    digit = (value >> 28) & 15;
+    *dest++ = digit < 10 ? digit + '0' : digit - 10 + 'A';
+    value <<= 4;
+  }
+  return dest;
+}
+
+static void Hex(TerminalCommandContext* request) {
+  unsigned long pos = 0;
+  unsigned char got, at, n, i, ch;
+  char* end;
+  while (pos < request->size && !cancelled) {
+    got = ModRead(pos, chunk, sizeof(chunk));
+    if (!got) { Message(S_TERMINAL_READ_ERROR); return; }
+    for (at = 0; at < got; at += n) {
+      n = got - at < 4 ? got - at : 4;
+      end = HexOffset(line, pos + at); *end++ = ' '; *end++ = ' ';
+      for (i = 0; i < 4; ++i) {
+        if (i < n) end = PutHex(end, chunk[at + i]);
+        else { *end++ = ' '; *end++ = ' '; }
+        *end++ = ' ';
+      }
+      *end++ = ' ';
+      for (i = 0; i < n; ++i) {
+        ch = chunk[at + i];
+        *end++ = ch >= 32 && ch < 127 ? ch : '.';
+      }
+      *end = 0;
+      if (!Print(line)) return;
+    }
+    pos += got;
+  }
+}
+
+unsigned char ModuleMain(TerminalCommandContext* request) {
+  c = request->browser;
+  Save(1);
+  rows = c->rows;
+  remaining = rows > LINES ? LINES : rows - 1;
+  ModPanel(1 | PANEL_INLINE | PANEL_VIEW); // reading uses the background, without opening the OSK
+  ModSelect(0xFF, 0, 0xFF);
+  if (request->error) Message(S_TERMINAL_FILE_ERROR);
+  else if (request->command == TERMINAL_LIST) Listing();
+  else if (request->command == TERMINAL_STAT) Stat();
+  else if (request->command == TERMINAL_HEX) Hex(request);
+  else Text(request);
+  Save(0);
+  ModCaret(0xFF, 0);
+  ModPanel(0);
+  return 0;
+}
