@@ -1939,21 +1939,24 @@ FsUI:
   add b
 .key
   ld c, a
+  ld a, [_panel_state]
+  and $10
+  ld hl, _osk_layer
+  or [hl]
+  ld b, a
   ldh a, [fs_force]
   and a
   jr nz, .oskChanged
   ldh a, [fs_osk_key]
   cp c
   jr nz, .oskChanged
-  ld a, [_osk_layer]
-  ld b, a
   ldh a, [fs_osk_layer]
   cp b
   jr z, .busyState
 .oskChanged
   ld a, c
   ldh [fs_osk_key], a
-  ld a, [_osk_layer]
+  ld a, b
   ldh [fs_osk_layer], a
   ld a, SGBFS_CMD_OSK
   ld bc, 2

@@ -100,7 +100,10 @@ file_path_error:
   }
   if (arg) { Print("Unexpected argument"); return 0; }
   if (action == COMMAND_PWD) Print(state.cwd[0] ? (const char*)state.cwd : "/");
-  else if (action == COMMAND_CLEAR) state.count = state.next = 0;
+  else if (action == COMMAND_CLEAR) {
+    if (state.spool) { Flush(); state.cleared = state.total; }
+    else state.count = state.next = 0;
+  }
   else if (action == COMMAND_HELP) {
     Print("help pwd cd [dir]");
     Print("ls [-al] [--] [dir]");
@@ -118,7 +121,7 @@ file_path_error:
     Print("Start: menu > Close");
   }
   else if (action == COMMAND_HISTORY) {
-    for (i = 0; i < state.histories; ++i) Print(state.history[i]);
+    return TERMINAL_HISTORY;
   }
   else if (action == TERMINAL_MODULES) return TERMINAL_MODULES;
   else Print("Unknown command. Try help.");

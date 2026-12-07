@@ -49,21 +49,97 @@ static void PressShift(void) {
   }
 }
 
-unsigned char OSKPress(void) {
-  unsigned char key;
-  if (osk_y == OSK_ROWS - 1) {
-    if (osk_x == 0) PressShift();
-    else if (osk_x == 1) SetOSKLayer(osk_layer == OSK_SYMBOLS ? OSK_LOWER : OSK_SYMBOLS);
-    else if (osk_x == 2) return KEY_MENU;
-    else if (osk_x == OSK_COLS - 3) return KEY_UNDO;
-    else if (osk_x == OSK_COLS - 2) return KEY_REDO;
-    else if (osk_x == OSK_COLS - 1) return KEY_ENTER;
-    else return ' ';
-    return KEY_NONE;
-  }
-  key = OSKGetKey(osk_layer, (osk_y << 3) + (osk_y << 1) + osk_x);
-  if (osk_layer == OSK_SHIFT) SetOSKLayer(OSK_LOWER); // shift is one shot, caps lock stays
-  return key;
+// Bottom-row actions follow the inline terminal's controls. Keep the same
+// character layers and one-shot shift behavior as the editor.
+unsigned char OSKPress(void) __naked {
+  __asm
+    ld a, [_osk_y]
+    cp a, OSK_ROWS - 1
+    jr nz, .letter
+    ld a, [_osk_x]
+    or a, a
+    jr nz, .symbols
+    call _PressShift
+    jr .none
+.symbols:
+    dec a
+    jr nz, .action
+    ld a, [_osk_layer]
+    cp a, OSK_SYMBOLS
+    ld a, OSK_LOWER
+    jr z, .layer
+    ld a, OSK_SYMBOLS
+.layer:
+    call _SetOSKLayer
+.none:
+    xor a, a
+    ret
+.action:
+    inc a
+    ld e, a
+    ld d, 0
+    ld hl, .keys
+    add hl, de
+    ld a, [_panel_state]
+    and a, PANEL_INLINE
+    jr z, .key
+    ld a, e
+    cp a, 2
+    ld a, KEY_TAB
+    ret z
+    ld a, e
+    cp a, OSK_COLS - 3
+    ld a, KEY_PAGE_UP
+    ret z
+    ld a, e
+    cp a, OSK_COLS - 2
+    ld a, KEY_PAGE_DOWN
+    ret z
+.key:
+    ld a, [hl]
+    ret
+.letter:
+    add a, a
+    ld e, a
+    add a, a
+    add a, a
+    add a, e
+    ld hl, _osk_x
+    add a, [hl]
+    ld e, a
+    ld a, [_osk_layer]
+    call _OSKGetKey
+    push af
+    ld a, [_osk_layer]
+    cp a, OSK_SHIFT
+    jr nz, .typed
+    ld a, OSK_LOWER
+    call _SetOSKLayer
+.typed:
+    pop af
+    ret
+.keys:
+    db 0, 0, KEY_MENU, ' ', ' ', ' ', ' ', KEY_UNDO, KEY_REDO, KEY_ENTER
+  __endasm;
+}
+
+void OSKTerminalRow(char* row) __naked {
+  (void)row;
+  __asm
+    ld a, [_panel_state]
+    and a, PANEL_INLINE
+    ret z
+    ld hl, 4
+    add hl, de
+    ld [hl], '\t'
+    ld hl, 14
+    add hl, de
+    ld [hl], 31; //up arrow
+    inc hl
+    inc hl
+    ld [hl], 30; //down arrow
+    ret
+  __endasm;
 }
 
 void OSKMove(unsigned char held) {

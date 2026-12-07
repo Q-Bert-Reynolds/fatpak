@@ -4,6 +4,8 @@
 #define HOST_TEST
 #include "../modules/termread.c"
 
+unsigned char ModStream(unsigned char op, void* request) { static unsigned char scratch[512]; if(op==STREAM_SCRATCH) { *(ModuleStream**)request=(ModuleStream*)scratch; return 0; } return 4; }
+
 static unsigned char memory[3][512];
 unsigned char* psram_window;
 static const char* source;

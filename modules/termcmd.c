@@ -6,12 +6,10 @@
 #include "lib/terminal_shell.h"
 
 unsigned char ModuleMain(TerminalCommandContext* request) {
-  unsigned char action, i;
+  unsigned char action;
   c = request->browser;
   shell_request = request;
   Save(1);
-  rows = c->rows;
-  ModPanel(1 | PANEL_INLINE | PANEL_VIEW);
   // The host returns write results through a second invocation. Do not execute
   // the cleared input or add another history entry while reporting the result.
   if ((unsigned char)(request->command - TERMINAL_MKDIR) <= 5) {
@@ -30,16 +28,13 @@ unsigned char ModuleMain(TerminalCommandContext* request) {
     document_dir = c->terminal & TERMINAL_WRITES ? request->document_dir : "";
     action = Execute();
     if (state.input.length) {
-      if (state.histories == HISTORY) {
-        for (i = 1; i < HISTORY; ++i) Copy(state.history[i - 1], state.history[i]);
-        --state.histories;
-      }
-      Copy(state.history[state.histories++], state.input.text);
+      // TERMTOOL needs only the command that just ran; recall lives on disk.
+      Copy(state.history[0], state.input.text);
+      state.histories = 1;
     }
     state.input.text[0] = 0;
     state.input.length = state.input.caret = state.input.anchor = state.input.left = 0;
   }
   Save(0);
-  ModPanel(0);
   return action;
 }

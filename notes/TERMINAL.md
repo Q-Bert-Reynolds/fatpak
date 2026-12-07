@@ -195,19 +195,50 @@ to Ctrl+X/C/V/A. It shares the editor's text clipboard. Paste refuses oversized
 or multiline contents without replacing any input. Multiple carets are disabled.
 SETTINGS uses the host preferences menu and restores the console on return;
 HELP shows terminal commands and controls.
-Up/Down recall four commands; Page Up/Page Down view sixteen wrapped output
-rows. With the OSK hidden, B + Up/Down scrolls output; B + Left/Right jumps
+Up/Down recall the newest 128 submitted commands, including previous sessions;
+Page Up/Page Down scroll through the current session's complete output.
+With the OSK hidden, B + Up/Down scrolls output; B + Left/Right jumps
 to the oldest/newest visible results. B alone leaves the command intact.
 Full screen hides the bars and adds their rows to the console.
 Pad entry opens the OSK automatically; keyboard entry keeps it hidden.
-Select shows/hides the on-screen keyboard. Closing through the menu keeps
-pending input intact. Footer hints live in `strings.csv` in both languages.
+Select shows/hides the on-screen keyboard. Its bottom row replaces Menu with
+Tab (completion), and Undo/Redo with Up/Down (output scrolling). These actions
+keep the OSK visible. The text editor retains its own Menu and Undo/Redo keys;
+the terminal layout is also sent to the SGB fullscreen keyboard.
+Closing through the menu keeps pending input intact. Footer hints live in `strings.csv` in both languages.
 The terminal reserves PSRAM `$3a05-$3a07`: one block for cwd, browser return
-path, input and history, then two for output. It does not borrow document, sort or module scratch storage.
-Non-ASCII output currently displays as `?`; filesystem names retain their bytes.
+path, input, recent commands and storage counters, then two for a sixteen-row
+output cache. It does not borrow document, sort or module scratch storage.
 
-Tool handoffs and basic file/folder CRUD are implemented. Writable streams,
-recursive copying, build adapters, scripts and Git remain future milestones. Command modules never invoke another module directly.
+`/GBCSYS/TERM.TMP` holds the current browser/terminal session's scrollback as
+64-byte NUL-terminated row records. The newest sixteen rows remain in PSRAM;
+they are flushed before being overwritten and whenever a terminal module
+yields. Scrolling reads older rows on demand using 32-bit positions, including
+past 64 KB. `clear` hides the output at the prompt while retaining it for
+scrollback. A new browser/terminal session truncates the temporary spool;
+closing the terminal to the same browser preserves it. SD capacity and FAT's
+file-size limit bound the session. Non-ASCII output still displays as `?`.
+
+`/GBCSYS/HISTORY.DAT` stores the newest 128 nonempty submitted commands. Each
+command is saved before execution, including commands that fail; completion,
+recall and cancelled input do not add entries. A bounded ring replaces the
+oldest record when full, so the file never grows beyond 5,258 bytes and needs
+no whole-file compaction. Its format is `FTH1`, followed by little-endian
+16-bit capacity, count and next-record index, then up to 128 fixed 41-byte
+NUL-terminated command records. `history` prints this persistent history;
+Up/Down navigate it, and Down past the newest command clears the prompt.
+Install the updated OS and terminal modules together (ABI 22).
+
+`ModStream` supplies independent caller-owned file handles: history/spool I/O
+cannot replace the editor's or `cat`'s open file. Every read/write checks its
+byte count and every handle is closed before yielding. A failed spool falls
+back to the recent cache and the footer reports a storage error. History I/O
+errors are also reported; an unreadable file is not silently truncated.
+Filesystem names retain their bytes.
+
+Tool handoffs, session storage and basic file/folder CRUD are implemented.
+Shell redirection, recursive copying, build adapters, scripts and Git remain
+future milestones. Command modules never invoke another module directly.
 
 The useful first target is a foreground shell, streaming file commands, command
 adapters for modules and a deliberately bounded Git-compatible implementation.
@@ -222,9 +253,14 @@ no longer forces large-file state to one low-byte address; a link assertion
 keeps it above interrupt/RST vectors. `bash tests/run_large_doc.sh` checks the
 large-file editor's model-based edits and saves after this placement change.
 
-Native regressions: `bash tests/run_terminal.sh`,
+Native regressions: `bash tests/run_terminal_storage.sh` (2,000 rows, 32-bit offsets,
+persistent history, retention and short-write/close/read errors),
+`bash tests/run_terminal.sh`,
 `bash tests/run_terminal_read.sh` and `bash tests/run_terminal_complete.sh`.
 Emulator coverage:
+`FATPAK_ONLY=terminal_storage bash tests/run_browser_menu.sh` checks disk-backed
+scrollback, OSK action glyphs/buttons, completion without a menu, persistent
+recall across browser sessions, and stack bounds on DMG/CGB.
 `FATPAK_ONLY=terminal_tools bash tests/run_browser_menu.sh` covers edit/open/run,
 full info, browser/editor search, unsaved changes and stack bounds on DMG/CGB.
 `FATPAK_ONLY=file_api bash tests/run_browser_menu.sh` checks the shared path and

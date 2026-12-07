@@ -44,7 +44,8 @@ DEF FIND_TOP           EQU 1;ModGoto's flags: the match's row at the top, and se
 DEF FIND_QUIET         EQU 2
 DEF COLUMN_KEYS        EQU 1;column selection (src/editor/column.c): its columns in col_a and col_c
 DEF COLUMN_MOUSE       EQU %00010000;KB_MOD_ALT: a drag with Alt+Shift (src/keyboard/driver_mouse.asm): the anchor's and cursor's own columns
-;Terminal session: one state block, then sixteen 64-byte scrollback rows.
+;Terminal session: one state block, then sixteen cached 64-byte scrollback rows.
+;Complete output is spooled to /GBCSYS/TERM.TMP; bounded command history persists on SD.
 ;Owned only while Browse is active; independent of sort, document and module scratch.
 DEF TERMINAL_BLOCK     EQU $3A05;3 blocks, up to SORT_BLOCK
 DEF FIND_BLOCK         EQU $3A04;FIND.MOD's last search (offset 0) and replacement (offset 64), NUL-terminated Latin-1
@@ -192,9 +193,9 @@ DEF ASM_PREP_BLOCK   EQU $3A00;LINK.MOD's check of build.obj before ASM.MOD runs
 DEF ASM_SECTOR_BLOCK EQU $3A03;a directory sector LINK.MOD reads (ModSector)
 DEF ASM_OLD_BLOCK    EQU $307E;the last build.obj, loaded at the files' end (up to ASM_FILE_END) while it's used
 DEF ASM_BUILD_BLOCK  EQU $2130;the new build.obj, put together over the files after the link (FileWriteImage $2000)
-DEF MODULE_ABI     EQU 21;newest ABI the host provides, modules built for older ones still load
+DEF MODULE_ABI     EQU 22;newest ABI the host provides, modules built for older ones still load
 DEF MODULE_TABLE   EQU $7F00;ABI jump table in resident bank 1, 3 bytes per entry
-DEF MODULE_SLOTS   EQU 50;entries reserved for it
+DEF MODULE_SLOTS   EQU 51;entries reserved for it
 DEF MODULE_FORMAT  EQU 1;one page, BSS after the code
 DEF MODULE_FORMAT_WIDE EQU 2;pages MODULE_PAGE and MODULE_PAGE2, BSS at MODULE_BSS
 DEF MODULE_HEADER  EQU 32;bytes before the payload

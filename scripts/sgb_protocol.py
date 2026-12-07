@@ -153,7 +153,7 @@ def validate_command(opcode, body, text=0):
     elif name == 'BOX_HI':
         require(n == 1 and (body[0] < SGBFS_ROWS or body[0] == 255), 'BOX_HI')
     elif name == 'OSK':
-        require(n == 2 and body[0] < 4 and (body[1] < 50 or body[1] == 255), 'OSK')
+        require(n == 2 and (body[0] & ~19) == 0 and (body[1] < 50 or body[1] == 255), 'OSK')
     elif name == 'PALETTE':
         require(n >= 4 and 1 <= body[1] <= 16 and body[0] + body[1] <= 16 and n == 2 + 2*body[1], 'PALETTE size')
         require(all(not v & 0x8000 for v in struct.unpack('<'+'H'*body[1], body[2:])), 'PALETTE color')

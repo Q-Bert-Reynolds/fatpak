@@ -14,6 +14,10 @@
 #include "../modules/termtool.c"
 #undef ModuleMain
 
+#ifndef TERMINAL_STORAGE_TEST
+unsigned char ModStream(unsigned char op, void* request) { static unsigned char scratch[512]; if(op==STREAM_SCRATCH) { *(ModuleStream**)request=(ModuleStream*)scratch; return 0; } return 4; }
+#endif
+
 static unsigned char memory[5][512];
 static char screen[20][WIDTH + 1];
 static unsigned char caret_row, caret_column, selections[20][2];
@@ -76,7 +80,7 @@ static unsigned char ToolRun(TerminalCommandContext* request, const char* text) 
   unsigned char action=CommandMain(request);
   assert(action>=TERMINAL_OPEN && action<=TERMINAL_GREP);
   Save(1);unsigned char histories=state.histories;
-  action=ToolMain(request);Save(1);
+  request->command=action;action=ToolMain(request);Save(1);
   assert(state.histories==histories);
   assert(!state.input.length && !state.input.text[0]);
   return action;
@@ -232,7 +236,7 @@ int main(void) {
     assert(!state.input.length && state.histories==1 && !strcmp(state.history[0],"pwd") && state.count==2);
     FieldSet(&state.input,"ls -al /Folder",14);Save(0);
     assert(CommandMain(&request)==TERMINAL_LIST);Save(1);
-    assert(!state.input.length && state.options==3 && state.histories==2 && !strcmp(c->path,"/Folder"));
+    assert(!state.input.length && state.options==3 && state.histories==1 && !strcmp(c->path,"/Folder"));
   }
   { TerminalCommandContext request = {0}; request.browser=c;request.command=TERMINAL_EXECUTE;
     request.document_dir="/Document";c->terminal=TERMINAL_WRITES|1;

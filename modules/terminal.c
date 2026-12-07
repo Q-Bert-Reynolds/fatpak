@@ -1,10 +1,10 @@
 // Foreground console. Its PSRAM state belongs to the current Browse session;
 // no module-owned pointer survives return. File arguments/entries use host WRAM.
+#define TERMINAL_PROMPT
 #include "lib/terminal_console.h"
 
-static char words[FIELD_MAX + 1];
+#define words piece // clipboard scratch is unused while rows are wrapped
 static char menu_lines[BOX_STRIDE * 5];
-static unsigned char recalled;
 
 // The same text clipboard as the editor, with all-or-nothing bounded paste.
 static void Edit(unsigned char action) {
@@ -93,18 +93,24 @@ unsigned char ModuleMain(BrowseContext* context) {
   c = context;
   if (c->terminal & 1) Save(1);
   else {
+    request = TERMINAL_HISTORY_INIT;
     Copy(state.cwd, c->path);
+    state.spool = !OpenStream(TERMINAL_SPOOL, STREAM_REPLACE_OPEN);
+    if (state.spool && ModStream(STREAM_CLOSE, &stream)) state.spool = 0;
+    if (!state.spool) state.storage_error = 1;
+
   }
   if (!(c->terminal & TERMINAL_RESUME)) Copy(state.browser, c->path);
   c->terminal = (c->terminal & (TERMINAL_WRITES | TERMINAL_COPY_HOST | TERMINAL_FILES_HOST | TERMINAL_TOOLS_HOST)) | 1;
   ModHideBox();
   ModSelect(0xFF, 0, 0xFF);
-  recalled = state.histories;
+
+  if (request) goto finished;
   while (1) {
     panel = ModPanel(1 | PANEL_INLINE);
     rows = c->rows - ((panel & PANEL_OSK) && c->rows <= TB_ROWS ? OSK_ROWS : 0);
     Draw();
-    ModString(line, panel & PANEL_INPUT_KEYS ? S_TERMINAL_KEYS_FOOTER : S_TERMINAL_FOOTER);
+    ModString(line, state.storage_error ? S_TERMINAL_STORAGE_ERROR : panel & PANEL_INPUT_KEYS ? S_TERMINAL_KEYS_FOOTER : S_TERMINAL_FOOTER);
     ModText(MOD_STATUS, 1, line);
     if (c->result) { key = KEY_MENU; mods = 0; }
     else {
@@ -117,7 +123,7 @@ unsigned char ModuleMain(BrowseContext* context) {
         Copy(Copy(Copy(line, ">"), state.input.text), "^C");
         Print(line);
         FieldSet(&state.input, "", 0);
-        recalled = state.histories;
+
         continue;
       }
       if (i == 'x' || i == 'c' || i == 'v') {
@@ -137,18 +143,22 @@ unsigned char ModuleMain(BrowseContext* context) {
       break;
     }
     else if (key == KEY_UP || key == KEY_DOWN) {
-      if (key == KEY_UP && recalled) --recalled;
-      else if (key == KEY_DOWN && recalled < state.histories) ++recalled;
-      FieldSet(&state.input, recalled < state.histories ? (const char*)state.history[recalled] : "",
-               recalled < state.histories ? Length(state.history[recalled]) : 0);
-      state.input.anchor = state.input.caret;
+      request = key == KEY_UP ? TERMINAL_HISTORY_UP : TERMINAL_HISTORY_DOWN;
+      break;
     }
-    else if ((mods & KB_MOD_PAD) && key == KEY_HOME) offset = state.count > visible ? state.count - visible : 0;
+    else if ((mods & KB_MOD_PAD) && key == KEY_HOME) {
+      state.cleared = 0;
+      offset = (state.spool ? state.total : state.count) > visible ? (state.spool ? state.total : state.count) - visible : 0;
+    }
     else if ((mods & KB_MOD_PAD) && key == KEY_END) offset = 0;
-    else if (key == KEY_PAGE_UP && offset + visible < state.count) ++offset;
+    else if (key == KEY_PAGE_UP) {
+      state.cleared = 0;
+      if (offset + visible < (state.spool ? state.total : state.count)) ++offset;
+    }
     else if (key == KEY_PAGE_DOWN && offset) --offset;
     else if (FieldKey(&state.input, key, mods)) offset = 0;
   }
+finished:
   ModPanel(0);
   // Settings runs in the host: repaint rows released by the keyboard before yielding.
   if (request == TERMINAL_SETTINGS) { rows = c->rows; Draw(); }

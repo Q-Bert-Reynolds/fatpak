@@ -1,6 +1,9 @@
 // Prepare existing browser/editor actions. Return before the host invokes any
 // viewer, application, info or search module. No editor document is loaded here.
+#define TERMINAL_HISTORY_WRITER
+#define TERMINAL_HISTORY_READER
 #include "lib/terminal_console.h"
+#include "lib/terminal_history.h"
 #include "lib/terminal_path.h"
 #include "lib/terminal_commands.h"
 #include "lib/terminal_parse.h"
@@ -80,13 +83,40 @@ static unsigned char Prepare(void) {
 }
 
 unsigned char ModuleMain(TerminalCommandContext* request) {
-  unsigned char action;
+  unsigned char action = 0;
+  unsigned int index;
   c = request->browser;
   Save(1);
-  ModPanel(1 | PANEL_INLINE | PANEL_VIEW);
-  action = Prepare();
-  state.input.text[0] = 0;
+  if (request->command == TERMINAL_EXECUTE) {
+    HistoryAppend();
+    state.recalled = state.history_count;
+  }
+  else if (request->command == TERMINAL_HISTORY) {
+    for (index = 0; index < state.history_count; ++index)
+      if (!HistoryRead(index, line) || !Print(line)) break;
+  }
+  else if (request->command >= TERMINAL_HISTORY_INIT && request->command <= TERMINAL_HISTORY_DOWN) {
+    if (request->command == TERMINAL_HISTORY_INIT) {
+      HistoryLoad();
+      state.recalled = state.history_count;
+    }
+    else {
+      if (!state.input.length) state.recalled = state.history_count;
+      if (request->command == TERMINAL_HISTORY_UP && state.recalled) --state.recalled;
+      if (request->command == TERMINAL_HISTORY_DOWN && state.recalled < state.history_count) ++state.recalled;
+      if (state.recalled == state.history_count) line[0] = 0;
+      else if (!HistoryRead(state.recalled, line)) goto saved;
+      Copy(state.input.text, line);
+      state.input.length = state.input.caret = state.input.anchor = Length(line);
+      state.input.left = 0;
+    }
+    action = 0;
+  }
+  else {
+    action = Prepare();
+    state.input.text[0] = 0;
+  }
+saved:
   Save(0);
-  ModPanel(0);
   return action;
 }

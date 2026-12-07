@@ -39,7 +39,7 @@ static void Write(const std::string& path, const std::vector<u8>& bytes)
 static std::map<std::string, unsigned> Symbols(const char* path)
 {
     std::map<std::string, unsigned> result;
-    FILE* file = fopen(path, "r"); Check(file, "open symbols");
+    FILE* file = fopen(path, "r"); if(!file)perror(path); Check(file, "open symbols");
     char line[512], name[256]; unsigned bank, address;
     while (fgets(line, sizeof(line), file))
         if (sscanf(line, "%x:%x %255s", &bank, &address, name) == 3) result[name] = address;
@@ -127,6 +127,24 @@ static void Operations(const char* image, const char* symbols) {
     const unsigned languages[]={2,2,3,3,3,1,0};
     for(unsigned i=0;i<7;++i){Text(memory,0xDC00,filenames[i]);
         Check(Call(core,syms.at("_FileLanguage__far"),0xDC00)==languages[i],"file types share case-insensitive editor language detection");}
+    // ABI 22: independent caller-owned stream, exact seeks and byte counts.
+    auto store16=[&](unsigned a,unsigned n){memory->Write(a,n);memory->Write(a+1,n>>8);};
+    auto stream=[&](unsigned op){return Call(core,syms.at("_ModuleAPIStream__far"),0xDA00,op);};
+    Text(memory,0xDC00,"/stream.dat");store16(0xDA40,0xDC00);
+    Check(!stream(2),"stream replace opens");
+    Text(memory,0xDD00,"abcdef");store16(0xDA40,0xDD00);store16(0xDA42,6);
+    Check(!stream(4) && memory->Read(0xDA44)==6,"stream writes exact bytes");Check(!stream(6),"stream write closes");
+    Text(memory,0xDC00,"/stream.dat");store16(0xDA40,0xDC00);Check(!stream(0),"stream read opens");
+    for(unsigned i=0;i<4;++i)memory->Write(0xDA46+i,i?0:2);
+    Check(!stream(5),"stream seeks with a 32-bit offset");store16(0xDA40,0xDD00);store16(0xDA42,9);
+    Check(!stream(3) && memory->Read(0xDA44)==4 && Text(memory,0xDD00).substr(0,4)=="cdef","stream read reports EOF bytes");
+    Check(!stream(6),"stream read closes");
+    for(unsigned terminal=0;terminal<2;++terminal){
+        memory->Write(syms.at("_panel_state"),terminal?0x10:0);memory->Write(syms.at("_osk_y"),4);
+        const unsigned keys[]={2,7,8};const unsigned normal[]={0x89,0x8A,0x8B},console[]={9,0x86,0x87};
+        for(unsigned k=0;k<3;++k){memory->Write(syms.at("_osk_x"),keys[k]);
+            Check(Call(core,syms.at("_OSKPress__far"))==(terminal?console[k]:normal[k]),"OSK actions follow editor or terminal context");}
+    }
     auto join=[&](const std::string& dir,const std::string& name,unsigned capacity){
         Text(memory,0xDC00,dir);Text(memory,0xDD00,name);
         memory->Write(0xDE00+capacity,0xA5);
@@ -249,6 +267,51 @@ static void InstallModules(const std::string& root,const char* data)
 
 // Single-file terminal copies use the existing host service and its own FILs.
 // Terminal commands hand off to the existing OS interfaces, preserving edits.
+static void TerminalStorage(const char* image,const char* symbols,const char* data,bool color) {
+    char folder[]="/tmp/fatpak-terminal-storage-XXXXXX";Check(mkdtemp(folder),"terminal storage SD");
+    std::string root(folder);mkdir((root+"/GBCSYS").c_str(),0700);InstallModules(root,data);
+    Write(root+"/GBCSYS/EDITOR.DAT",Read(data));Write(root+"/plain.txt",{'a'});
+    GearboyCore core;core.Init();core.SetEverdriveFolder(folder);core.SetPS2KeyboardEnabled(true);
+    Check(core.LoadROM(image,!color),"terminal storage ROM");auto memory=core.GetMemory();auto syms=Symbols(symbols);
+    auto byte=[&](const char* n){return memory->Read(syms.at(n));};
+    auto row=[&](unsigned n){std::string t;for(unsigned i=0;i<40;++i){unsigned ch=memory->Read(syms.at("tile_buffer")+n*40+i);if(!ch)break;t+=char(ch);}while(!t.empty()&&t.back()==' ')t.pop_back();return t;};
+    auto has=[&](const std::string& t){for(unsigned r=0;r<16;++r)if(row(r)==t)return true;return false;};
+    auto pad=[&](Gameboy_Keys k){core.KeyPressed(k);Frames(core,4);core.KeyReleased(k);Frames(core,100);};
+    auto key=[&](u8 code){core.QueuePS2KeyboardScanCode(code);Frames(core,4);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(code);Frames(core,70);};
+    auto extended=[&](u8 code){core.QueuePS2KeyboardScanCode(0xE0);core.QueuePS2KeyboardScanCode(code);Frames(core,4);core.QueuePS2KeyboardScanCode(0xE0);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(code);Frames(core,200);};
+    auto command=[&](const std::string& text){const u8 scans[]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};for(char ch:text)key(scans[ch-'a']);key(0x5A);Frames(core,300);Check(byte("_module_id")==24,"storage command resumes terminal");};
+    Frames(core,600);key(0x0D);Frames(core,240);Check(byte("_module_id")==24,"storage terminal opens");
+    for(unsigned i=0;i<32;++i)memory->Write(syms.at("stack_top")+i,0xA5);
+    command("first");command("clear");Check(!has(">first"),"clear hides the current output");
+    core.KeyPressed(B_Key);pad(Left_Key);core.KeyReleased(B_Key);Frames(core,180);
+    Check(has(">first"),"scroll restores cleared output even before one screen fills");
+    for(unsigned i=0;i<14;++i)command("pwd");
+    Check(!has(">first"),"old output has left the sixteen-row cache");
+    core.KeyPressed(B_Key);pad(Left_Key);core.KeyReleased(B_Key);Frames(core,180);
+    Check(has(">first"),"B-left retrieves the first result from the session spool");
+    core.KeyPressed(B_Key);pad(Right_Key);core.KeyReleased(B_Key);Frames(core,100);
+    Check(!has(">first"),"B-right returns to recent output");
+    key(0x4D);key(0x1D);pad(Select_Key);Check(byte("_osk_shown"),"show terminal OSK");
+    unsigned bottom=byte("_tb_rows")+4, base=syms.at("tile_buffer")+bottom*40;
+    Check(memory->Read(base+4)==9 && memory->Read(base+14)==19 && memory->Read(base+16)==20,"terminal keyboard draws tab and scroll arrows");
+    std::string before_scroll=row(0);
+    memory->Write(syms.at("_osk_y"),4);memory->Write(syms.at("_osk_x"),7);pad(A_Key);
+    Check(byte("_osk_shown") && byte("_render_box_top")==255 && row(0)!=before_scroll,"OSK up scrolls without opening a menu or dismissing keyboard");
+    memory->Write(syms.at("_osk_x"),8);pad(A_Key);Check(byte("_osk_shown") && row(0)==before_scroll,"OSK down restores output and keeps keyboard shown");
+    memory->Write(syms.at("_osk_x"),2);pad(A_Key);Frames(core,240);
+    Check(byte("_module_id")==24 && has(">pwd") && byte("_render_box_top")==255,"OSK tab completes the pending command");
+    pad(Select_Key);key(0x5A);Frames(core,300);
+    key(0x24);key(0x23);key(0x43);key(0x2C);key(0x5A);Frames(core,300);
+    Check(!byte("_module_busy") && byte("_render_text"),"edit ends the browser session");
+    core.QueuePS2KeyboardScanCode(0x14);Frames(core,4);key(0x44);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(0x14);Frames(core,180);
+    key(0x0D);Frames(core,240);extended(0x75);Frames(core,180);
+    Check(has(">edit"),"new terminal recalls the last session command");extended(0x75);Frames(core,180);
+    Check(has(">pwd"),"new terminal continues backwards through persisted commands");
+    for(unsigned i=0;i<32;++i)Check(memory->Read(syms.at("stack_top")+i)==0xA5,"terminal disk services stay within stack");
+    auto saved=Read(root+"/GBCSYS/HISTORY.DAT");Check(saved.size()>=10 && saved[6]==18 && saved[7]==0,"every submitted command is saved once");
+    fprintf(stderr,"%s terminal storage: full scrollback, OSK actions, persistent recall and stack passed\n",color?"CGB":"DMG");
+}
+
 static void TerminalTools(const char* image,const char* symbols,const char* data,bool color) {
     char folder[]="/tmp/fatpak-terminal-tools-XXXXXX";Check(mkdtemp(folder),"terminal tools SD");
     std::string root(folder);mkdir((root+"/GBCSYS").c_str(),0700);InstallModules(root,data);
@@ -2178,7 +2241,8 @@ static void FileSearch(const char* image,const char* symbols,const char* data,bo
 int main(int argc,char** argv) {
     Check(argc==4,"usage: test GBCOS.BIN GBCOS.sym EDITOR.DAT");
     if(const char* only=getenv("FATPAK_ONLY")){ // one test, both models (FATPAK_ONLY=csv)
-        if(!strcmp(only,"terminal_tools")){TerminalTools(argv[1],argv[2],argv[3],false);TerminalTools(argv[1],argv[2],argv[3],true);}
+        if(!strcmp(only,"terminal_storage")){TerminalStorage(argv[1],argv[2],argv[3],false);TerminalStorage(argv[1],argv[2],argv[3],true);}
+        else if(!strcmp(only,"terminal_tools")){TerminalTools(argv[1],argv[2],argv[3],false);TerminalTools(argv[1],argv[2],argv[3],true);}
         else if(!strcmp(only,"file_api")){Operations(argv[1],argv[2]);}
         else if(!strcmp(only,"terminal_complete")){TerminalComplete(argv[1],argv[2],argv[3],false);TerminalComplete(argv[1],argv[2],argv[3],true);}
         else if(!strcmp(only,"terminal_files")){TerminalFiles(argv[1],argv[2],argv[3],false);TerminalFiles(argv[1],argv[2],argv[3],true);}
@@ -2192,6 +2256,7 @@ int main(int argc,char** argv) {
         if(!strcmp(only,"tmapcorpus")){TilemapCorpus(argv[1],argv[2],argv[3],false);TilemapCorpus(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"animcorpus")){AnimCorpus(argv[1],argv[2],argv[3],false);AnimCorpus(argv[1],argv[2],argv[3],true);}
         return 0;}
+    TerminalStorage(argv[1],argv[2],argv[3],false);TerminalStorage(argv[1],argv[2],argv[3],true);
     TerminalTools(argv[1],argv[2],argv[3],false);TerminalTools(argv[1],argv[2],argv[3],true);
     TerminalComplete(argv[1],argv[2],argv[3],false);TerminalComplete(argv[1],argv[2],argv[3],true);
     TerminalFiles(argv[1],argv[2],argv[3],false);TerminalFiles(argv[1],argv[2],argv[3],true);

@@ -226,14 +226,20 @@ unsigned char TerminalCommand(void* browser, unsigned char command) __naked {
     ld hl, sp+0
     ld d, h
     ld e, l
+    call _Tools
     call _Dispatch
     or a, a
     jp z, .return
     ld hl, sp+6
     ld [hl], a
 .command:
+    cp a, TERMINAL_HISTORY
+    jr c, .reader
+    cp a, TERMINAL_EXECUTE
+    jr c, .tools
     cp a, TERMINAL_OPEN
     jr c, .reader
+.tools:
     ld hl, sp+0
     ld d, h
     ld e, l

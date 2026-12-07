@@ -699,7 +699,7 @@ static u8 commands(const u8 *p, u16 n, u8 apply) {
         }
         break;
       case SGBFS_CMD_OSK:
-        if (len != 2 || b[0] > OSK_CAPS || (b[1] >= OSK_KEY_COUNT && b[1] != NO_SELECTION)) {
+        if (len != 2 || (b[0] & ~19u) || (b[1] >= OSK_KEY_COUNT && b[1] != NO_SELECTION)) {
           return 0;
         }
         if (apply && (osk_layer != b[0] || osk_key != b[1])) {
@@ -1207,17 +1207,22 @@ static void draw_ui(u8 row) {
       if (rel < OSK_ROWS - 1) {
         for (i = 0; i < OSK_COLS; ++i) {
           y = rel * OSK_COLS + i;
-          if (keys[osk_layer == OSK_CAPS ? OSK_SHIFT : osk_layer][y]) {
-            keyrow.chars[i * 2] = keys[osk_layer == OSK_CAPS ? OSK_SHIFT : osk_layer][y];
+          if (keys[(osk_layer & 3) == OSK_CAPS ? OSK_SHIFT : (osk_layer & 3)][y]) {
+            keyrow.chars[i * 2] = keys[(osk_layer & 3) == OSK_CAPS ? OSK_SHIFT : (osk_layer & 3)][y];
           }
         }
       }
       else {
         memcpy(keyrow.chars, bottom, OSK_LINE_CHARS);
-        if (osk_layer == OSK_CAPS) {
+        if (osk_layer & 16) {
+          keyrow.chars[4] = 9;
+          keyrow.chars[14] = 19;
+          keyrow.chars[16] = 20;
+        }
+        if ((osk_layer & 3) == OSK_CAPS) {
           keyrow.chars[0] = ICON_CAPS;
         }
-        else if (osk_layer == OSK_SHIFT) {
+        else if ((osk_layer & 3) == OSK_SHIFT) {
           keyrow.chars[0] = ICON_SHIFT;
         }
       }

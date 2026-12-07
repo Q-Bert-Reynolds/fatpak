@@ -40,6 +40,13 @@ class Protocol(unittest.TestCase):
                 self.assertTrue(shutil.which(tool), f'{tool} is required')
                 subprocess.run([tool, *args], cwd=ROOT, check=True)
 
+    def test_terminal_keyboard_layer_flag(self):
+        for layer in range(4):
+            payload = p.command(p.SGBFS_CMD_OSK, bytes([layer | 16, 47]))
+            self.assertTrue(p.commands(payload))
+        for layer in (4, 8, 20, 255):
+            self.reject(p.command, p.SGBFS_CMD_OSK, bytes([layer, 47]))
+
     def examples(self):
         row = p.row(2, 2, 1, 4, 20, b'example', bytes([4,4,0x94,0x94,4,4,4]))
         bodies = {

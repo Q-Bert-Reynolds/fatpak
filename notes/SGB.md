@@ -236,7 +236,7 @@ have a one-pixel glyph inset and occupy up to 248 px.
 | BOX_LINE | `relative_line, font, n, chars[n]` |
 | BOX_HI | highlighted relative line; `$FF` means none |
 | BAR | `which` (0 top / 1 bottom), `font, n, chars[n]` |
-| OSK | `layer` (0–3), `key` (0–49 or `$FF` none) |
+| OSK | `layer` (0–3, OR `$10` for terminal Tab/Up/Down actions), `key` (0–49 or `$FF` none) |
 | PALETTE | `first, count`, then `BGR555:u16[count]`; indices 0–15, bit 15 clear |
 | BUSY | 0/1: a module works (`module_busy` 1). The kernel keeps it but draws nothing: no busy indicator, as on the GB (266f1d7; its 4x4 mark went 2026-12-02) |
 | PROGRESS | `loaded_KiB:u32, total_KiB:u32`, loaded ≤ total |

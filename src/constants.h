@@ -31,7 +31,8 @@
 #define FIND_QUIET         2
 #define COLUMN_KEYS        1//column selection (src/editor/column.c): its columns in col_a and col_c
 #define COLUMN_MOUSE       0b00010000//KB_MOD_ALT: a drag with Alt+Shift (src/keyboard/driver_mouse.asm): the anchor's and cursor's own columns
-//Terminal session: one state block, then sixteen 64-byte scrollback rows.
+//Terminal session: one state block, then sixteen cached 64-byte scrollback rows.
+//Complete output is spooled to /GBCSYS/TERM.TMP// bounded command history persists on SD.
 //Owned only while Browse is active// independent of sort, document and module scratch.
 #define TERMINAL_BLOCK     0x3A05u//3 blocks, up to SORT_BLOCK
 #define FIND_BLOCK         0x3A04u//FIND.MOD's last search (offset 0) and replacement (offset 64), NUL-terminated Latin-1
@@ -153,7 +154,7 @@
 #define ASM_SECTOR_BLOCK 0x3A03u//a directory sector LINK.MOD reads (ModSector)
 #define ASM_OLD_BLOCK    0x307Eu//the last build.obj, loaded at the files' end (up to ASM_FILE_END) while it's used
 #define ASM_BUILD_BLOCK  0x2130u//the new build.obj, put together over the files after the link (FileWriteImage $2000)
-#define MODULE_ABI     21//newest ABI the host provides, modules built for older ones still load
+#define MODULE_ABI     22//newest ABI the host provides, modules built for older ones still load
 #define MODULE_FORMAT  1//one page, BSS after the code
 #define MODULE_FORMAT_WIDE 2//pages MODULE_PAGE and MODULE_PAGE2, BSS at MODULE_BSS
 #define MODULE_HEADER  32//bytes before the payload

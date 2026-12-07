@@ -728,7 +728,8 @@ Osk:
  sta rel
  cmp #OSK_ROWS - 1
  beq @bottom
- lda _osk_layer ; caps lock shows the shift layer
+ lda _osk_layer
+ and #3 ; caps lock shows the shift layer
  cmp #OSK_CAPS
  bne @layer
  lda #1
@@ -790,7 +791,22 @@ Osk:
  bne @icon
  sep #$20
 .a8
- lda _osk_layer ; shift: 14 (△) until it's pressed, then the shift arrow or caps lock
+ lda _osk_layer
+ and #16
+ beq @editorKeys
+ rep #$20
+.a16
+ lda #9 * 2
+ sta CG + (OSK_KEYS + 4) * 2
+ lda #19 * 2
+ sta CG + (OSK_KEYS + 14) * 2
+ lda #20 * 2
+ sta CG + (OSK_KEYS + 16) * 2
+ sep #$20
+.a8
+@editorKeys:
+ lda _osk_layer
+ and #3 ; shift: 14 (△) until it's pressed, then the shift arrow or caps lock
  cmp #OSK_CAPS
  beq @caps
  cmp #OSK_SHIFT

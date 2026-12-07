@@ -4,8 +4,8 @@
 // PutStr(dest, id) and Str(id) (src/strings.asm), ModString in modules; S_PART(id, n) is the
 // text after its nth {}, up to the next
 #define S_PART(id, n) ((id) | ((n) << 12))
-#define STR_COUNT 368
-#define STR_HASH 0xC7C2u
+#define STR_COUNT 369
+#define STR_HASH 0x744Au
 #define LANGUAGES 2
 #define LANG_CODES "ENES" // 2 characters each: /GBCSYS/LANG/<code>.DAT
 #define S_MENU_FILE 0 // FILE
@@ -376,4 +376,5 @@
 #define S_TERMINAL_TOOL_DIRECTORY 365 // A file is required
 #define S_TERMINAL_TOOL_APPLICATION 366 // Use a .gb or .gbc application
 #define S_TERMINAL_HELP_TOOLS 367 // edit open run find grep
+#define S_TERMINAL_STORAGE_ERROR 368 // Terminal storage error
 #endif

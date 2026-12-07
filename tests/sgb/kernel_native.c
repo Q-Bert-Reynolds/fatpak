@@ -113,6 +113,12 @@ int main(int argc,char **argv){
   {const u8 close[]={6,5,0,0,0,0,0,0};assert(commands(close,sizeof(close),1));}
   assert(!box_width);for(n=0;n<28;++n)assert(!dirty[n]);
  }
+ /* Terminal keeps character layers but changes the three action glyphs. */
+ {const u8 terminal_osk[]={10,2,0,16,47};
+  assert(commands(terminal_osk,sizeof(terminal_osk),0));
+  assert(commands(terminal_osk,sizeof(terminal_osk),1));assert(osk_layer==16 && osk_key==47);
+  const u8 invalid_osk[]={10,2,0,20,47};assert(!commands(invalid_osk,sizeof(invalid_osk),0));
+ }
  /* Forced GB redraws must not rasterize identical rows again. */
  {u8 row[]={1,13,0,0,2,0,0,0,4,1,'T','E','S','T',4,4};
   assert(commands(row,sizeof(row),0));assert(commands(row,sizeof(row),1));

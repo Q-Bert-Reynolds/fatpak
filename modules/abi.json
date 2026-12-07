@@ -50,6 +50,7 @@
     ["Grid", "void", "unsigned char rows, unsigned char gutter", 19, "far"],
     ["Caret", "void", "unsigned char row, unsigned char column", 20, "far"],
     ["Clipboard", "unsigned char", "unsigned char write, char* text, unsigned char capacity", 20],
-    ["Directory", "unsigned char", "unsigned char mode, const char* path, void* entry", 21]
+    ["Directory", "unsigned char", "unsigned char mode, const char* path, void* entry", 21],
+    ["Stream", "unsigned char", "unsigned char op, void* stream", 22, "far"]
   ]
 }

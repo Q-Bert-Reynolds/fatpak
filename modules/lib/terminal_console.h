@@ -18,6 +18,9 @@ typedef struct {
   Field input;
   char history[HISTORY][FIELD_MAX + 1];
   unsigned char histories, next, count, options;
+  unsigned long total, saved, cleared;
+  unsigned int history_count, history_next, recalled;
+  unsigned char spool, storage_error, history_valid;
 } TerminalState;
 typedef char TerminalStateFitsBlock[sizeof(TerminalState) <= 512 ? 1 : -1];
 
@@ -26,7 +29,8 @@ static BrowseContext* c;
 static char path[PATH_SIZE];
 static char line[WIDTH + 1];
 static char piece[WIDTH];
-static unsigned char rows, visible, offset;
+static unsigned char rows, visible;
+static unsigned long offset;
 
 static char* Copy(char* d, const char* s) {
   while ((*d = *s++)) ++d;
@@ -45,9 +49,12 @@ static char* Slot(unsigned char n) {
   Window(TERMINAL_BLOCK + 1 + (n >> 3));
   return (char*)WINDOW + ((n & 7) << 6);
 }
+#include "terminal_storage.h"
+
 static void Save(unsigned char load) {
   unsigned int i;
   unsigned char* p = (unsigned char*)&state;
+  if (!load) Flush();
   Window(TERMINAL_BLOCK);
   for (i = 0; i < sizeof(state); ++i)
     if (load) p[i] = WINDOW[i];
@@ -114,11 +121,13 @@ static unsigned char Print(const char* text) {
     if (!remaining && !Page()) return 0;
     --remaining;
 #endif
+    if (state.spool && state.total - state.saved == LINES) Flush();
     n = Segment(text);
     text += n;
     dest = Slot(state.next);
     for (ch = 0; ch < n; ++ch) dest[ch] = piece[ch];
     dest[n] = 0;
+    ++state.total;
     state.next = (state.next + 1) & (LINES - 1);
     if (state.count < LINES) ++state.count;
   } while (*text);
@@ -126,9 +135,14 @@ static unsigned char Print(const char* text) {
   return 1;
 }
 
+#if defined(TERMINAL_PROMPT) || defined(TERMINAL_READER)
 static void Draw(void) {
   unsigned char row, n, i, at, prompt_rows = 0, first, last, lo, hi, caret;
-  char* src;
+#ifdef TERMINAL_PROMPT
+  unsigned long count = state.spool ? state.total : state.count;
+#else
+  unsigned long count = state.count;
+#endif
   for (i = 0; i < WIDTH - 2 && state.cwd[i]; ++i)
     line[i] = (unsigned char)state.cwd[i] < 32 || (unsigned char)state.cwd[i] >= 127 ? '?' : state.cwd[i];
   if (state.cwd[i]) line[i++] = '~';
@@ -152,13 +166,15 @@ static void Draw(void) {
   for (at = 0; path[at]; at += Segment(path + at)) ++prompt_rows;
   ModSelect(0xFF, 0, 0xFF);
   n = visible = rows - prompt_rows;
-  if (offset + n > state.count) offset = state.count > n ? state.count - n : 0;
-  if (n > state.count) n = state.count;
+  if (offset + n > count) offset = count > n ? count - n : 0;
+  if (n > count) n = count;
+#ifdef TERMINAL_PROMPT
+  if (state.spool && !offset && count - state.cleared < n) n = count - state.cleared;
+#endif
   for (row = 0; row < rows; ++row) {
     line[0] = 0;
     if (row < n) {
-      src = Slot((state.next + LINES - n - offset + row) & (LINES - 1));
-      for (i = 0; (line[i] = src[i]); ++i);
+      StoredRow(count - n - offset + row);
     }
     ModText(row, 0, line);
   }
@@ -175,5 +191,6 @@ static void Draw(void) {
   }
 }
 
+#endif
 
 #endif

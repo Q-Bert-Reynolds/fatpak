@@ -107,6 +107,11 @@ _OSKDraw::;a = layer, e = first tile_buffer row
   push de;the shift key
   call mem_Copy
   pop hl;the shift key
+  push hl
+  ld d, h
+  ld e, l
+  call _OSKTerminalRow__far
+  pop hl
   pop af
   cp a, OSK_SHIFT
   jr z, .shift
@@ -158,3 +163,6 @@ OSKSetup:
   ld c, OSK_SPRITE
   ld d, OAMF_PRI
   jp gbdk_SetSpriteProp
+
+SECTION "Terminal keyboard thunk", ROMX, BANK[1]
+_OSKTerminalRow__far:: FAR_THUNK _OSKTerminalRow

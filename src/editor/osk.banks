@@ -1,6 +1,6 @@
 # Code placement; feature ownership follows the source files.
 *: 5
-6: OSKToggle PressShift OSKPress OSKMove
+6: OSKToggle PressShift OSKPress OSKMove OSKTerminalRow
 15: OpenKeyboard
 15: PadKey
 10: SetOSKLayer
