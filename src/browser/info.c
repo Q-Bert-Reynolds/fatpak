@@ -15,7 +15,8 @@
 #include "viewer.h"
 #include "../input.h"
 
-static char line[FS_NAME_SIZE];
+// Shared with viewers: menus can inspect a file between viewer redraws.
+char file_info_line[FS_NAME_SIZE];
 static FileDetails details;
 
 // Start on the page: BrowserMenu (MENU_INFO), then the page again; returns 0 or ACTION_OPEN + a mode
@@ -36,8 +37,8 @@ unsigned char ShowFileInfo(char* path, const FileEntry* entry, BrowseContext* c)
   if (!entry->dir) context.result = FileInspect(path, &details);
   while (1) {
     BeginView(1);
-    *ToLatin1(line, entry->name, FS_NAME_SIZE - 1) = 0;
-    DrawRow(HEADER_LINE, 1, line);
+    *ToLatin1(file_info_line, entry->name, FS_NAME_SIZE - 1) = 0;
+    DrawRow(HEADER_LINE, 1, file_info_line);
     DrawRow(STATUS_LINE, 1, Str(S_INFO_HINT));
     module_context = &context;
     if ((result = RUN_MODULE(FILEINFO))) {

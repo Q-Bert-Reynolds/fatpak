@@ -13,6 +13,7 @@
 // again without the panel, Ctrl+D selects the next instance of the selection (none: the word at the cursor is
 // selected first). The last texts are kept in PSRAM at FIND_BLOCK. A large document's text is its window's.
 #include "../build/modules/sdk.h"
+#include "../src/editor/find.h"
 #include "lib/field.h"
 #include "lib/psram.h"
 #include "lib/text.h"
@@ -349,7 +350,8 @@ unsigned char ModuleMain(const unsigned int* context) {
     }
     mode = FIND_SEARCH;
   }
-  Take(start, end);
+  if (mode == FIND_SEEDED) { Load(); mode = FIND_SEARCH; }
+  else Take(start, end);
   all = mode == FIND_REPLACE_ALL;
   count = mode == FIND_SEARCH ? 1 : 2;
   Bars();

@@ -23,23 +23,60 @@ char file_dir[PATH_SIZE]; // its folder, "" = root, new text is saved here too
 
 #define NAME_CHARS     (FS_NAME_SIZE - 1)
 
-static const char * const lang_exts[] = { "md", "c", "h", "asm", "inc", "s", "gbp" };
-static const unsigned char lang_ids[] = { LANG_MD, LANG_C, LANG_C, LANG_ASM, LANG_ASM, LANG_ASM, LANG_PROJECT };
-
 // returns 1 if there are no unsaved changes or the user wants to lose them
 unsigned char CanDiscard(void) {
   return !modified || Choose(Str(S_DISCARD_CHANGES), S_NO, 2, 0) == 1;
 }
 
-unsigned char FileLanguage(const char* name) {
-  const char *c, *dot = 0, *e;
-  unsigned char lang = LANG_PLAIN, i;
-  for (c = name; *c; ++c) if (*c == '.') dot = c;
-  if (dot) for (i = 0; i < sizeof(lang_ids); ++i) {
-    for (c = dot + 1, e = lang_exts[i]; *e && (*c | 0x20) == *e; ++c, ++e);
-    if (!*c && !*e) lang = lang_ids[i];
-  }
-  return lang;
+// Last extension, ASCII case insensitive. Each candidate ends in its LANG_*
+// byte (below 32), which cannot match a filename character folded with OR 32.
+unsigned char FileLanguage(const char* name) __naked {
+  (void)name;
+  __asm
+    ld bc, 0
+.scan:
+    ld a, [de]
+    inc de
+    or a, a
+    jr z, .extension
+    cp a, '.'
+    jr nz, .scan
+    ld b, d
+    ld c, e
+    jr .scan
+.extension:
+    ld a, b
+    or a, c
+    ret z
+    ld hl, .extensions
+.next:
+    ld d, b
+    ld e, c
+.compare:
+    ld a, [de]
+    inc de
+    or a, 32
+    cp a, [hl]
+    inc hl
+    jr z, .compare
+    dec hl
+    cp a, 32
+    jr nz, .skip
+    ld a, [hl]
+    cp a, 32
+    ret c
+.skip:
+    ld a, [hl+]
+    cp a, 32
+    jr nc, .skip
+    ld a, [hl]
+    or a, a
+    jr nz, .next
+    ret
+.extensions:
+    db "md", LANG_MD, "c", LANG_C, "h", LANG_C, "asm", LANG_ASM
+    db "inc", LANG_ASM, "s", LANG_ASM, "gbp", LANG_PROJECT, 0
+  __endasm;
 }
 
 extern unsigned char fs_LoadSyntax(const char* name); // src/fatfs/fatfs.c

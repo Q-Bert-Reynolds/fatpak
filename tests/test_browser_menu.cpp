@@ -127,6 +127,22 @@ static void Operations(const char* image, const char* symbols) {
     const unsigned languages[]={2,2,3,3,3,1,0};
     for(unsigned i=0;i<7;++i){Text(memory,0xDC00,filenames[i]);
         Check(Call(core,syms.at("_FileLanguage__far"),0xDC00)==languages[i],"file types share case-insensitive editor language detection");}
+    auto join=[&](const std::string& dir,const std::string& name,unsigned capacity){
+        Text(memory,0xDC00,dir);Text(memory,0xDD00,name);
+        memory->Write(0xDE00+capacity,0xA5);
+        auto cpu=core.GetProcessor()->GetState();cpu->SP->SetValue(0xDFF8);
+        memory->Write(0xDFF8,0xFF);memory->Write(0xDFF9,0x7F);
+        memory->Write(0xDFFA,0);memory->Write(0xDFFB,0xDD);memory->Write(0xDFFC,capacity);
+        cpu->DE->SetValue(0xDE00);cpu->BC->SetValue(0xDC00);cpu->PC->SetValue(syms.at("_JoinPath__far"));
+        for(unsigned i=0;i<100000 && cpu->PC->GetValue()!=0x7FFF;++i){unsigned ticks=0;core.RunCycle(frame.data(),ticks);}
+        Check(cpu->PC->GetValue()==0x7FFF && cpu->SP->GetValue()==0xDFFD,"JoinPath returns and cleans its stack arguments");
+        Check(memory->Read(0xDE00+capacity)==0xA5,"JoinPath respects its byte capacity");
+        return cpu->AF->GetValue()>>8;
+    };
+    Check(join("/Tree","Long name",16)==1 && Text(memory,0xDE00)=="/Tree/Long name","JoinPath accepts an exact fit");
+    Check(join("/Tree","Long name",15)==0,"JoinPath rejects an undersized destination");
+    Check(join("","file",6)==1 && Text(memory,0xDE00)=="/file","JoinPath inserts the root slash");
+    Check(join("/abc","",6)==1 && Text(memory,0xDE00)=="/abc/","JoinPath preserves an empty final component");
     const unsigned long sizes[]={0,512,1024,1536,1048576,3145728,0xFFFFFFFFUL};
     const char* formatted[]={"0B","512B","1KB","1.5KB","1MB","3MB","4095.9MB"};
     // PutSize lives in FILEINFO.MOD: install its page by hand and call it there.
@@ -232,6 +248,83 @@ static void InstallModules(const std::string& root,const char* data)
 }
 
 // Single-file terminal copies use the existing host service and its own FILs.
+// Terminal commands hand off to the existing OS interfaces, preserving edits.
+static void TerminalTools(const char* image,const char* symbols,const char* data,bool color) {
+    char folder[]="/tmp/fatpak-terminal-tools-XXXXXX";Check(mkdtemp(folder),"terminal tools SD");
+    std::string root(folder);mkdir((root+"/GBCSYS").c_str(),0700);InstallModules(root,data);
+    Write(root+"/GBCSYS/EDITOR.DAT",Read(data));mkdir((root+"/folder").c_str(),0700);
+    const std::vector<u8> plain={'n','e','e','d','l','e','\n','n','e','e','d','l','e','\n'};
+    Write(root+"/plain.txt",plain);Write(root+"/other.asm",{'r','e','t','\n'});
+    Write(root+"/binary.bin",{0,1,2,3});Write(root+"/folder/needle.txt",{'a'});
+    Write(root+"/folder/other.txt",{'b'});Write(root+"/.hidden.txt",{'h'});
+    std::vector<u8> game(32768);game[0x100]=0xC3;game[0x101]=0x50;game[0x102]=1;
+    const u8 program[]={0xF3,0x3E,0xA7,0xEA,0x00,0xC1,0x18,0xFE};
+    std::copy(program,program+sizeof(program),game.begin()+0x150);
+    const u8 logo[]={0xCE,0xED,0x66,0x66,0xCC,0x0D,0,0x0B,3,0x73,0,0x83,0,0x0C,0,0x0D,
+        0,8,0x11,0x1F,0x88,0x89,0,0x0E,0xDC,0xCC,0x6E,0xE6,0xDD,0xDD,0xD9,0x99,
+        0xBB,0xBB,0x67,0x63,0x6E,0x0E,0xEC,0xCC,0xDD,0xDC,0x99,0x9F,0xBB,0xB9,0x33,0x3E};
+    std::copy(logo,logo+sizeof(logo),game.begin()+0x104);
+    for(unsigned i=0x134;i<=0x14C;++i)game[0x14D]-=game[i]+1;
+    Write(root+"/app.gb",game);
+    GearboyCore core;core.Init();core.SetEverdriveFolder(folder);core.SetPS2KeyboardEnabled(true);
+    Check(core.LoadROM(image,!color),"terminal tools ROM");auto memory=core.GetMemory();auto syms=Symbols(symbols);
+    auto byte=[&](const char* name){return memory->Read(syms.at(name));};
+    auto word=[&](const char* name){unsigned a=syms.at(name);return memory->Read(a)|(memory->Read(a+1)<<8);};
+    auto row=[&](unsigned n){std::string t;for(unsigned i=0;i<40;++i){unsigned ch=memory->Read(syms.at("tile_buffer")+n*40+i);if(!ch)break;t+=char(ch);}while(!t.empty()&&t.back()==' ')t.pop_back();return t;};
+    auto has=[&](const std::string& t){for(unsigned r=0;r<16;++r)if(row(r)==t)return true;return false;};
+    auto pad=[&](Gameboy_Keys k){core.KeyPressed(k);Frames(core,4);core.KeyReleased(k);Frames(core,90);};
+    auto key=[&](u8 code){core.QueuePS2KeyboardScanCode(code);Frames(core,4);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(code);Frames(core,50);};
+    auto ctrl=[&](u8 code){core.QueuePS2KeyboardScanCode(0x14);Frames(core,4);key(code);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(0x14);Frames(core,180);};
+    auto command=[&](const std::string& text){
+        const u8 scans[]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,
+            0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};
+        for(char ch:text)key(ch==' '?0x29:ch=='/'?0x4A:ch=='.'?0x49:ch=='-'?0x4E:ch=='\''?0x52:scans[ch-'a']);
+        key(0x5A);Frames(core,300);
+    };
+    auto terminal=[&](){key(0x0D);Frames(core,180);Check(byte("_module_id")==24,"enter terminal");};
+    auto browse=[&](){ctrl(0x44);if(byte("_render_box_rows")){pad(Down_Key);pad(A_Key);}Frames(core,180);Check(byte("_module_id")==18,"return to browser");terminal();};
+    auto stack=[&](const char* stage){for(unsigned i=0;i<32;++i)Check(memory->Read(syms.at("stack_top")+i)==0xA5,stage);};
+    auto cancelPanel=[&](){pad(Start_Key);pad(Up_Key);pad(A_Key);Frames(core,180);};
+    Frames(core,600);
+    unsigned selected=0;while(selected<16 && row(selected)!=" plain.txt")++selected;Check(selected<16,"tools document listed");
+    for(unsigned i=0;i<selected;++i)pad(Down_Key);pad(A_Key);Frames(core,180);
+    key(0x22);Check(word("tb_len")==plain.size()+1 && byte("_modified"),"pending edits before tool handoffs");
+    browse();for(unsigned i=0;i<32;++i)memory->Write(syms.at("stack_top")+i,0xA5);
+    command("stat plain.txt");Check(byte("_module_id")==3 && has(" Type: Plain Text") && has(" Size: 14B"),"stat opens full file info");
+    stack("file info stack");
+    Check(has(" Words: 2") && has(" Lines: 2"),"stat reuses text inspection");pad(B_Key);Frames(core,180);Check(byte("_module_id")==24,"info closes back to terminal");
+    stack("file info return stack");
+    command("stat /");Check(byte("_module_id")==3 && has(" Type: Folder"),"stat root opens folder info");pad(B_Key);Frames(core,180);
+    stack("folder info stack");
+    command("open binary.bin");Check(byte("_module_id")==7 && row(18)==" binary.bin","open chooses the normal binary viewer");pad(Start_Key);pad(Up_Key);pad(A_Key);Frames(core,180);Check(byte("_module_id")==24,"viewer closes back to terminal");
+    stack("viewer and menu stack");
+    command("edit /other.asm");Check(byte("_render_box_rows") && byte("_modified"),"edit checks unsaved changes at replacement time");pad(B_Key);Frames(core,180);
+    stack("discard dialog stack");
+    Check(byte("_module_id")==24 && Text(memory,syms.at("_file_name"))=="plain.txt" && byte("_modified"),"cancelled edit restores terminal and pending document");
+    command("run plain.txt");Check(byte("_module_id")==24 && has("Use a .gb or .gbc application"),"run refuses a non-application");
+    stack("invalid application stack");
+    command("open missing.txt");Check(byte("_module_id")==24 && has("Cannot open path"),"missing files do not open a sibling");
+    stack("missing file stack");
+    command("grep needle");Check(byte("_module_id")==17 && byte("_render_text") && byte("_modified"),"grep opens editor Find with unsaved text live");
+    stack("editor Find stack");
+    key(0x5A);Check(byte("_selecting") && abs(int(word("_cursor"))-int(word("_anchor")))==6,"grep selects a match in the current document");cancelPanel();
+    stack("editor Find return stack");
+    Check(byte("_module_busy")==0 && byte("_modified") && word("tb_len")==plain.size()+1,"grep returns to editor without discarding edits");
+    browse();command("cd folder");command("find needle");Check(byte("_module_id")==20,"find opens browser search in the terminal cwd");
+    stack("browser search stack");
+    Check(has(" needle.txt") && !has(" other.txt"),"find prefills and filters the browser search");key(0x5A);Frames(core,180);
+    stack("browser search return stack");
+    Check(byte("_module_id")==18 && row(18)==" /folder","find keeps results in the browser");
+    terminal();command("open /");Check(byte("_module_id")==18 && row(18)==" /","open folder enters the browser");
+    stack("folder navigation stack");
+    terminal();command("edit /other.asm");pad(Down_Key);pad(A_Key);Frames(core,180);
+    stack("document load stack");
+    Check(byte("_render_text") && !byte("_modified") && Text(memory,syms.at("_file_name"))=="other.asm" && byte("_tb_lang")==3,"edit opens the requested file in the normal editor");
+    for(unsigned i=0;i<32;++i)Check(memory->Read(syms.at("stack_top")+i)==0xA5,"terminal tools stay within the host stack");
+    browse();command("run /app.gb");Frames(core,600);Check(memory->Read(0xC100)==0xA7,"run launches the application through the normal loader");
+    fprintf(stderr,"%s terminal tools: editor, auto-open, application launch, info, searches, discard and stack passed\n",color?"CGB":"DMG");
+}
+
 static void TerminalFiles(const char* image,const char* symbols,const char* data,bool color) {
     char folder[]="/tmp/fatpak-terminal-files-XXXXXX";Check(mkdtemp(folder),"terminal files SD");
     std::string root(folder);mkdir((root+"/GBCSYS").c_str(),0700);
@@ -249,15 +342,20 @@ static void TerminalFiles(const char* image,const char* symbols,const char* data
     Check(core.LoadROM(image,!color),"terminal files ROM");auto memory=core.GetMemory();auto syms=Symbols(symbols);
     auto byte=[&](const char* name){return memory->Read(syms.at(name));};
     auto row=[&](unsigned n){std::string t;for(unsigned i=0;i<40;++i){unsigned ch=memory->Read(syms.at("tile_buffer")+n*40+i);if(!ch)break;t+=char(ch);}while(!t.empty()&&t.back()==' ')t.pop_back();return t;};
+    std::vector<std::string> infoRows;
     auto has=[&](const std::string& text){for(unsigned r=0;r<16;++r)if(row(r)==text)return true;return false;};
     auto pad=[&](Gameboy_Keys k){core.KeyPressed(k);Frames(core,4);core.KeyReleased(k);Frames(core,90);};
     auto key=[&](u8 code){core.QueuePS2KeyboardScanCode(code);Frames(core,4);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(code);Frames(core,50);};
     auto command=[&](const std::string& text){
+        infoRows.clear();
         const unsigned char scans[]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,
             0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};
         for(char ch:text)key(ch==' '?0x29:ch=='/'?0x4A:ch=='.'?0x49:ch=='-'?0x4E:ch=='\''?0x52:scans[ch-'a']);
         key(0x5A);Frames(core,240);
-        for(unsigned i=0;i<300 && byte("_module_id")!=24;++i)Frames(core,60);
+        for(unsigned i=0;i<300 && byte("_module_id")!=24;++i) {
+            if(byte("_module_id")==3){for(unsigned r=0;r<16;++r)infoRows.push_back(row(r));key(0x66);}
+            else Frames(core,60);
+        }
         Check(byte("_module_id")==24,"file command returns to terminal");Frames(core,120);
     };
     auto exists=[&](const std::string& path){struct stat st;return stat((root+path).c_str(),&st)==0;};
@@ -275,11 +373,11 @@ static void TerminalFiles(const char* image,const char* symbols,const char* data
     for(unsigned i=0;i<32;++i)memory->Write(syms.at("stack_top")+i,0xA5);
     command("touch new.txt");Check(exists("/new.txt") && Read(root+"/new.txt").empty(),"touch creates an empty file");
     command("clear");command("stat existing.bin");
-    std::string before;for(unsigned r=0;r<16;++r)if(row(r).find("Modified:")==0)before=row(r);
+    std::string before=infoRows.size()>5 ? infoRows[5] : "";
     Check(!before.empty(),"touch fixture has a timestamp");
     command("touch existing.bin");Check(Read(root+"/existing.bin")==original,"touch keeps existing contents");
     command("clear");command("stat existing.bin");
-    std::string after;for(unsigned r=0;r<16;++r)if(row(r).find("Modified:")==0)after=row(r);
+    std::string after=infoRows.size()>5 ? infoRows[5] : "";
     Check(!after.empty() && after!=before,"touch updates the FAT modification timestamp");
     command("touch existing.bin");Check(Read(root+"/existing.bin")==original,"repeated touch never truncates");
     command("touch big.bin");Check(Read(root+"/big.bin")==binary,"touch preserves binary contents past 64 KB");
@@ -387,14 +485,17 @@ static void TerminalRead(const char* image,const char* symbols,const char* data,
     Check(core.LoadROM(image,!color),"terminal read ROM");auto memory=core.GetMemory();auto syms=Symbols(symbols);
     auto byte=[&](const char* name){return memory->Read(syms.at(name));};
     auto row=[&](unsigned n){std::string t;for(unsigned i=0;i<40;++i){unsigned ch=memory->Read(syms.at("tile_buffer")+n*40+i);if(!ch)break;t+=char(ch);}while(!t.empty()&&t.back()==' ')t.pop_back();return t;};
+    std::vector<std::string> infoRows;
     auto has=[&](const std::string& text){for(unsigned r=0;r<16;++r)if(row(r)==text)return true;return false;};
     auto pad=[&](Gameboy_Keys k){core.KeyPressed(k);Frames(core,4);core.KeyReleased(k);Frames(core,90);};
     auto key=[&](u8 code){core.QueuePS2KeyboardScanCode(code);Frames(core,4);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(code);Frames(core,50);};
     auto command=[&](const std::string& text){
+        infoRows.clear();
         const unsigned char scans[]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,
             0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};
         for(char ch:text)key(ch==' '?0x29:ch=='/'?0x4A:ch=='.'?0x49:ch=='-'?0x4E:scans[ch-'a']);
         key(0x5A);Frames(core,240);
+        if(byte("_module_id")==3){for(unsigned r=0;r<16;++r)infoRows.push_back(row(r));key(0x66);Frames(core,180);}
     };
     Frames(core,600);
     unsigned plain=0;while(plain<16 && row(plain)!=" plain.txt")++plain;Check(plain<16,"plain fixture listed");
@@ -407,8 +508,8 @@ static void TerminalRead(const char* image,const char* symbols,const char* data,
     std::string browser_header=row(18), browser_first=row(0), browser_second=row(1);
     key(0x0D);Frames(core,180);Check(row(0)==">","keyboard opens read-only command session");
     command("cat plain.txt");Check(has("hi") && byte("_module_id")==24,"cat streams the exact file and restores the console");
-    command("stat plain.txt");Check(has("File") && has("Bytes: 3"),"stat reports exact file metadata");
-    command("stat /");Check(has("Directory") && has("Bytes: 0"),"stat handles the mounted root");
+    command("stat plain.txt");Check(infoRows.size()>8 && infoRows[1]==" Size: 3B" && infoRows[8]==" Lines: 1","stat reports full file info");
+    command("stat /");Check(!infoRows.empty() && infoRows[0]==" Type: Folder","stat handles the mounted root");
     // Directory writes run in the host between TERMCMD invocations. Fixtures
     // remain disposable, and the open document must survive every operation.
     auto exists=[&](const std::string& path){struct stat st;return stat((root+path).c_str(),&st)==0;};
@@ -422,7 +523,7 @@ static void TerminalRead(const char* image,const char* symbols,const char* data,
     command("rmdir fresh.");Check(exists("/fresh/child") && has("Use exact directory entry name"),"trailing-dot aliases cannot bypass path checks");
     // Gearboy mirrors creations but not deletions to the host directory.
     // Query the card through FatFs rather than checking stale host folders.
-    auto removed=[&](const std::string& path){command("clear");command("stat "+path);return has("Cannot open path");};
+    auto removed=[&](const std::string& path){command("clear");command("stat -- "+path);return has("Cannot open path");};
     command("rmdir fresh/child");Check(removed("fresh/child"),"rmdir removes an empty child from FAT");
     command("rmdir fresh");Check(removed("fresh"),"rmdir removes an empty directory from FAT");
     command("mkdir -- -new");Check(exists("/-new"),"mkdir accepts a dash name after end of options");
@@ -2077,7 +2178,9 @@ static void FileSearch(const char* image,const char* symbols,const char* data,bo
 int main(int argc,char** argv) {
     Check(argc==4,"usage: test GBCOS.BIN GBCOS.sym EDITOR.DAT");
     if(const char* only=getenv("FATPAK_ONLY")){ // one test, both models (FATPAK_ONLY=csv)
-        if(!strcmp(only,"terminal_complete")){TerminalComplete(argv[1],argv[2],argv[3],false);TerminalComplete(argv[1],argv[2],argv[3],true);}
+        if(!strcmp(only,"terminal_tools")){TerminalTools(argv[1],argv[2],argv[3],false);TerminalTools(argv[1],argv[2],argv[3],true);}
+        else if(!strcmp(only,"file_api")){Operations(argv[1],argv[2]);}
+        else if(!strcmp(only,"terminal_complete")){TerminalComplete(argv[1],argv[2],argv[3],false);TerminalComplete(argv[1],argv[2],argv[3],true);}
         else if(!strcmp(only,"terminal_files")){TerminalFiles(argv[1],argv[2],argv[3],false);TerminalFiles(argv[1],argv[2],argv[3],true);}
         else if(!strcmp(only,"terminal_copy")){TerminalCopy(argv[1],argv[2],argv[3],false);TerminalCopy(argv[1],argv[2],argv[3],true);}
         else if(!strcmp(only,"terminal_read")){TerminalRead(argv[1],argv[2],argv[3],false);TerminalRead(argv[1],argv[2],argv[3],true);}
@@ -2089,6 +2192,7 @@ int main(int argc,char** argv) {
         if(!strcmp(only,"tmapcorpus")){TilemapCorpus(argv[1],argv[2],argv[3],false);TilemapCorpus(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"animcorpus")){AnimCorpus(argv[1],argv[2],argv[3],false);AnimCorpus(argv[1],argv[2],argv[3],true);}
         return 0;}
+    TerminalTools(argv[1],argv[2],argv[3],false);TerminalTools(argv[1],argv[2],argv[3],true);
     TerminalComplete(argv[1],argv[2],argv[3],false);TerminalComplete(argv[1],argv[2],argv[3],true);
     TerminalFiles(argv[1],argv[2],argv[3],false);TerminalFiles(argv[1],argv[2],argv[3],true);
     TerminalCopy(argv[1],argv[2],argv[3],false);TerminalCopy(argv[1],argv[2],argv[3],true);

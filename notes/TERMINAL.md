@@ -21,8 +21,9 @@ folder, selection and filter. Its state lasts for the current browser session.
 The commands are `help`, `pwd`, `cd [directory]`, `ls [-al] [--] [directory]`,
 `stat path`, `cat path`, `more path`, `head path`, `hexdump path`, `clear`,
 `history`, `modules`, `mkdir [--] directory`, `rmdir [--] directory`,
-`cp [--] source destination`, `mv [--] source destination`, `rm [--] file`
-and `touch [--] file`. Commands accept a path word with quotes and backslash
+`cp [--] source destination`, `mv [--] source destination`, `rm [--] file`,
+`touch [--] file`, `edit [--] [file]`, `open [--] path`, `run [--] application`,
+`find [--] [text]` and `grep [--] [text]`. Commands accept a path word with quotes and backslash
 escapes; `ls` additionally accepts `-a`, `-l`, `-al`/`-la` and `--` (end of
 options). Up to five words fit within the forty-byte input limit. Unsupported
 options, composition and excess arguments are rejected before directory I/O.
@@ -84,9 +85,50 @@ prompt; success is silent and errors are localized. The shared append writer's
 zero-byte write implements `touch`, checks write/close failures, and uses an
 independent handle so the editor's pending changes remain intact.
 
-`stat` reports file/directory type, byte size and the FAT modification timestamp
-(the mounted root has no timestamp). `cat` and `more` stream text in 64-byte
-chunks, wrap at the console width, expand tabs to four-character stops, and
+`stat` opens the same full file-info page as FILE > INFO: type, size, timestamps,
+text counts and cartridge metadata where available. B returns to the terminal;
+A and the menu's OPEN AS use the existing browser actions. The SD root has a
+synthetic folder entry without timestamps.
+
+`edit` returns to the current document; `edit file` opens an existing regular
+file directly in the text editor, including files that normally use viewers.
+`open file` uses the browser's normal type detection (text, binary and asset
+viewers, or Game Boy applications). Closing a viewer returns to the terminal.
+`open directory` navigates the browser to that folder. File replacement checks
+for unsaved editor changes at the time of loading; cancelling returns to the
+terminal with the document intact.
+
+`run application` launches a `.gb` or `.gbc` through the normal cartridge loader,
+including its swap/save and large-document checks. Other file types are refused.
+A failed launch returns to the terminal. These are Game Boy applications; OS
+feature modules have their own host contexts and are not generic executables.
+
+`find [text]` opens the browser's filename-search panel in the terminal cwd,
+prefilled when text is supplied. Its directory filter, recursive/all-files
+search and result navigation remain available. It returns to the browser.
+`grep [text]` returns to the current editor document and opens its Find panel,
+searching the live buffer, including unsaved changes. Optional text seeds the
+find field without replacing it with the editor selection. Without text it
+uses the usual editor Find behavior. Search, replace and replace-all behave
+as in the editor; a large document is searched in its current window. These
+commands use the existing literal, case-insensitive matching, without shell
+wildcards or regular expressions. Quote text containing spaces. Completion
+works for command names and file paths; search text is left untouched.
+
+All six adapters require `TERMINAL_TOOLS_HOST`. `TERMCMD` records the command
+once, then the host runs `TERMTOOL.MOD` (ID 28), which checks exact paths through
+the raw directory iterator and prepares the browser/editor request. It returns
+before any viewer, info, search or application runs. Search text is staged in
+the existing search scratch blocks; no new persistent working buffer is used.
+The browser/search/editor companion modules must be installed from the same
+build for their seeded search modes. The host follows existing browser actions
+and preserves terminal scrollback when returning from a viewer or info page.
+Editing, browser navigation and editor Find transfer focus to the requested
+interface. Viewers and file info
+share their transient scratch row to keep viewer/menu handoffs within the
+1 KB host stack.
+
+`cat` and `more` stream text in 64-byte chunks, wrap at the console width, expand tabs to four-character stops, and
 accept CRLF, LF and CR line endings. Control/non-ASCII bytes display as `?`.
 `head` emits the first ten logical lines; a long logical line can wrap across
 several display rows. `hexdump` shows 32-bit offsets, four raw bytes and their
@@ -121,7 +163,7 @@ runs while a module owns page 13. Read commands open the exact file before
 directory iteration. Both return before another module loads. The foreground
 iterator borrows the browser's DIR, preserving document/file handles; it closes
 on EOF, error, cancellation and loader failure. Directory calls must not overlap
-browser listings or another iterator. All four terminal modules share the same
+browser listings or another iterator. All five terminal modules share the same
 three PSRAM blocks. No module calls another module.
 
 Tab or EDIT > COMPLETE completes the command or its path argument. Completion
@@ -164,8 +206,8 @@ The terminal reserves PSRAM `$3a05-$3a07`: one block for cwd, browser return
 path, input and history, then two for output. It does not borrow document, sort or module scratch storage.
 Non-ASCII output currently displays as `?`; filesystem names retain their bytes.
 
-Tool dispatch, recursive copying, file moving/deletion, scripts and Git remain
-future milestones. Command modules never invoke another module directly.
+Tool handoffs and basic file/folder CRUD are implemented. Writable streams,
+recursive copying, build adapters, scripts and Git remain future milestones. Command modules never invoke another module directly.
 
 The useful first target is a foreground shell, streaming file commands, command
 adapters for modules and a deliberately bounded Git-compatible implementation.
@@ -183,6 +225,10 @@ large-file editor's model-based edits and saves after this placement change.
 Native regressions: `bash tests/run_terminal.sh`,
 `bash tests/run_terminal_read.sh` and `bash tests/run_terminal_complete.sh`.
 Emulator coverage:
+`FATPAK_ONLY=terminal_tools bash tests/run_browser_menu.sh` covers edit/open/run,
+full info, browser/editor search, unsaved changes and stack bounds on DMG/CGB.
+`FATPAK_ONLY=file_api bash tests/run_browser_menu.sh` checks the shared path and
+file-language helpers as well as filesystem operations.
 `FATPAK_ONLY=terminal_complete bash tests/run_browser_menu.sh` covers completion,
 the gamepad Edit menu, module discovery and Ctrl+C on DMG/CGB. Also run
 `FATPAK_ONLY=terminal_read bash tests/run_browser_menu.sh` (DMG/CGB file commands,
@@ -599,7 +645,8 @@ cooperative cancellation before any irreversible publication step.
    directory iteration, single-directory `mkdir/rmdir`, no-overwrite single-file
    `cp`, file/directory `mv`, permanent single-file `rm` and `touch` are implemented.
    Next: writable streaming handles, safe writes, recursive copying,
-   build/assembler adapters and clear exit statuses.
+   build/assembler adapters and clear exit statuses. Existing editor/viewer,
+   application, info and search adapters are implemented.
    Keep existing menu/module callers working.
 3. **Batch composition.** Redirection, short-circuit sequences, scripts, then
    bounded spooled pipes. Test cancellation, full cards, incomplete output,

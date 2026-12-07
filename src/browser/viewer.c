@@ -203,7 +203,9 @@ static unsigned char ViewMap(MapContext* m) {
 // Start in a viewer (VIEW_MENU): BrowserMenu (MENU_VIEWER, MENU_MAP), and the view again where it was;
 // a map still on screen (only the menu's boxes covered it) isn't drawn again, the map's REBUILD builds it
 unsigned char ShowFileView(char* path, const FileEntry* entry, unsigned char mode, BrowseContext* c) {
-  char line[FS_NAME_SIZE];
+  // FILEINFO and viewers use this scratch row only while drawing/loading.
+  // Keep it off the browser's deep stack.
+  extern char file_info_line[FS_NAME_SIZE];
   ViewContext v;
   MapContext m;
   unsigned char result, kind = mode == VIEW_TILES ? KIND_TILES : mode == VIEW_SHEET ? KIND_CSV : mode ? KIND_HEX : ViewKind(entry->name),
@@ -232,8 +234,8 @@ unsigned char ShowFileView(char* path, const FileEntry* entry, unsigned char mod
         SetFont(font);
         render_text = font == FONT_FIXED; // hex and csv: styled rows (dim bytes, separators, row numbers)
         ViewBegin();
-        *ToLatin1(line, entry->name, FS_NAME_SIZE - 1) = 0;
-        DrawRow(HEADER_LINE, 1, line);
+        *ToLatin1(file_info_line, entry->name, FS_NAME_SIZE - 1) = 0;
+        DrawRow(HEADER_LINE, 1, file_info_line);
       }
       module_context = &v;
       if (kind == KIND_MAP) {
@@ -250,8 +252,8 @@ unsigned char ShowFileView(char* path, const FileEntry* entry, unsigned char mod
         module_dir = path;
         v.name = slash + 1;
         v.dir = path;
-        ViewerPath(line, kind);
-        result = RunModule(line, MODULE_CSVVIEW + kind - KIND_CSV);
+        ViewerPath(file_info_line, kind);
+        result = RunModule(file_info_line, MODULE_CSVVIEW + kind - KIND_CSV);
         module_dir = 0;
         *slash = '/';
       }

@@ -128,6 +128,7 @@ static void Complete(void) {
   }
   else {
     action = Command(command_word);
+    if (action == TERMINAL_FIND || action == TERMINAL_GREP) return; // query text, not a path
     if (!PathOptions(command_word) && action != COMMAND_CD && (action < TERMINAL_LIST || action > TERMINAL_HEX)) {
       Message(S_TERMINAL_NO_MATCH); return;
     }

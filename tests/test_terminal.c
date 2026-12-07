@@ -10,8 +10,11 @@
 #define ModuleMain CommandMain
 #include "../modules/termcmd.c"
 #undef ModuleMain
+#define ModuleMain ToolMain
+#include "../modules/termtool.c"
+#undef ModuleMain
 
-static unsigned char memory[3][512];
+static unsigned char memory[5][512];
 static char screen[20][WIDTH + 1];
 static unsigned char caret_row, caret_column, selections[20][2];
 static char clipboard[128];
@@ -39,6 +42,8 @@ void ModText(unsigned char row, unsigned char col, const char* text) {
   strcpy(screen[row], text);
 }
 void psram_select(unsigned int block) {
+  if (block == FIND_BLOCK) { psram_window=memory[3]; return; }
+  if (block == SORT_META) { psram_window=memory[4]; return; }
   assert(block >= TERMINAL_BLOCK && block < TERMINAL_BLOCK + 3);
   psram_window = memory[block - TERMINAL_BLOCK];
 }
@@ -51,18 +56,30 @@ unsigned char ModEntry(unsigned int index, void* entry) {
   return 1;
 }
 static unsigned char directory_index, directory_error, directory_closes;
-static const char* directory_names[] = {"Folder", "Browser", "Document", "Documentary", "Child", "Nested", "Space name", "regular", ""};
+static const char* directory_names[] = {"Folder", "Browser", "Document", "Documentary", "Child", "Nested", "Space name", "regular", "game.gb", ""};
 unsigned char ModDirectory(unsigned char mode, const char* path, void* entry) {
   (void)path;
   if (mode == FS_DIR_CLOSE) ++directory_closes;
   if (mode + 1 == directory_error) return 1;
   if (mode == FS_DIR_OPEN) directory_index = 0;
-  if (mode == FS_DIR_NEXT) { FileEntry* e = entry; strcpy(e->name,directory_names[directory_index++]); e->dir=strcmp(e->name,"regular") != 0; }
+  if (mode == FS_DIR_NEXT) { FileEntry* e = entry; strcpy(e->name,directory_names[directory_index++]); e->dir=strcmp(e->name,"regular") && strcmp(e->name,"game.gb"); }
   return 0;
 }
 static unsigned char Run(const char* text) {
   strcpy(state.input.text, text);
   return Execute();
+}
+static unsigned char ToolRun(TerminalCommandContext* request, const char* text) {
+  request->command=TERMINAL_EXECUTE;
+  c->terminal &= ~(TERMINAL_RETURN | TERMINAL_RESUME); // the prompt clears transient handoff bits
+  FieldSet(&state.input,text,strlen(text));Save(0);
+  unsigned char action=CommandMain(request);
+  assert(action>=TERMINAL_OPEN && action<=TERMINAL_GREP);
+  Save(1);unsigned char histories=state.histories;
+  action=ToolMain(request);Save(1);
+  assert(state.histories==histories);
+  assert(!state.input.length && !state.input.text[0]);
+  return action;
 }
 int main(void) {
   char *command, *arg;
@@ -104,7 +121,10 @@ int main(void) {
   Run("clear"); assert(!state.count);
   assert(Run("ls") == TERMINAL_LIST && !*c->path);
   assert(Run("cat /missing") == TERMINAL_CAT && !strcmp(c->path, "/missing"));
-  assert(Run("stat /Folder") == TERMINAL_STAT && !strcmp(c->path, "/Folder"));
+  assert(!Run("edit") && !Run("open /Folder") && !Run("run game.gb") && !Run("find needle") && !Run("grep needle"));
+  assert(!Run("stat /Folder")); // UI adapters require the new host capability.
+  c->terminal |= TERMINAL_TOOLS_HOST;
+  assert(Run("stat /Folder") == TERMINAL_INFO);
   assert(Run("ls -a -l -- /Folder") == TERMINAL_LIST && state.options == 3 && !strcmp(c->path,"/Folder"));
   assert(Run("ls -la /Folder") == TERMINAL_LIST && state.options == 3);
   assert(!Run("ls -z /Folder"));
@@ -242,6 +262,27 @@ int main(void) {
     assert(state.histories==histories && state.count==count);
     request.error=1;assert(CommandMain(&request)==0);Save(1);
     assert(state.histories==histories && state.count==(count<LINES ? count+1 : LINES));
+  }
+  { TerminalCommandContext request = {0};request.browser=c;
+    c->terminal=TERMINAL_TOOLS_HOST|1;
+    strcpy(state.cwd,"/Folder");strcpy(state.browser,"/Browser/Child");
+    assert(ToolRun(&request,"edit")==BROWSE_EDITOR && !strcmp(c->path,"/Browser/Child"));
+    assert(!ToolRun(&request,"edit ''"));
+    assert(ToolRun(&request,"edit regular")==BROWSE_OPEN && c->view==VIEW_TEXT && !strcmp(c->path,"/Folder/regular"));
+    assert(c->length==7 && !strcmp(c->entry->name,"regular") && !strcmp(c->find,"regular"));
+    assert(ToolRun(&request,"open /Folder")==BROWSE_TERMINAL && !strcmp(c->path,"/Folder") && c->length==7);
+    assert(!ToolRun(&request,"open missing"));
+    assert(ToolRun(&request,"open regular")==BROWSE_OPEN && c->view==VIEW_AUTO);
+    assert(ToolRun(&request,"stat regular")==BROWSE_INFO && !c->entry->dir);
+    assert(ToolRun(&request,"stat /")==BROWSE_INFO && c->entry->dir && !strcmp(c->entry->name,"/"));
+    assert(!ToolRun(&request,"stat missing"));
+    assert(ToolRun(&request,"run game.gb")==BROWSE_OPEN && c->view==VIEW_AUTO);
+    assert(ToolRun(&request,"run GAME.GB")==BROWSE_OPEN);
+    assert(!ToolRun(&request,"run regular") && !ToolRun(&request,"edit Folder"));
+    assert(ToolRun(&request,"grep needle")==BROWSE_GREP && c->view==FIND_SEEDED && !strcmp((char*)memory[3]+1,"needle"));
+    assert(ToolRun(&request,"grep")==BROWSE_GREP && c->view==FIND_SEARCH && !strcmp((char*)memory[3]+1,"needle"));
+    assert(ToolRun(&request,"find 'Space name'")==BROWSE_TERMINAL && c->start==BROWSE_SEARCH && c->view==SEARCH_SEEDED);
+    assert(!strcmp(c->path,"/Folder") && !strcmp((char*)memory[4]+FILTER_TEXT,"Space name"));
   }
   puts("Terminal parser, paths, output bounds, inline prompt and PSRAM state passed");
 }

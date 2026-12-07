@@ -440,6 +440,7 @@ unsigned char ModuleMain(BrowseContext* context) {
   }
   Loading(0xFF);
   selected = ListFolder(0); // c->find (SEARCH.MOD's result), else back from a request: the same place
+  if (start == BROWSE_SEARCH && !result) return Find(c->view);
   if (selected >= count) selected = count ? count - 1 : 0;
   while (1) {
     if (result) {

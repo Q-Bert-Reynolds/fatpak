@@ -1,6 +1,8 @@
 // Command dispatch after TERMINAL has returned and its page is restored.
 #include "browse.h"
 #include "terminal.h"
+#include "info.h"
+#include "viewer.h"
 #include "../modules/runtime.h"
 #include "../ui/text.h"
 #include "../editor/state.h"
@@ -9,59 +11,327 @@
 extern unsigned char tile_buffer[];
 extern unsigned char fs_AppendText(const char* path, const char* text, unsigned int n);
 extern unsigned char FileStat(const char* path, FileEntry* entry);
-// This orchestration runs only after the prompt returns, so page 13 is restored.
-static unsigned char Dispatch(TerminalCommandContext* request) {
-  unsigned char result;
-  BrowseContext* c = request->browser;
-  char* destination = request->destination;
-  for (;;) {
-    module_context = request; // RunModule clears this after each invocation.
-    result = RunModule(Str(S_TERMINAL_SHELL_PATH), MODULE_TERMCMD);
-    if (result) { ShowModuleError(result); return 0; }
-    result = module_status;
-    if ((unsigned char)(result - TERMINAL_MKDIR) > 5) return result;
-    request->command = result;
-    if (result == TERMINAL_COPY) result = FileCopy(c->path, destination);
-    else if (result == TERMINAL_MOVE) result = FileRename(c->path, destination);
-    // A zero-byte write marks the file modified, without changing its contents.
-    else if (result == TERMINAL_TOUCH) result = fs_AppendText(c->path, 0, 0);
-    else if (result == TERMINAL_MKDIR) result = f_mkdir(c->path);
-    else result = f_unlink(c->path);
-    request->error = result;
-  }
+// Inline assembly keeps these host adapters within the existing OS pages.
+// Layout assertions guard the offsets used below (the context is host-private).
+#include <stddef.h>
+typedef char BrowserEntryOffset[offsetof(BrowseContext, entry) == 258 ? 1 : -1];
+typedef char BrowserLengthOffset[offsetof(BrowseContext, length) == 270 ? 1 : -1];
+typedef char BrowserViewOffset[offsetof(BrowseContext, view) == 272 ? 1 : -1];
+typedef char BrowserSortedOffset[offsetof(BrowseContext, sorted) == 281 ? 1 : -1];
+typedef char BrowserResultOffset[offsetof(BrowseContext, result) == 274 ? 1 : -1];
+typedef char BrowserTerminalOffset[offsetof(BrowseContext, terminal) == 282 ? 1 : -1];
+typedef char RequestCommandOffset[offsetof(TerminalCommandContext, command) == 6 ? 1 : -1];
+typedef char RequestDestinationOffset[offsetof(TerminalCommandContext, destination) == 10 ? 1 : -1];
+typedef char RequestSize[sizeof(TerminalCommandContext) == 14 ? 1 : -1];
+
+// Run only with page 13 restored. RunModule clears module_context each time.
+static unsigned char Dispatch(TerminalCommandContext* request) __naked {
+  (void)request;
+  __asm
+    push de
+.loop:
+    pop de
+    push de
+    ld hl, _module_context
+    ld [hl], e
+    inc hl
+    ld [hl], d
+    ld de, S_TERMINAL_SHELL_PATH
+    call _Str
+    ld d, b
+    ld e, c
+    ld a, MODULE_TERMCMD
+    call _RunModule
+    or a, a
+    jr z, .status
+    call _ShowModuleError
+    xor a, a
+    jr .return
+.status:
+    ld a, [_module_status]
+    cp a, TERMINAL_MKDIR
+    jr c, .return
+    cp a, TERMINAL_OPEN
+    jr nc, .return
+    pop de
+    push de
+    ld hl, 6
+    add hl, de
+    ld [hl], a
+    push af
+    ld hl, 10
+    add hl, de
+    ld c, [hl]
+    inc hl
+    ld b, [hl]
+    ld a, [de]
+    ld l, a
+    inc de
+    ld a, [de]
+    ld d, a
+    ld e, l
+    pop af
+    cp a, TERMINAL_COPY
+    jr nz, .move
+    call _FileCopy
+    jr .done
+.move:
+    cp a, TERMINAL_MOVE
+    jr nz, .touch
+    call _FileRename
+    jr .done
+.touch:
+    cp a, TERMINAL_TOUCH
+    jr nz, .mkdir
+    // A zero-byte append updates the timestamp without changing file contents.
+    ld bc, 0
+    push bc
+    call _fs_AppendText
+    jr .done
+.mkdir:
+    cp a, TERMINAL_MKDIR
+    jr nz, .unlink
+    call _f_mkdir
+    jr .done
+.unlink:
+    call _f_unlink
+.done:
+    pop de
+    push de
+    ld hl, 7
+    add hl, de
+    ld [hl], a
+    jr .loop
+.return:
+    pop de
+    ret
+  __endasm;
 }
-// TERMCMD writes only PSRAM output and never draws rows or runs a pager. Borrow
-// the console's first 128 text-cache bytes for the destination; the UI redraws
-// all rows on return. This keeps FatFs's deepest allocation path off the stack.
-// One-page helpers leave this WRAMX cache alone while loading/restoring pages.
-static unsigned char Shell(TerminalCommandContext* request) {
-  request->destination = (char*)tile_buffer;
-  request->document_name = file_name;
-  return Dispatch(request);
+
+static unsigned char Tools(TerminalCommandContext* request) __naked {
+  (void)request;
+  __asm
+    push de
+    ld hl, _module_context
+    ld [hl], e
+    inc hl
+    ld [hl], d
+    ld de, S_TERMINAL_TOOL_PATH
+    call _Str
+    ld d, b
+    ld e, c
+    ld a, MODULE_TERMTOOL
+    call _RunModule
+    or a, a
+    jr z, .status
+    call _ShowModuleError
+    xor a, a
+    jr .return
+.status:
+    ld a, [_module_status]
+    cp a, BROWSE_INFO
+    jr nz, .return
+    pop hl
+    push hl
+    ld e, [hl]
+    inc hl
+    ld d, [hl]
+    push de
+    ld hl, 258
+    add hl, de
+    ld c, [hl]
+    inc hl
+    ld b, [hl]
+    push de
+    call _ShowFileInfo
+    pop de
+    cp a, ACTION_OPEN
+    jr nc, .open
+    xor a, a
+    jr .return
+.open:
+    push af
+    ld hl, 282
+    add hl, de
+    ld a, [hl]
+    and a, 255 - TERMINAL_RETURN - TERMINAL_RESUME
+    ld [hl], a
+    dec hl
+    ld [hl], 0
+    ld hl, 258
+    add hl, de
+    ld c, [hl]
+    inc hl
+    ld b, [hl]
+    ld a, [bc]
+    cp a, '/'
+    ld a, BROWSE_ACT
+    jr nz, .start
+    ld a, BROWSE_LIST
+.start:
+    ld hl, 271
+    add hl, de
+    ld [hl+], a
+    pop af
+    sub a, ACTION_OPEN
+    ld [hl], a
+    dec hl
+    dec hl
+    ld a, [hl]
+    ld l, a
+    ld h, 0
+    add hl, de
+    ld [hl], 0
+    ld a, BROWSE_TERMINAL
+.return:
+    pop de
+    ret
+  __endasm;
 }
-void TerminalCommand(void* browser, unsigned char command) {
-  BrowseContext* c = browser;
-  TerminalCommandContext request;
-  unsigned char result, opened = 0;
-  request.browser = c;
-  request.command = command;
-  request.error = 0;
-  if (command == TERMINAL_EXECUTE) {
-    c->terminal |= TERMINAL_WRITES | TERMINAL_COPY_HOST | TERMINAL_FILES_HOST;
-    request.document_dir = file_dir;
-    command = request.command = Shell(&request);
-    if (!command) return;
-  }
-  if (command == TERMINAL_STAT) request.error = FileStat(c->path, c->entry);
-  else if (command >= TERMINAL_CAT && command <= TERMINAL_HEX) {
-    request.error = FileViewOpen(c->path);
-    if (!request.error) { opened = 1; request.size = view_size; }
-  }
-  c->result = 0;
-  module_context = &request;
-  result = RunModule(Str(command == TERMINAL_COMPLETE ? S_TERMINAL_EDIT_PATH : S_TERMINAL_READ_PATH),
-    command == TERMINAL_COMPLETE ? MODULE_TERMEDIT : MODULE_TERMREAD);
-  if (opened) FileViewClose();
-  if (command == TERMINAL_LIST) FileDirectory(FS_DIR_CLOSE, 0, 0);
-  if (result) ShowModuleError(result);
+
+// DE = browser, A = command. A host-owned 14-byte request and one open-handle
+// flag stay on the stack; the 128-byte destination uses the console text cache.
+unsigned char TerminalCommand(void* browser, unsigned char command) __naked {
+  (void)browser; (void)command;
+  __asm
+    add sp, -16
+    ld hl, sp+0
+    ld [hl], e
+    inc hl
+    ld [hl], d
+    ld hl, sp+6
+    ld [hl+], a
+    ld [hl], 0
+    ld hl, sp+14
+    ld [hl], 0
+    cp a, TERMINAL_EXECUTE
+    jr nz, .command
+    ld hl, 282
+    add hl, de
+    ld a, [hl]
+    or a, TERMINAL_WRITES | TERMINAL_COPY_HOST | TERMINAL_FILES_HOST | TERMINAL_TOOLS_HOST
+    ld [hl], a
+    ld hl, sp+8
+    ld a, LOW(_file_dir)
+    ld [hl+], a
+    ld a, HIGH(_file_dir)
+    ld [hl+], a
+    ld a, LOW(tile_buffer)
+    ld [hl+], a
+    ld a, HIGH(tile_buffer)
+    ld [hl+], a
+    ld a, LOW(_file_name)
+    ld [hl+], a
+    ld [hl], HIGH(_file_name)
+    ld hl, sp+0
+    ld d, h
+    ld e, l
+    call _Dispatch
+    or a, a
+    jp z, .return
+    ld hl, sp+6
+    ld [hl], a
+.command:
+    cp a, TERMINAL_OPEN
+    jr c, .reader
+    ld hl, sp+0
+    ld d, h
+    ld e, l
+    call _Tools
+    jp .return
+.reader:
+    cp a, TERMINAL_STAT
+    jr nz, .file
+    ld hl, sp+0
+    ld e, [hl]
+    inc hl
+    ld d, [hl]
+    ld hl, 258
+    add hl, de
+    ld c, [hl]
+    inc hl
+    ld b, [hl]
+    call _FileStat
+    ld hl, sp+7
+    ld [hl], a
+    jr .run
+.file:
+    sub a, TERMINAL_CAT
+    cp a, TERMINAL_HEX - TERMINAL_CAT + 1
+    jr nc, .run
+    ld hl, sp+0
+    ld e, [hl]
+    inc hl
+    ld d, [hl]
+    call _FileViewOpen
+    ld hl, sp+7
+    ld [hl], a
+    or a, a
+    jr nz, .run
+    ld hl, sp+14
+    inc [hl]
+    ld hl, sp+2
+    ld d, h
+    ld e, l
+    ld hl, _view_size
+    ld b, 4
+.size:
+    ld a, [hl+]
+    ld [de], a
+    inc de
+    dec b
+    jr nz, .size
+.run:
+    ld hl, sp+0
+    ld c, [hl]
+    inc hl
+    ld b, [hl]
+    ld hl, 274
+    add hl, bc
+    ld [hl], 0
+    ld hl, sp+0
+    ld a, l
+    ld [_module_context], a
+    ld a, h
+    ld [_module_context + 1], a
+    ld hl, sp+6
+    ld a, [hl]
+    cp a, TERMINAL_COMPLETE
+    ld de, S_TERMINAL_READ_PATH
+    jr nz, .path
+    ld de, S_TERMINAL_EDIT_PATH
+.path:
+    call _Str
+    ld d, b
+    ld e, c
+    ld hl, sp+6
+    ld a, [hl]
+    cp a, TERMINAL_COMPLETE
+    ld a, MODULE_TERMREAD
+    jr nz, .module
+    ld a, MODULE_TERMEDIT
+.module:
+    call _RunModule
+    push af
+    ld hl, sp+16
+    ld a, [hl]
+    or a, a
+    call nz, _FileViewClose
+    ld hl, sp+8
+    ld a, [hl]
+    cp a, TERMINAL_LIST
+    jr nz, .closed
+    ld de, 0
+    push de
+    ld a, FS_DIR_CLOSE
+    call _FileDirectory
+.closed:
+    pop af
+    or a, a
+    call nz, _ShowModuleError
+    xor a, a
+.return:
+    add sp, 16
+    ret
+  __endasm;
 }

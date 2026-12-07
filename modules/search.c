@@ -250,7 +250,13 @@ unsigned char ModuleMain(BrowseContext* context) {
   Window(SORT_META);
   folders = ((unsigned int*)WINDOW)[1];
   key = c->view;
-  if (key) {
+  if (key == SEARCH_SEEDED) {
+    FieldSet(&field, (const char*)WINDOW + FILTER_TEXT, FILTER_MAX);
+    field.length = field.caret = field.anchor = 0;
+    while (field.text[field.length]) ++field.length;
+    field.caret = field.anchor = field.length;
+  }
+  else if (key) {
     FieldSet(&field, (const char*)&key, 1);
     field.anchor = 1; // (typed: the cursor after it, nothing selected)
   }

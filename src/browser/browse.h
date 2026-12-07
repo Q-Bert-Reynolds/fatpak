@@ -42,6 +42,12 @@ typedef struct {
 #define BROWSE_RENAME 2 // and draw it above the on-screen keyboard for AskName, then BROWSE_RENAME
 #define BROWSE_START_MENU 3 // Start's menu (mode): MENU_BROWSER's after the list, a viewer's alone (no list)
 
+#define BROWSE_SEARCH 4 // start: prepare the list, then open SEARCH.MOD (view: seed flag)
+#define BROWSE_EDITOR 7 // terminal: return to the existing editor
+#define BROWSE_GREP 8 // terminal: return to the editor and open its seeded Find panel
+#define BROWSE_INFO 9 // terminal: full file info (host adapter)
+#define SEARCH_SEEDED 0xFF // view: search text at SORT_META + FILTER_TEXT
+
 #define BROWSE_CLOSE  0 // the module's requests (its result): back to the text
 #define BROWSE_OPEN   1 // path is the selection's file (entry read), view how: a game, a viewer, the text
 #define BROWSE_MENU   2 // Start's menu chose result (path: the file it acts on, after length)

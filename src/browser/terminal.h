@@ -5,6 +5,8 @@
 #define TERMINAL_WRITES 4 // host advertises the directory-write request protocol
 #define TERMINAL_COPY_HOST 8 // host supplies the appended copy destination buffer
 #define TERMINAL_FILES_HOST 16 // mv/rm/touch, destination buffer and appended document filename
+#define TERMINAL_TOOLS_HOST 32 // host routes edit/open/run/stat/find/grep requests
+#define TERMINAL_RETURN 64 // a tool returns to this terminal session
 #define TERMINAL_SETTINGS 1 // console saved its session; host opens Settings
 #define TERMINAL_LIST 2
 #define TERMINAL_STAT 3
@@ -20,6 +22,12 @@
 #define TERMINAL_MOVE 18
 #define TERMINAL_REMOVE 19
 #define TERMINAL_TOUCH 20
+#define TERMINAL_OPEN 21
+#define TERMINAL_EDIT 22
+#define TERMINAL_RUN 23
+#define TERMINAL_INFO 24
+#define TERMINAL_FIND 25
+#define TERMINAL_GREP 26
 #define TERMINAL_NOT_DIRECTORY 0xFE
 #define TERMINAL_ALL 1
 #define TERMINAL_LONG 2
@@ -34,5 +42,5 @@ typedef struct {
   const char* document_name; // present only with TERMINAL_FILES_HOST
 } TerminalCommandContext;
 
-void TerminalCommand(void* browser, unsigned char command);
+unsigned char TerminalCommand(void* browser, unsigned char command);
 #endif

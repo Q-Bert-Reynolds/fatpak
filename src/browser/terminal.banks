@@ -1,4 +1,3 @@
 THUNKS: ROM0
 *: 6
-13: Dispatch
-7: Shell
+13: Dispatch Tools

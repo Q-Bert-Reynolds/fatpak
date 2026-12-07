@@ -363,3 +363,7 @@ TERMINAL_REMOVE_ERROR,row,Terminal permanent file removal failed,File removal fa
 TERMINAL_REMOVE_HELP,row,Terminal help documents permanent single file removal,rm [--] file: permanent delete,rm [--] archivo: borra siempre
 TERMINAL_TOUCH_DIRECTORY,row,Terminal touch refuses directories,touch accepts files only,touch solo acepta archivos
 TERMINAL_TOUCH_ERROR,row,Terminal file creation or timestamp update failed,File touch failed,Error al actualizar archivo
+TERMINAL_TOOL_PATH,row,Terminal application adapter,/GBCSYS/MODULES/TERMTOOL.MOD,/GBCSYS/MODULES/TERMTOOL.MOD
+TERMINAL_TOOL_DIRECTORY,row,Command requires a regular file,A file is required,Se requiere un archivo
+TERMINAL_TOOL_APPLICATION,row,Run accepts Game Boy applications,Use a .gb or .gbc application,Usa una aplicacion .gb o .gbc
+TERMINAL_HELP_TOOLS,row,Terminal help application and search commands,edit open run find grep,edit open run find grep

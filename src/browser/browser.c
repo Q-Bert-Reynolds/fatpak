@@ -8,6 +8,7 @@
 #include "../editor/editor.h"
 #include "../editor/document.h"
 #include "../editor/help.h"
+#include "../editor/find.h"
 #include "../editor/osk.h"
 #include "../editor/state.h"
 #include "../editor/settings.h"
@@ -37,7 +38,7 @@ static unsigned char RunBrowser(BrowseContext* c);
 static void ListLayout(void);
 
 // Settings may load modules; the console saves and returns before opening them.
-static void RunTerminal(BrowseContext* c) {
+static unsigned char RunTerminal(BrowseContext* c) {
   unsigned char result;
   c->result = 0;
   while (1) {
@@ -48,7 +49,8 @@ static void RunTerminal(BrowseContext* c) {
     result = RunModule(Str(S_TERMINAL_PATH), MODULE_TERMINAL);
     if (result) { ShowModuleError(result); break; }
     if (module_status >= TERMINAL_LIST) {
-      TerminalCommand(c, module_status);
+      result = TerminalCommand(c, module_status);
+      if (result) return result;
       c->terminal |= TERMINAL_RESUME; // resume: c->path is the command path; console kept the browser folder
       continue;
     }
@@ -57,6 +59,7 @@ static void RunTerminal(BrowseContext* c) {
     SettingsSaveSwap();
   }
   c->sorted &= SORTED_FILTER; // terminal listings changed FatFs directory marks
+  return BROWSE_TERMINAL;
 }
 
 // shows a string in the status bar until a key is pressed
@@ -187,7 +190,7 @@ static unsigned char RunBrowser(BrowseContext* c) {
 unsigned char Browse(void) {
   BrowseContext c;
   char clipboard[PATH_SIZE + FS_NAME_SIZE];
-  unsigned char result, request, old_bars, opened = 0, editor_font = font, editor_osk = osk_shown;
+  unsigned char result, request = BROWSE_CLOSE, old_bars, opened = 0, editor_font = font, editor_osk = osk_shown;
   clipboard[0] = 0;
   c.clipboard = clipboard;
   c.menu = c.terminal = 0;
@@ -201,8 +204,13 @@ unsigned char Browse(void) {
   if ((result = FileMount())) ShowError(result, S_SD_FAILED);
   else if (!FileSession(c.path, 0)) while (1) { // (no file open from now on: before the module's own, a load later)
     ListLayout();
-    request = RunBrowser(&c);
+    if ((c.terminal & TERMINAL_RETURN) && c.start != BROWSE_ACT) {
+      c.terminal &= ~TERMINAL_RETURN;
+      request = BROWSE_TERMINAL;
+    }
+    else request = RunBrowser(&c);
     c.start = BROWSE_LIST;
+    if (request == BROWSE_TERMINAL) request = RunTerminal(&c);
     if (request == BROWSE_OPEN) {
       if (!c.view && IsGame(entry.name)) LaunchGame(c.path); // returns if it doesn't launch
       else if ((result = ShowFileView(c.path, &entry, c.view, &c))) { // a viewer: back to the list after
@@ -212,14 +220,15 @@ unsigned char Browse(void) {
         }
       }
       else {
-        LoadDocument(c.path, c.length, &entry);
-        opened = 1;
-        break;
+        // The terminal can retain edits after the browser's initial discard prompt.
+        if (!(c.terminal & TERMINAL_TOOLS_HOST) || CanDiscard()) {
+          LoadDocument(c.path, c.length, &entry);
+          opened = 1;
+          break;
+        }
       }
     }
-    else if (request == BROWSE_TERMINAL) {
-      RunTerminal(&c);
-    }
+    else if (request == BROWSE_TERMINAL) {}
     else if (request == BROWSE_HELP) ShowBrowserHelp();
     else if (request == BROWSE_FIND) { // the find bar over the list: its filter, then the list again
       module_context = &c;
@@ -263,5 +272,6 @@ unsigned char Browse(void) {
   render_text = 1;
   osk_shown = editor_osk;
   SetRows();
+  if (request == BROWSE_GREP) Find(c.view);
   return opened;
 }

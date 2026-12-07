@@ -50,7 +50,7 @@ int main(void) {
   Reset("pw");Complete();assert(!strcmp(state.input.text,"pwd ") && !state.count);
   Reset("he");Complete();assert(!strcmp(state.input.text,"he") && state.count==3); // help/head/hexdump, no common extension
   Reset("h");Complete();assert(!strcmp(state.input.text,"h") && state.count==4); // also history
-  Reset("");Complete();assert(state.count==16 && pages==2 && !*state.input.text);
+  Reset("");Complete();assert(state.count==16 && pages==3 && !*state.input.text);
   Reset("modules ");Complete();assert(!strcmp(Last(),"no match") && !*listed);
   Reset("cat spa");names=files;dirs=folders;counts[0]=6;Complete();
   assert(!strcmp(state.input.text,"cat space\\ n") && !*listed && !state.count);
@@ -68,6 +68,13 @@ int main(void) {
   Reset("rm oth");names=files;dirs=folders;counts[0]=6;Complete();assert(!strcmp(state.input.text,"rm Other.txt "));
   Reset("touch oth");names=files;dirs=folders;counts[0]=6;Complete();assert(!strcmp(state.input.text,"touch Other.txt "));
   Reset("touch a b");Complete();assert(!strcmp(Last(),"syntax") && !*listed);
+  Reset("ed");Complete();assert(!strcmp(state.input.text,"edit "));
+  Reset("op");Complete();assert(!strcmp(state.input.text,"open "));
+  Reset("ru");Complete();assert(!strcmp(state.input.text,"run "));
+  Reset("edit oth");names=files;dirs=folders;counts[0]=6;Complete();assert(!strcmp(state.input.text,"edit Other.txt "));
+  Reset("open su");names=files;dirs=folders;counts[0]=6;Complete();assert(!strcmp(state.input.text,"open Sub\\ Dir/"));
+  Reset("grep oth");Complete();assert(!strcmp(state.input.text,"grep oth") && !*listed);
+  Reset("find su");Complete();assert(!strcmp(state.input.text,"find su") && !*listed);
   Reset("cp a b extra");Complete();assert(!strcmp(Last(),"syntax") && !*listed);
   Reset("cp -r su");Complete();assert(!strcmp(Last(),"syntax") && !*listed);
   Reset("rmdir su");names=files;dirs=folders;counts[0]=6;Complete();assert(!strcmp(state.input.text,"rmdir Sub\\ Dir/"));

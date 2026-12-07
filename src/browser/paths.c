@@ -17,19 +17,52 @@ void PutPath(char* dest, const char* path, unsigned char count) {
 }
 
 // dir + "/" + name with a 0, returns 0 if it doesn't fit in size bytes
-unsigned char JoinPath(char* dest, const char* dir, const char* name, unsigned char size) {
-  while (*dir) {
-    if (!--size) return 0;
-    *dest++ = *dir++;
-  }
-  if (!--size) return 0;
-  *dest++ = '/';
-  while (*name) {
-    if (!--size) return 0;
-    *dest++ = *name++;
-  }
-  *dest = 0;
-  return 1;
+// DE: destination, BC: directory; name and byte capacity are stack arguments.
+unsigned char JoinPath(char* dest, const char* dir, const char* name, unsigned char size) __naked {
+  (void)dest; (void)dir; (void)name; (void)size;
+  __asm
+    ld hl, sp+4
+    ld h, [hl]
+    ld l, 0
+.copy:
+    ld a, [bc]
+    or a, a
+    jr z, .end
+    dec h
+    jr z, .failed
+    ld [de], a
+    inc de
+    inc bc
+    jr .copy
+.end:
+    ld a, l
+    or a, a
+    jr nz, .done
+    dec h
+    jr z, .failed
+    ld a, '/'
+    ld [de], a
+    inc de
+    ld a, h
+    ld hl, sp+2
+    ld c, [hl]
+    inc hl
+    ld b, [hl]
+    ld h, a
+    ld l, 1
+    jr .copy
+.done:
+    xor a, a
+    ld [de], a
+    inc a
+    jr .return
+.failed:
+    xor a, a
+.return:
+    pop hl
+    add sp, 3
+    jp hl
+  __endasm;
 }
 
 // Keep Save pointed at the same document after moving it or an ancestor.
