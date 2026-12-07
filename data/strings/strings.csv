@@ -91,7 +91,7 @@ CLIPBOARD_EMPTY,bar,,Clipboard empty,Portapapeles vacío
 SELECT_FILE,bar,,Select file/folder,Elige archivo/carpeta
 PATH_TOO_LONG,bar,,Path is too long,Ruta demasiado larga
 LANGUAGE_MISSING,bar,/GBCSYS/LANG/xx.DAT couldn't be loaded,Language file missing,Falta el idioma
-BROWSER_HINT,bar,browser footer,<A>Open <SELECT>Info <START>Menu,<A>Abrir <SELECT>Info <START>Menú
+BROWSER_HINT,bar,browser footer,<A>Open <SELECT>Term <START>Menu,<A>Abrir <SELECT>Term <START>Menú
 INFO_HINT,bar,file info footer,<A>Open <B>Exit <START>Menu,<A>Abrir <B>Salir <START>Menú
 LOADING,box,busy boxes,Loading...,Cargando...
 DELETING,box,,Deleting...,Eliminando...
@@ -313,3 +313,5 @@ SEARCH_PATH,row,"SEARCH.MOD's path (src/browser/browser.c), the same in every la
 FIND_PATH,row,"FIND.MOD's path (src/editor/find.c: Str's buffer is resident), the same in every language",/GBCSYS/MODULES/FIND.MOD,/GBCSYS/MODULES/FIND.MOD
 BROWSER_PATH,row,"BROWSER.MOD's path (src/browser/browser.c: Str's buffer is resident), the same in every language",/GBCSYS/MODULES/BROWSER.MOD,/GBCSYS/MODULES/BROWSER.MOD
 NAME_PATH,row,"NAME.MOD's path (src/editor/name.c: Str's buffer is resident), the same in every language",/GBCSYS/MODULES/NAME.MOD,/GBCSYS/MODULES/NAME.MOD
+TERMINAL_PATH,row,TERMINAL.MOD path,/GBCSYS/MODULES/TERMINAL.MOD,/GBCSYS/MODULES/TERMINAL.MOD
+TERMINAL_PROMPT,row,Empty terminal command hint,command,comando

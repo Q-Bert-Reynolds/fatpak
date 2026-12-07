@@ -1,7 +1,7 @@
 // BROWSER.MOD: the file browser's list (src/browser/browse.h). Up, down, page up/down, home, end and the
 // mouse move; Enter, Right or A opens (a folder here, a file through the host); Left, Backspace or B goes up a
 // folder; Start (and Escape) is the menu (here: what needs the host goes back to it), Select and F1 are the
-// host's: INFO, help; a character typed is EDIT > FIND's (SEARCH.MOD's, the host's), whose filter is listed
+// host's: terminal, help; a character typed is EDIT > FIND's (SEARCH.MOD's, the host's), whose filter is listed
 // here until B. Paths start with / ("" is the root). Each row's kind is kept here: the screen's rows are
 // the list's only copy of the names. A viewer's Start runs it for the menu alone (BROWSE_START_MENU).
 #include "../build/modules/sdk.h"
@@ -537,14 +537,11 @@ unsigned char ModuleMain(BrowseContext* context) {
       selected = ListFolder(1); // back on the folder it came from
       drawn = LIST_ALL;
     }
-    else if (key == KEY_MENU || key == KEY_F1 || key == KEY_INFO) {
+    else if (key == KEY_INFO) return BROWSE_TERMINAL;
+    else if (key == KEY_MENU || key == KEY_F1) {
       c->entry->name[0] = 0;
       if (count && kind != KIND_UP && ListEntry(selected) == 0xFF) continue;
       if (key == KEY_F1) return BROWSE_HELP;
-      if (key == KEY_INFO) {
-        if (c->entry->name[0] && Join(c->entry->name, FS_NAME_SIZE + 1)) return BROWSE_INFO;
-        continue;
-      }
       c->mode = MENU_BROWSER;
       if (!(c->result = Menu())) {
         if (search) return Find(0);

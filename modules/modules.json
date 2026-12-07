@@ -23,6 +23,7 @@
     {"name": "SEARCH", "id": 20, "sources": ["search.c", "lib/field.c"]},
     {"name": "CSVVIEW", "id": 21, "sources": ["csvview.c", "lib/text.c"]},
     {"name": "ANIMVIEW", "id": 22, "sources": ["animview.c", "lib/text.c"]},
-    {"name": "TMAPVIEW", "id": 23, "sources": ["tmapview.c", "lib/text.c"]}
+    {"name": "TMAPVIEW", "id": 23, "sources": ["tmapview.c", "lib/text.c"]},
+    {"name": "TERMINAL", "id": 24, "sources": ["terminal.c", "lib/field.c"]}
   ]
 }

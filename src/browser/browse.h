@@ -28,6 +28,7 @@ typedef struct {
   unsigned char menu; // the line of Start's box it opens on (SETTINGS after its B)
   unsigned char sort; // SETTINGS > SORT's sort_mode (src/constants.h's SORT_*)
   unsigned char sorted; // the SORT_* key the module's order at SORT_ORDER is for, SORTED_*: kept between its runs
+  unsigned char terminal; // terminal session initialized (PSRAM), kept until Browse returns
 } BrowseContext;
 
 // BrowseContext.sorted: 0 at first (no filter, nothing sorted), and after PASTE, RENAME, DELETE (the filter kept)
@@ -44,7 +45,7 @@ typedef struct {
 #define BROWSE_CLOSE  0 // the module's requests (its result): back to the text
 #define BROWSE_OPEN   1 // path is the selection's file (entry read), view how: a game, a viewer, the text
 #define BROWSE_MENU   2 // Start's menu chose result (path: the file it acts on, after length)
-#define BROWSE_INFO   3 // Select (path: the selection's file)
+#define BROWSE_TERMINAL 3 // Select/Tab: switch to the terminal (folder path unchanged)
 #define BROWSE_HELP   4 // F1
 #define BROWSE_ERROR  5 // the card can't be read: result
 #define BROWSE_FIND   6 // EDIT > FIND or a character typed (view: it, else 0): SEARCH.MOD, the list unfiltered in

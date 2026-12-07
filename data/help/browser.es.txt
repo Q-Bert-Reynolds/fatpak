@@ -5,7 +5,7 @@ EXPLORADOR DE ARCHIVOS
 <BTN_B> / <BTN_LEFT> carpeta superior
 Esc volver al editor
 <BTN_START> menú del explorador
-<BTN_SELECT> / Tab info del archivo
+<BTN_SELECT> / Tab terminal
 .tiles: tiles; binario: hex
 
 ARCHIVO > ABRIR igual que <BTN_A>

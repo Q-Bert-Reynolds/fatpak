@@ -10,6 +10,32 @@ on DMG and CGB, with buttons/on-screen keyboard or a physical keyboard. It is
 an alternative interface to the same project and file services used by the
 browser/editor, not a requirement to build a UNIX kernel.
 
+## Starter implementation
+
+Select (or Tab on a keyboard) switches the browser to `TERMINAL.MOD` and back.
+File details remain under FILE > INFO. The terminal starts in the browser's
+folder but keeps its own cwd thereafter; returning preserves the browser's
+folder, selection and filter. Its state lasts for the current browser session.
+
+The starter commands are `help`, `pwd`, `cd [directory]`, `ls [directory]`,
+`clear` and `history`. Commands accept one optional word with quotes and
+backslash escapes; unsupported composition and excess arguments are rejected.
+`cd` without an argument goes to SD root. Paths are checked and cannot climb
+above root. `ls` uses the browser's directory service (including its hidden-file
+setting), lists at most twelve entries and reports that limit explicitly.
+It is not yet the raw iterator or streaming shell proposed below.
+
+The existing text field provides cursor movement and editing, with a forty-byte
+command limit. Up/Down recall four commands; Page Up/Page Down view sixteen
+wrapped output rows. Start switches pad focus between the command and the
+on-screen keyboard. Select/Tab returns to the browser with pending input intact.
+The terminal reserves PSRAM `$3a05-$3a07`: one block for cwd, input and history,
+then two for output. It does not borrow document, sort or module scratch storage.
+Non-ASCII output currently displays as `?`; filesystem names retain their bytes.
+
+Completion, a streaming pager, file inspection, tool dispatch, file mutations,
+scripts and Git remain future milestones. No command runs another module.
+
 The useful first target is a foreground shell, streaming file commands, command
 adapters for modules and a deliberately bounded Git-compatible implementation.
 Processes, virtual memory, users/permissions, background jobs and networking are

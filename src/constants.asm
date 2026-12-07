@@ -34,6 +34,9 @@ DEF FIND_TOP           EQU 1;ModGoto's flags: the match's row at the top, and se
 DEF FIND_QUIET         EQU 2
 DEF COLUMN_KEYS        EQU 1;column selection (src/editor/column.c): its columns in col_a and col_c
 DEF COLUMN_MOUSE       EQU %00010000;KB_MOD_ALT: a drag with Alt+Shift (src/keyboard/driver_mouse.asm): the anchor's and cursor's own columns
+;Terminal session: one state block, then sixteen 64-byte scrollback rows.
+;Owned only while Browse is active; independent of sort, document and module scratch.
+DEF TERMINAL_BLOCK     EQU $3A05;3 blocks, up to SORT_BLOCK
 DEF FIND_BLOCK         EQU $3A04;FIND.MOD's last search (offset 0) and replacement (offset 64), NUL-terminated Latin-1
 DEF THEME_LIST_BLOCK   EQU $3A80;the themes in /GBCSYS/THEMES for THEME.MOD: their count, then names from offset 16, 16 bytes each
 DEF THEME_LIST_MAX     EQU 31

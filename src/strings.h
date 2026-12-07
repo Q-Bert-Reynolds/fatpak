@@ -4,8 +4,8 @@
 // PutStr(dest, id) and Str(id) (src/strings.asm), ModString in modules; S_PART(id, n) is the
 // text after its nth {}, up to the next
 #define S_PART(id, n) ((id) | ((n) << 12))
-#define STR_COUNT 314
-#define STR_HASH 0x3491u
+#define STR_COUNT 316
+#define STR_HASH 0x59F3u
 #define LANGUAGES 2
 #define LANG_CODES "ENES" // 2 characters each: /GBCSYS/LANG/<code>.DAT
 #define S_MENU_FILE 0 // FILE
@@ -100,7 +100,7 @@
 #define S_SELECT_FILE 89 // Select file/folder
 #define S_PATH_TOO_LONG 90 // Path is too long
 #define S_LANGUAGE_MISSING 91 // Language file missing
-#define S_BROWSER_HINT 92 // <A>Open <SELECT>Info <START>Menu
+#define S_BROWSER_HINT 92 // <A>Open <SELECT>Term <START>Menu
 #define S_INFO_HINT 93 // <A>Open <B>Exit <START>Menu
 #define S_LOADING 94 // Loading...
 #define S_DELETING 95 // Deleting...
@@ -322,4 +322,6 @@
 #define S_FIND_PATH 311 // /GBCSYS/MODULES/FIND.MOD
 #define S_BROWSER_PATH 312 // /GBCSYS/MODULES/BROWSER.MOD
 #define S_NAME_PATH 313 // /GBCSYS/MODULES/NAME.MOD
+#define S_TERMINAL_PATH 314 // /GBCSYS/MODULES/TERMINAL.MOD
+#define S_TERMINAL_PROMPT 315 // command
 #endif

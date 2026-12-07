@@ -165,7 +165,7 @@ unsigned char Browse(void) {
   unsigned char result, request, old_bars, opened = 0, editor_font = font, editor_osk = osk_shown;
   clipboard[0] = 0;
   c.clipboard = clipboard;
-  c.menu = 0;
+  c.menu = c.terminal = 0;
   CopyName(c.path, file_dir);
   c.find[0] = 0;
   c.entry = &entry;
@@ -192,13 +192,17 @@ unsigned char Browse(void) {
         break;
       }
     }
+    else if (request == BROWSE_TERMINAL) {
+      module_context = &c;
+      if ((result = RunModule(Str(S_TERMINAL_PATH), MODULE_TERMINAL))) ShowModuleError(result);
+    }
     else if (request == BROWSE_HELP) ShowBrowserHelp();
     else if (request == BROWSE_FIND) { // the find bar over the list: its filter, then the list again
       module_context = &c;
       if ((result = RunModule(Str(S_SEARCH_PATH), MODULE_SEARCH))) ShowModuleError(result);
     }
-    else if (request == BROWSE_MENU || request == BROWSE_INFO) {
-      result = request == BROWSE_INFO ? ShowFileInfo(c.path, &entry, &c) : MenuAction(&c, c.result);
+    else if (request == BROWSE_MENU) {
+      result = MenuAction(&c, c.result);
       if (result == MENU_SETTINGS) { // its B: the menu again, on SETTINGS
         c.start = BROWSE_START_MENU;
         c.menu = 2;

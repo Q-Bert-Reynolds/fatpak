@@ -256,18 +256,39 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     Frames(core,600);
     for(unsigned i=0;i<32;++i) memory->Write(syms.at("stack_top")+i,0xA5);
     pad(Down_Key); // select Document.txt
-    Check(row(19).find(" \001Open \003Info \004Menu")==0,"browser footer shows button shortcuts");
-    // Select loads FILEINFO.MOD; wait for its page rather than a fixed delay.
-    core.KeyPressed(Select_Key);Frames(core,4);core.KeyReleased(Select_Key);
-    for(unsigned waited=0;row(0)!=" Type: Plain Text" && waited<300;++waited)Frames(core,1);
-    Frames(core,10);
-    Check(row(18).find("Document.txt")!=std::string::npos,"Select directly opens file info");
-    Check(row(19).find("Esc")==std::string::npos,"info footer has no keyboard shortcut hints");
+    Check(row(19).find(" \001Open \003Term \004Menu")==0,"browser footer shows button shortcuts");
+    pad(Select_Key);Frames(core,180);
+    Check(row(0)==" FatPak terminal","Select opens terminal");
+    key(0x4D);key(0x1D); // unfinished pw
+    pad(Select_Key);settle();
+    Check(row(19).find(" \001Open \003Term \004Menu")==0,"Select returns to browser");
+    pad(Select_Key);Frames(core,180);
+    Check(row(byte("_tb_rows")).find("pw")!=std::string::npos,"terminal retains pending input");
+    key(0x23);key(0x5A); // pwd, Enter
+    Check(row(3)==" /","pwd prints shell cwd");
+    auto command=[&](const std::string& text){
+        const unsigned char scans[]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,
+            0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};
+        for(char ch:text)key(ch==' '?0x29:ch=='/'?0x4A:ch=='.'?0x49:scans[ch-'a']);
+        key(0x5A);
+    };
+    command("cd gbcsys");Check(row(18)==" /gbcsys","terminal has its own cwd");
+    command("cd /..");Check(row(18)==" /gbcsys","failed root traversal retains cwd");
+    command("ls");
+    command("clear");Check(row(0).empty(),"clear resets output");
+    command("pwd");Check(row(1)==" /gbcsys","pwd uses terminal cwd");
+    pad(Select_Key);settle();
+    Check(row(18)==" /" && row(1)==" Document.txt","browser folder and entries survive terminal navigation");
+    pad(Select_Key);Frames(core,180);
+    Check(row(18)==" /gbcsys" && row(1)==" /gbcsys","cwd and output survive switching");
+
+    pad(Select_Key);settle();
+    auto info=[&](){menu();pad(A_Key);pad(Down_Key);pad(Down_Key);pad(A_Key);Frames(core,180);};
+    info();
+    Check(row(18).find("Document.txt")!=std::string::npos,"File > Info opens selected file details");
     Check(row(19).find(" \001Open \002Exit \004Menu")==0,"info footer: A, B and Start");
-    pad(B_Key);settle();Check(row(0)!=" Type: Plain Text" && row(19).find(" \001Open \003Info \004Menu")==0,"B leaves the info page");
-    core.KeyPressed(Select_Key);Frames(core,4);core.KeyReleased(Select_Key);
-    for(unsigned waited=0;row(0)!=" Type: Plain Text" && waited<300;++waited)Frames(core,1);
-    Frames(core,10);
+    pad(B_Key);settle();Check(row(0)!=" Type: Plain Text" && row(19).find(" \001Open \003Term \004Menu")==0,"B leaves the info page");
+    info();
     pad(Start_Key);Check(byte("_render_box_rows")==7 && Text(memory,syms.at("tile_buffer")+20*40)==" FILE",
         "the info page's Start: the standard menu");
     pad(Up_Key);Check(Text(memory,syms.at("tile_buffer")+20*40+80)==" CLOSE" && byte("_render_box_sel")==5,"the viewer menu's CLOSE");
@@ -443,12 +464,13 @@ static void GameProperties(const char* image,const char* symbols,const char* dat
     auto pad=[&](Gameboy_Keys key){core.KeyPressed(key);Frames(core,4);core.KeyReleased(key);Frames(core,70);};
     auto row=[&](unsigned n){std::string s;for(unsigned i=0;i<40;++i)s+=char(memory->Read(syms.at("tile_buffer")+n*40+i));
         while(!s.empty() && s.back()==' ')s.pop_back();return s;};
-    auto info=[&](){pad(Select_Key);Frames(core,120);};
+    auto info=[&](){pad(Start_Key);pad(A_Key);pad(Down_Key);pad(Down_Key);pad(A_Key);Frames(core,180);};
     auto close=[&](){pad(Start_Key);pad(Up_Key);pad(A_Key);Frames(core,60);}; // the viewer menu's CLOSE
     Frames(core,600);info();
     Check(row(0)==" Type: Folder" && row(1)==" Size: --","folder properties avoid misleading total size");
     close();pad(A_Key); // enter GBCSYS, select its parent row
-    pad(Select_Key);Check(row(18).find("GBCSYS")!=std::string::npos && row(0).find(" ..")==0,"Select ignores parent navigation row");
+    pad(Select_Key);Frames(core,180);Check(row(18).find("GBCSYS")!=std::string::npos && row(0).find("FatPak terminal")!=std::string::npos,"Select opens terminal on parent navigation row");
+    pad(Select_Key);Frames(core,180);
     pad(B_Key);pad(Down_Key);info();
     Check(row(18)==" Crystal.gbc" && row(0)==" Type: Game Boy ROM" && row(1)==" Size: 1.5KB","game properties filename, type and scaled size");
     Check(row(7)==" Title: CRYSTAL" && row(8)==" Platform: Color only" && row(9)==" Super GB: Yes","cartridge title and platform fields");
@@ -1523,7 +1545,7 @@ static void FileMenu(const char* image,const char* symbols,const char* data,bool
     pad(A_Key);
     select("Empty/");file(4);pad(Down_Key);pad(A_Key);Frames(core,60);
     Check(listed("Empty/")<0,"an empty folder is deleted");
-    select("Text.txt");pad(Select_Key);wait(" Type: Plain Text",0);
+    select("Text.txt");file(2);wait(" Type: Plain Text",0);
     pad(A_Key);Frames(core,120);
     Check(byte("_render_text")==1 && Text(memory,syms.at("_file_name"))=="Text.txt" && row(0)=="hi","A on the info page opens the file");
     printf("%s file menu OPEN AS, DELETE and info A passed\n",color?"CGB":"DMG");
@@ -1721,6 +1743,7 @@ static void FileSearch(const char* image,const char* symbols,const char* data,bo
 int main(int argc,char** argv) {
     Check(argc==4,"usage: test GBCOS.BIN GBCOS.sym EDITOR.DAT");
     if(const char* only=getenv("FATPAK_ONLY")){ // one test, both models (FATPAK_ONLY=csv)
+        if(!strcmp(only,"terminal")){UI(argv[1],argv[2],argv[3],false);UI(argv[1],argv[2],argv[3],true);GameProperties(argv[1],argv[2],argv[3],false);GameProperties(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"csv")){CsvView(argv[1],argv[2],argv[3],false);CsvView(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"corpus")){CsvCorpus(argv[1],argv[2],argv[3],false);}
         if(!strcmp(only,"anim")){AnimView(argv[1],argv[2],argv[3],false);AnimView(argv[1],argv[2],argv[3],true);}

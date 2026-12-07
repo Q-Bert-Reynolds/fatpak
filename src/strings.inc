@@ -313,4 +313,6 @@ DEF S_SEARCH_PATH EQU 310
 DEF S_FIND_PATH EQU 311
 DEF S_BROWSER_PATH EQU 312
 DEF S_NAME_PATH EQU 313
-DEF STR_HASH EQU $3491;a language file must have it (src/strings.asm's str_hash)
+DEF S_TERMINAL_PATH EQU 314
+DEF S_TERMINAL_PROMPT EQU 315
+DEF STR_HASH EQU $59F3;a language file must have it (src/strings.asm's str_hash)

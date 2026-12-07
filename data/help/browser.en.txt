@@ -5,7 +5,7 @@ FILE BROWSER
 <BTN_B> / <BTN_LEFT> parent folder
 Esc return to editor
 <BTN_START> browser menu
-<BTN_SELECT> / Tab file info
+<BTN_SELECT> / Tab terminal
 .tiles show tiles, binary hex
 
 FILE > OPEN same as <BTN_A>
