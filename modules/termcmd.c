@@ -14,11 +14,14 @@ unsigned char ModuleMain(TerminalCommandContext* request) {
   ModPanel(1 | PANEL_INLINE | PANEL_VIEW);
   // The host returns write results through a second invocation. Do not execute
   // the cleared input or add another history entry while reporting the result.
-  if (request->command == TERMINAL_MKDIR || request->command == TERMINAL_RMDIR || request->command == TERMINAL_COPY) {
+  if ((unsigned char)(request->command - TERMINAL_MKDIR) <= 5) {
     if (request->error) {
       ModString(line, request->error == TERMINAL_NOT_DIRECTORY ? S_TERMINAL_NOT_DIRECTORY :
         request->error == 8 /* FR_EXIST */ ? S_NAME_EXISTS :
-        request->command == TERMINAL_COPY ? S_TERMINAL_COPY_ERROR : S_TERMINAL_WRITE_ERROR);
+        request->command == TERMINAL_COPY ? S_TERMINAL_COPY_ERROR :
+        request->command == TERMINAL_MOVE ? S_TERMINAL_MOVE_ERROR :
+        request->command == TERMINAL_REMOVE ? S_TERMINAL_REMOVE_ERROR :
+        request->command == TERMINAL_TOUCH ? S_TERMINAL_TOUCH_ERROR : S_TERMINAL_WRITE_ERROR);
       Print(line);
     }
     action = 0;

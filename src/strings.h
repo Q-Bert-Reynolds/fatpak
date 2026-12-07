@@ -4,8 +4,8 @@
 // PutStr(dest, id) and Str(id) (src/strings.asm), ModString in modules; S_PART(id, n) is the
 // text after its nth {}, up to the next
 #define S_PART(id, n) ((id) | ((n) << 12))
-#define STR_COUNT 356
-#define STR_HASH 0xCC84u
+#define STR_COUNT 364
+#define STR_HASH 0xECDFu
 #define LANGUAGES 2
 #define LANG_CODES "ENES" // 2 characters each: /GBCSYS/LANG/<code>.DAT
 #define S_MENU_FILE 0 // FILE
@@ -326,7 +326,7 @@
 #define S_TERMINAL_FOOTER 315 // <SELECT>Keyboard <START>Menu
 #define S_TERMINAL_KEYS_FOOTER 316 // ↵Run ≡Menu
 #define S_TERMINAL_HELP_COMMANDS 317 // help pwd cd ls [-al] stat
-#define S_TERMINAL_HELP_MORE 318 // cat more head hexdump cp
+#define S_TERMINAL_HELP_MORE 318 // cat more head hexdump cp mv rm touch
 #define S_TERMINAL_HELP_WRITES 319 // clear history modules mkdir rmdir
 #define S_TERMINAL_HELP_MOVE 320 // Left/Right: move cursor
 #define S_TERMINAL_HELP_SELECT 321 // Shift+arrows: select
@@ -364,4 +364,12 @@
 #define S_TERMINAL_WRITE_PATH 353 // Use exact directory entry names
 #define S_TERMINAL_COPY_DIRECTORY 354 // cp accepts files only
 #define S_TERMINAL_COPY_ERROR 355 // File copy failed
+#define S_TERMINAL_REMOVE_DIRECTORY 356 // rm accepts files only
+#define S_TERMINAL_FILE_BUSY 357 // File or directory is in use
+#define S_TERMINAL_MOVE_INSIDE 358 // Cannot move into itself
+#define S_TERMINAL_MOVE_ERROR 359 // File move failed
+#define S_TERMINAL_REMOVE_ERROR 360 // File removal failed
+#define S_TERMINAL_REMOVE_HELP 361 // rm [--] file: permanent delete
+#define S_TERMINAL_TOUCH_DIRECTORY 362 // touch accepts files only
+#define S_TERMINAL_TOUCH_ERROR 363 // File touch failed
 #endif

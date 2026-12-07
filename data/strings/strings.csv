@@ -317,7 +317,7 @@ TERMINAL_PATH,row,TERMINAL.MOD path,/GBCSYS/MODULES/TERMINAL.MOD,/GBCSYS/MODULES
 TERMINAL_FOOTER,bar,Terminal pad shortcuts,<SELECT>Keyboard <START>Menu,<SELECT>Teclado <START>Menú
 TERMINAL_KEYS_FOOTER,bar,Terminal keyboard shortcuts,↵Run ≡Menu,↵Ejecutar ≡Menú
 TERMINAL_HELP_COMMANDS,row,Terminal help 11 consecutive lines,help pwd cd ls [-al] stat,help pwd cd ls [-al] stat
-TERMINAL_HELP_MORE,row,,cat more head hexdump cp,cat more head hexdump cp
+TERMINAL_HELP_MORE,row,,cat more head hexdump cp mv rm touch,cat more head hexdump cp mv rm touch
 TERMINAL_HELP_WRITES,row,,clear history modules mkdir rmdir,clear history modules mkdir rmdir
 TERMINAL_HELP_MOVE,row,,Left/Right: move cursor,Izq./Der.: mover cursor
 TERMINAL_HELP_SELECT,row,,Shift+arrows: select,Mayús+flechas: seleccionar
@@ -355,3 +355,11 @@ TERMINAL_WRITE_ERROR,row,Terminal directory mutation failed,Directory operation 
 TERMINAL_WRITE_PATH,row,Directory writes require real names without FAT aliases,Use exact directory entry names,Usa nombres exactos de entradas
 TERMINAL_COPY_DIRECTORY,row,Terminal cp currently accepts only files,cp accepts files only,cp solo acepta archivos
 TERMINAL_COPY_ERROR,row,Terminal file copy failed,File copy failed,Error al copiar archivo
+TERMINAL_REMOVE_DIRECTORY,row,Terminal rm refuses all directories,rm accepts files only,rm solo acepta archivos
+TERMINAL_FILE_BUSY,row,Terminal refuses changing an active file or folder,File or directory is in use,Archivo o carpeta en uso
+TERMINAL_MOVE_INSIDE,row,Terminal refuses moving into self or descendant,Cannot move into itself,No se puede mover dentro
+TERMINAL_MOVE_ERROR,row,Terminal move failed,File move failed,Error al mover archivo
+TERMINAL_REMOVE_ERROR,row,Terminal permanent file removal failed,File removal failed,Error al eliminar archivo
+TERMINAL_REMOVE_HELP,row,Terminal help documents permanent single file removal,rm [--] file: permanent delete,rm [--] archivo: borra siempre
+TERMINAL_TOUCH_DIRECTORY,row,Terminal touch refuses directories,touch accepts files only,touch solo acepta archivos
+TERMINAL_TOUCH_ERROR,row,Terminal file creation or timestamp update failed,File touch failed,Error al actualizar archivo

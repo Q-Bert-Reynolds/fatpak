@@ -73,6 +73,7 @@ int main(void) {
   c->counts = counts;
   FileEntry entry; c->entry = &entry;
   TerminalCommandContext copy_request = {0};char destination[PATH_SIZE];
+  copy_request.document_name = "regular";
   copy_request.destination = destination;shell_request = &copy_request;
   assert(sizeof(state) <= 512);
   strcpy(state.input.text, "cd 'Space name'");
@@ -138,6 +139,28 @@ int main(void) {
   assert(!Run("cp regular") && !Run("cp '' new") && !Run("cp regular ''"));
   assert(!Run("cp regular new extra") && !Run("cp -r Folder new") && !Run("cp regular -f"));
   assert(!Run("cp regular x;clear") && !Run("cp regular /../../x"));
+  assert(!Run("mv regular new") && !Run("rm regular") && !Run("touch new"));
+  c->terminal |= TERMINAL_FILES_HOST;
+  assert(Run("mv regular new") == TERMINAL_MOVE && !strcmp(c->path,"/Folder/regular") && !strcmp(destination,"/Folder/new"));
+  assert(Run("mv /Documentary /new") == TERMINAL_MOVE && !strcmp(c->path,"/Documentary"));
+  assert(Run("rm regular") == TERMINAL_REMOVE && !strcmp(c->path,"/Folder/regular"));
+  assert(Run("touch regular") == TERMINAL_TOUCH && !strcmp(c->path,"/Folder/regular"));
+  assert(Run("touch new") == TERMINAL_TOUCH && !strcmp(c->path,"/Folder/new"));
+  assert(Run("touch -- -new") == TERMINAL_TOUCH && !strcmp(c->path,"/Folder/-new"));
+  assert(Run("touch 'Space name/new'") == TERMINAL_TOUCH && !strcmp(c->path,"/Folder/Space name/new"));
+  assert(!Run("touch") && !Run("touch ''") && !Run("touch a b") && !Run("touch -c new"));
+  assert(!Run("touch /missing/new") && !Run("touch new.") && !Run("touch /Folder"));
+  assert(!Run("rm Folder") && !Run("rm missing") && !Run("rm -rf Folder"));
+  assert(!Run("mv /Documentary /Documentary") && !Run("mv /Child /child/Nested"));
+  assert(!Run("mv /Folder new") && !Run("mv /Browser new") && !Run("mv /Document new"));
+  assert(!Run("mv regular") && !Run("mv regular new extra") && !Run("mv -f regular new"));
+  assert(!Run("mv regular /missing/new") && !Run("mv regular new."));
+  document_dir="/Folder";
+  assert(!Run("rm regular") && !Run("touch REGULAR") && !Run("mv regular new"));
+  copy_request.document_name="unsaved";
+  assert(!Run("mv regular unsaved")); // The destination must not replace a named unsaved document.
+  assert(!Run("touch unsaved")); // A named, unsaved document may not exist on disk yet.
+  copy_request.document_name="regular";document_dir="/Document/Nested";
   assert(!Run("rmdir /regular"));
   strcpy(state.cwd,"/FOLDER~1");assert(!Run("rmdir /Child"));
   strcpy(state.cwd,"/Folder");
@@ -211,6 +234,14 @@ int main(void) {
     request.command=TERMINAL_COPY;request.error=8;
     assert(CommandMain(&request)==0);Save(1);
     assert(state.histories==histories && state.count==count+1);
+  }
+  for (unsigned char action=TERMINAL_MOVE;action<=TERMINAL_TOUCH;++action) {
+    TerminalCommandContext request = {0};request.browser=c;request.command=action;
+    unsigned char histories=state.histories,count=state.count;
+    assert(CommandMain(&request)==0);Save(1);
+    assert(state.histories==histories && state.count==count);
+    request.error=1;assert(CommandMain(&request)==0);Save(1);
+    assert(state.histories==histories && state.count==(count<LINES ? count+1 : LINES));
   }
   puts("Terminal parser, paths, output bounds, inline prompt and PSRAM state passed");
 }

@@ -12,13 +12,17 @@ static const TerminalCommandEntry commands[] = {
   {"ls", TERMINAL_LIST}, {"stat", TERMINAL_STAT}, {"cat", TERMINAL_CAT},
   {"more", TERMINAL_CAT}, {"head", TERMINAL_HEAD}, {"hexdump", TERMINAL_HEX},
   {"clear", COMMAND_CLEAR}, {"history", COMMAND_HISTORY}, {"modules", TERMINAL_MODULES},
-  {"mkdir", TERMINAL_MKDIR}, {"rmdir", TERMINAL_RMDIR}, {"cp", TERMINAL_COPY}
+  {"mkdir", TERMINAL_MKDIR}, {"rmdir", TERMINAL_RMDIR}, {"cp", TERMINAL_COPY},
+  {"mv", TERMINAL_MOVE}, {"rm", TERMINAL_REMOVE}, {"touch", TERMINAL_TOUCH}
 };
 static unsigned char DirectoryWrite(const char* name) {
   return Equal(name, "mkdir") || Equal(name, "rmdir");
 }
+static unsigned char PairCommand(const char* name) {
+  return Equal(name, "cp") || Equal(name, "mv");
+}
 static unsigned char PathOptions(const char* name) {
-  return DirectoryWrite(name) || Equal(name, "cp");
+  return DirectoryWrite(name) || PairCommand(name) || Equal(name, "rm") || Equal(name, "touch");
 }
 // Option spelling shared by parsing and completion. Zero means not an option.
 static unsigned char ListOption(const char* text) {

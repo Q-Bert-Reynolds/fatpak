@@ -95,7 +95,7 @@ unsigned char ModuleMain(BrowseContext* context) {
     Copy(state.cwd, c->path);
   }
   if (!(c->terminal & TERMINAL_RESUME)) Copy(state.browser, c->path);
-  c->terminal = (c->terminal & (TERMINAL_WRITES | TERMINAL_COPY_HOST)) | 1;
+  c->terminal = (c->terminal & (TERMINAL_WRITES | TERMINAL_COPY_HOST | TERMINAL_FILES_HOST)) | 1;
   ModHideBox();
   ModSelect(0xFF, 0, 0xFF);
   recalled = state.histories;

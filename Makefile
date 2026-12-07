@@ -112,7 +112,7 @@ $(SRC_DIR)/strings.h: $(STRINGS_INPUTS)
 # includes nothing that changes often: not strings.h, src/strings.asm's str_hash instead)
 $(BUILD_DIR)/c/src/fatfs/fatfs.asm: SDCC_EXTRA = --max-allocs-per-node 100000
 # and where it pays (about 900 bytes over these, measured 2026-12-02; paths.c and the rest gain nothing or grow)
-ALLOC_HARDER = browser/browser editor/build modules/runtime editor/document ui/footer ui/screen ui/theme rtc/rtc \
+ALLOC_HARDER = browser/terminal browser/browser editor/build modules/runtime editor/document ui/footer ui/screen ui/theme rtc/rtc \
 	overlays/overlay editor/osk editor/undo ui/panel
 $(ALLOC_HARDER:%=$(BUILD_DIR)/c/src/%.asm): SDCC_EXTRA = --max-allocs-per-node 25000
 

@@ -7,21 +7,24 @@
 #include "../fatfs/fatfs.h"
 
 extern unsigned char tile_buffer[];
+extern unsigned char fs_AppendText(const char* path, const char* text, unsigned int n);
 extern unsigned char FileStat(const char* path, FileEntry* entry);
 // This orchestration runs only after the prompt returns, so page 13 is restored.
 static unsigned char Dispatch(TerminalCommandContext* request) {
   unsigned char result;
   BrowseContext* c = request->browser;
-  c->terminal |= TERMINAL_WRITES | TERMINAL_COPY_HOST;
-  request->document_dir = file_dir;
+  char* destination = request->destination;
   for (;;) {
-    module_context = request;
+    module_context = request; // RunModule clears this after each invocation.
     result = RunModule(Str(S_TERMINAL_SHELL_PATH), MODULE_TERMCMD);
     if (result) { ShowModuleError(result); return 0; }
     result = module_status;
-    if ((unsigned char)(result - TERMINAL_MKDIR) > 2) return result;
+    if ((unsigned char)(result - TERMINAL_MKDIR) > 5) return result;
     request->command = result;
-    if (result == TERMINAL_COPY) result = FileCopy(c->path, request->destination);
+    if (result == TERMINAL_COPY) result = FileCopy(c->path, destination);
+    else if (result == TERMINAL_MOVE) result = FileRename(c->path, destination);
+    // A zero-byte write marks the file modified, without changing its contents.
+    else if (result == TERMINAL_TOUCH) result = fs_AppendText(c->path, 0, 0);
     else if (result == TERMINAL_MKDIR) result = f_mkdir(c->path);
     else result = f_unlink(c->path);
     request->error = result;
@@ -33,6 +36,7 @@ static unsigned char Dispatch(TerminalCommandContext* request) {
 // One-page helpers leave this WRAMX cache alone while loading/restoring pages.
 static unsigned char Shell(TerminalCommandContext* request) {
   request->destination = (char*)tile_buffer;
+  request->document_name = file_name;
   return Dispatch(request);
 }
 void TerminalCommand(void* browser, unsigned char command) {
@@ -43,6 +47,8 @@ void TerminalCommand(void* browser, unsigned char command) {
   request.command = command;
   request.error = 0;
   if (command == TERMINAL_EXECUTE) {
+    c->terminal |= TERMINAL_WRITES | TERMINAL_COPY_HOST | TERMINAL_FILES_HOST;
+    request.document_dir = file_dir;
     command = request.command = Shell(&request);
     if (!command) return;
   }

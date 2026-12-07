@@ -20,8 +20,9 @@ folder, selection and filter. Its state lasts for the current browser session.
 
 The commands are `help`, `pwd`, `cd [directory]`, `ls [-al] [--] [directory]`,
 `stat path`, `cat path`, `more path`, `head path`, `hexdump path`, `clear`,
-`history`, `modules`, `mkdir [--] directory`, `rmdir [--] directory` and
-`cp [--] source destination`. Commands accept a path word with quotes and backslash
+`history`, `modules`, `mkdir [--] directory`, `rmdir [--] directory`,
+`cp [--] source destination`, `mv [--] source destination`, `rm [--] file`
+and `touch [--] file`. Commands accept a path word with quotes and backslash
 escapes; `ls` additionally accepts `-a`, `-l`, `-al`/`-la` and `--` (end of
 options). Up to five words fit within the forty-byte input limit. Unsupported
 options, composition and excess arguments are rejected before directory I/O.
@@ -62,6 +63,27 @@ short writes and output close failures and attempts to remove incomplete output
 on a write failure. Success is silent; existing destinations and other failures
 produce localized messages. No overwrite or recursive flags are accepted.
 
+`mv` moves or renames one file or directory to an exact destination path.
+It refuses existing destinations, including directories; there is no implicit
+basename insertion or overwrite option. Moving a directory preserves its
+contents. The source cannot be the destination or its ancestor. Moving the cwd,
+browser return folder, document folder or their ancestors is refused.
+
+`rm` permanently deletes one regular file. There is no trash, confirmation,
+recursive removal or force flag; use `rmdir` for an empty directory. `touch`
+creates an empty file if missing, or updates an existing regular file's FAT
+modification timestamp without changing its bytes. The timestamp uses the OS
+clock and FAT's two-second resolution. Existing directories are refused.
+
+All three commands support quotes, escapes, `--` and path completion. They
+require existing parents and actual entry names, with the same raw-iterator,
+case and alias checks as other write commands. They refuse changes to the
+open document, including a named unsaved document that does not yet exist on
+card. Their host operations finish synchronously before returning to the
+prompt; success is silent and errors are localized. The shared append writer's
+zero-byte write implements `touch`, checks write/close failures, and uses an
+independent handle so the editor's pending changes remain intact.
+
 `stat` reports file/directory type, byte size and the FAT modification timestamp
 (the mounted root has no timestamp). `cat` and `more` stream text in 64-byte
 chunks, wrap at the console width, expand tabs to four-character stops, and
@@ -85,7 +107,9 @@ invoke `TERMCMD.MOD` again to report the result without duplicating history.
 The host advertises this private write protocol in `BrowseContext.terminal`;
 new command modules refuse writes on older hosts. A separate
 `TERMINAL_COPY_HOST` bit advertises the appended host-owned destination pointer;
-`cp` checks it before accessing that field. The 128-byte destination buffer
+`cp` checks it before accessing that field. `TERMINAL_FILES_HOST` advertises
+`mv/rm/touch` and the appended document-filename pointer; these commands require
+that bit before reading the filename or destination. The 128-byte destination buffer
 borrows the console's WRAMX text cache while `TERMCMD` is active. This helper
 writes PSRAM output without drawing rows or paging; single-page loading and
 panel layout leave that cache intact. The UI redraws every row on return.
@@ -572,9 +596,10 @@ cooperative cancellation before any irreversible publication step.
 1. **Console and read-only shell (implemented).** Prompt, history, cwd, completion, paging,
    `ls/stat/cat/hexdump` and module discovery. Verify document/scrollback ownership.
 2. **File operations and tool commands (in progress).** Strict paths and raw
-   directory iteration, single-directory `mkdir/rmdir` and no-overwrite single-file
-   `cp` are implemented.
-   Next: writable streaming handles, safe writes, recursive copying, `mv/rm`, build/assembler adapters and clear exit statuses.
+   directory iteration, single-directory `mkdir/rmdir`, no-overwrite single-file
+   `cp`, file/directory `mv`, permanent single-file `rm` and `touch` are implemented.
+   Next: writable streaming handles, safe writes, recursive copying,
+   build/assembler adapters and clear exit statuses.
    Keep existing menu/module callers working.
 3. **Batch composition.** Redirection, short-circuit sequences, scripts, then
    bounded spooled pipes. Test cancellation, full cards, incomplete output,

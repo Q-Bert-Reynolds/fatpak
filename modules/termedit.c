@@ -42,7 +42,7 @@ static unsigned char Lex(void) {
       continue;
     }
     if (!active) {
-      if (have_arg >= (Equal(command_word, "cp") ? 2 : 1) || ++word > 5) return 0;
+      if (have_arg >= (PairCommand(command_word) ? 2 : 1) || ++word > 5) return 0;
       start = i;
       n = 0;
       active = 1;
@@ -58,7 +58,7 @@ static unsigned char Lex(void) {
     else if (!quote && (ch == ';' || ch == '|' || ch == '&' || ch == '<' || ch == '>' || ch == '$')) return 0;
     token[n++] = ch;
   }
-  if (!active) { if (have_arg >= (Equal(command_word, "cp") ? 2 : 1) || ++word > 5) return 0; start = state.input.length; n = 0; }
+  if (!active) { if (have_arg >= (PairCommand(command_word) ? 2 : 1) || ++word > 5) return 0; start = state.input.length; n = 0; }
   token[n] = 0;
   return 1;
 }

@@ -232,6 +232,84 @@ static void InstallModules(const std::string& root,const char* data)
 }
 
 // Single-file terminal copies use the existing host service and its own FILs.
+static void TerminalFiles(const char* image,const char* symbols,const char* data,bool color) {
+    char folder[]="/tmp/fatpak-terminal-files-XXXXXX";Check(mkdtemp(folder),"terminal files SD");
+    std::string root(folder);mkdir((root+"/GBCSYS").c_str(),0700);
+    Write(root+"/GBCSYS/EDITOR.DAT",Read(data));InstallModules(root,data);
+    mkdir((root+"/folder").c_str(),0700);
+    const std::vector<u8> plain={'h','i','\n'}, original={'k','e','e','p'};
+    Write(root+"/plain.txt",plain);Write(root+"/space name.txt",plain);
+    Write(root+"/existing.bin",original);Write(root+"/.secret",original);Write(root+"/empty.bin",{});
+    std::vector<u8> binary(65539);for(size_t i=0;i<binary.size();++i)binary[i]=u8(i*17+(i>>8));
+    Write(root+"/big.bin",binary);
+    timeval oldtime[2]={{946684800,0},{946684800,0}};
+    Check(!utimes((root+"/existing.bin").c_str(),oldtime),"old touch fixture timestamp");
+    Write(root+"/folder/child.txt",plain);
+    GearboyCore core;core.Init();core.SetEverdriveFolder(folder);core.SetPS2KeyboardEnabled(true);
+    Check(core.LoadROM(image,!color),"terminal files ROM");auto memory=core.GetMemory();auto syms=Symbols(symbols);
+    auto byte=[&](const char* name){return memory->Read(syms.at(name));};
+    auto row=[&](unsigned n){std::string t;for(unsigned i=0;i<40;++i){unsigned ch=memory->Read(syms.at("tile_buffer")+n*40+i);if(!ch)break;t+=char(ch);}while(!t.empty()&&t.back()==' ')t.pop_back();return t;};
+    auto has=[&](const std::string& text){for(unsigned r=0;r<16;++r)if(row(r)==text)return true;return false;};
+    auto pad=[&](Gameboy_Keys k){core.KeyPressed(k);Frames(core,4);core.KeyReleased(k);Frames(core,90);};
+    auto key=[&](u8 code){core.QueuePS2KeyboardScanCode(code);Frames(core,4);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(code);Frames(core,50);};
+    auto command=[&](const std::string& text){
+        const unsigned char scans[]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,
+            0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};
+        for(char ch:text)key(ch==' '?0x29:ch=='/'?0x4A:ch=='.'?0x49:ch=='-'?0x4E:ch=='\''?0x52:scans[ch-'a']);
+        key(0x5A);Frames(core,240);
+        for(unsigned i=0;i<300 && byte("_module_id")!=24;++i)Frames(core,60);
+        Check(byte("_module_id")==24,"file command returns to terminal");Frames(core,120);
+    };
+    auto exists=[&](const std::string& path){struct stat st;return stat((root+path).c_str(),&st)==0;};
+    Frames(core,600);
+    unsigned selected=0;while(selected<16 && row(selected)!=" plain.txt")++selected;Check(selected<16,"file mutation document fixture listed");
+    for(unsigned i=0;i<selected;++i)pad(Down_Key);pad(A_Key);Frames(core,180);
+    key(0x22);Check(byte("tb_len")==4 && byte("_modified"),"unsaved document before file mutations");
+    core.QueuePS2KeyboardScanCode(0x14);Frames(core,4);key(0x44);
+    core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(0x14);Frames(core,240);
+    // OpenFile asks before browsing an edited document. Approve entering the
+    // chooser; no new file is loaded, so its buffer and dirty flag stay live.
+    pad(Down_Key);pad(A_Key);Frames(core,180);
+    Check(byte("_modified") && byte("tb_len")==4,"browsing keeps pending document edits live");
+    key(0x0D);Frames(core,180);Check(row(0)==">","file mutation terminal prompt");
+    for(unsigned i=0;i<32;++i)memory->Write(syms.at("stack_top")+i,0xA5);
+    command("touch new.txt");Check(exists("/new.txt") && Read(root+"/new.txt").empty(),"touch creates an empty file");
+    command("clear");command("stat existing.bin");
+    std::string before;for(unsigned r=0;r<16;++r)if(row(r).find("Modified:")==0)before=row(r);
+    Check(!before.empty(),"touch fixture has a timestamp");
+    command("touch existing.bin");Check(Read(root+"/existing.bin")==original,"touch keeps existing contents");
+    command("clear");command("stat existing.bin");
+    std::string after;for(unsigned r=0;r<16;++r)if(row(r).find("Modified:")==0)after=row(r);
+    Check(!after.empty() && after!=before,"touch updates the FAT modification timestamp");
+    command("touch existing.bin");Check(Read(root+"/existing.bin")==original,"repeated touch never truncates");
+    command("touch big.bin");Check(Read(root+"/big.bin")==binary,"touch preserves binary contents past 64 KB");
+    command("mv big.bin moved.bin");Check(Read(root+"/moved.bin")==binary,"mv preserves binary contents past 64 KB");
+    command("touch folder");Check(has("touch accepts files only"),"touch refuses directories");
+    command("touch /missing/new.txt");Check(!exists("/missing"),"touch requires existing parents");
+    command("touch -- -new");Check(exists("/-new"),"touch supports dash names after --");
+    command("touch 'new space'");Check(exists("/new space"),"touch supports quoted paths");
+    command("mv 'space name.txt' 'moved name'");Check(Read(root+"/moved name")==plain,"mv supports quoted source and destination");
+    command("stat 'space name.txt'");Check(has("Cannot open path"),"mv removes the original directory entry");
+    command("mv empty.bin existing.bin");Check(Read(root+"/existing.bin")==original && has("Name already exists"),"mv never overwrites an existing file");
+    command("mv folder renamed");command("cat renamed/child.txt");Check(has("hi"),"mv preserves directory children");
+    command("stat folder");Check(has("Cannot open path"),"directory move removes its old entry");
+    command("mv renamed renamed/inside");Check(has("Cannot move into itself"),"mv refuses descendant destinations");
+    command("mv renamed renamed");Check(has("Cannot move into itself"),"mv refuses its own destination");
+    command("cd renamed");command("mv /renamed /other");Check(has("File or directory is in use"),"mv protects the active directory");command("cd /");
+    command("rm renamed");Check(has("rm accepts files only"),"rm refuses directory recursion");
+    // VirtualFat mirrors new writes but not host deletions; stat verifies FAT entries.
+    command("rm .secret");command("stat .secret");Check(has("Cannot open path"),"rm sees hidden files independently of browser filtering");
+    command("rm new.txt");command("stat new.txt");Check(has("Cannot open path"),"rm permanently removes one file");
+    command("rm renamed/child.txt");command("stat renamed/child.txt");Check(has("Cannot open path"),"rm resolves a nested file");
+    command("rmdir renamed");command("stat renamed");Check(has("Cannot open path"),"rmdir removes the emptied moved folder");
+    command("touch plain.txt");Check(has("File or directory is in use"),"touch protects the open edited document");
+    command("rm plain.txt");Check(has("File or directory is in use"),"rm protects the open edited document");
+    command("mv plain.txt other.txt");Check(has("File or directory is in use") && !exists("/other.txt"),"mv protects the open edited document");
+    Check(Read(root+"/plain.txt")==plain && byte("tb_len")==4 && byte("_modified") && Text(memory,syms.at("_file_name"))=="plain.txt","file mutations preserve unsaved edits and disk contents");
+    for(unsigned i=0;i<32;++i)Check(memory->Read(syms.at("stack_top")+i)==0xA5,"file mutations stay within the host stack");
+    fprintf(stderr,"%s terminal mv/rm/touch: contents, timestamps, directories, guards and stack passed\n",color?"CGB":"DMG");
+}
+
 static void TerminalCopy(const char* image,const char* symbols,const char* data,bool color) {
     char folder[]="/tmp/fatpak-terminal-copy-XXXXXX";Check(mkdtemp(folder),"terminal copy SD");
     std::string root(folder);mkdir((root+"/GBCSYS").c_str(),0700);
@@ -2000,6 +2078,7 @@ int main(int argc,char** argv) {
     Check(argc==4,"usage: test GBCOS.BIN GBCOS.sym EDITOR.DAT");
     if(const char* only=getenv("FATPAK_ONLY")){ // one test, both models (FATPAK_ONLY=csv)
         if(!strcmp(only,"terminal_complete")){TerminalComplete(argv[1],argv[2],argv[3],false);TerminalComplete(argv[1],argv[2],argv[3],true);}
+        else if(!strcmp(only,"terminal_files")){TerminalFiles(argv[1],argv[2],argv[3],false);TerminalFiles(argv[1],argv[2],argv[3],true);}
         else if(!strcmp(only,"terminal_copy")){TerminalCopy(argv[1],argv[2],argv[3],false);TerminalCopy(argv[1],argv[2],argv[3],true);}
         else if(!strcmp(only,"terminal_read")){TerminalRead(argv[1],argv[2],argv[3],false);TerminalRead(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"terminal")){UI(argv[1],argv[2],argv[3],false);UI(argv[1],argv[2],argv[3],true);GameProperties(argv[1],argv[2],argv[3],false);GameProperties(argv[1],argv[2],argv[3],true);}
@@ -2011,6 +2090,7 @@ int main(int argc,char** argv) {
         if(!strcmp(only,"animcorpus")){AnimCorpus(argv[1],argv[2],argv[3],false);AnimCorpus(argv[1],argv[2],argv[3],true);}
         return 0;}
     TerminalComplete(argv[1],argv[2],argv[3],false);TerminalComplete(argv[1],argv[2],argv[3],true);
+    TerminalFiles(argv[1],argv[2],argv[3],false);TerminalFiles(argv[1],argv[2],argv[3],true);
     TerminalCopy(argv[1],argv[2],argv[3],false);TerminalCopy(argv[1],argv[2],argv[3],true);
     TerminalRead(argv[1],argv[2],argv[3],false);TerminalRead(argv[1],argv[2],argv[3],true);
     Operations(argv[1],argv[2]);UI(argv[1],argv[2],argv[3],false);UI(argv[1],argv[2],argv[3],true);
