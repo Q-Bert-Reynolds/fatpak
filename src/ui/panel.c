@@ -77,7 +77,7 @@ unsigned char ModuleAPIPanel(unsigned char state) {
     PanelClose();
     return 0;
   }
-  if (sys_info & SYS_INFO_SGBFS) rows = 0;
+  if ((sys_info & SYS_INFO_SGBFS) || (state & PANEL_INLINE)) rows = 0;
   if (!(old & PANEL_OPEN)) {
     panel_saved = 0;
     if (state & PANEL_VIEW) goto opened; // (read only: as the screen is)

@@ -6,8 +6,16 @@
 #include "../modules/terminal.c"
 
 static unsigned char memory[3][512];
+static char screen[20][WIDTH + 1];
 unsigned char* psram_window;
 unsigned char ModWidth(const char* text) { return strlen(text) * 4; }
+void ModText(unsigned char row, unsigned char col, const char* text) {
+  (void)col;
+  if (row == MOD_HEADER) row = 18;
+  if (row == MOD_STATUS) row = 19;
+  assert(row < 20);
+  strcpy(screen[row], text);
+}
 void psram_select(unsigned int block) {
   assert(block >= TERMINAL_BLOCK && block < TERMINAL_BLOCK + 3);
   psram_window = memory[block - TERMINAL_BLOCK];
@@ -67,5 +75,17 @@ int main(void) {
   strcpy(state.input.text, "pending");
   Save(0); memset(&state, 0, sizeof(state)); Save(1);
   assert(state.count == LINES && !strcmp(state.input.text, "pending"));
-  puts("Terminal parser, paths, failures, output bounds and PSRAM state passed");
+  memset(&state, 0, sizeof(state)); rows = 16;
+  Draw(); assert(!strcmp(screen[0], ">_") && !*screen[1]);
+  strcpy(state.input.text, "abc"); state.input.length = 3; state.input.caret = 1;
+  Draw(); assert(!strcmp(screen[0], ">a_bc"));
+  memset(state.input.text, 'w', FIELD_MAX); state.input.text[FIELD_MAX] = 0;
+  state.input.length = state.input.caret = FIELD_MAX;
+  Draw(); assert(strlen(screen[0]) == 30 && strlen(screen[1]) == 12 && screen[1][11] == '_');
+  memset(&state.input, 0, sizeof(state.input));
+  Print("first"); Draw();
+  assert(!strcmp(screen[0], "first") && !strcmp(screen[1], ">_") && !*screen[2]);
+  for (int i = 0; i < LINES; ++i) Print("output");
+  Draw(); assert(visible == 15 && !strcmp(screen[15], ">_"));
+  puts("Terminal parser, paths, output bounds, inline prompt and PSRAM state passed");
 }

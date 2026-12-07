@@ -258,14 +258,26 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     pad(Down_Key); // select Document.txt
     Check(row(19).find(" \001Open \003Term \004Menu")==0,"browser footer shows button shortcuts");
     pad(Select_Key);Frames(core,180);
-    Check(row(0)==" FatPak terminal","Select opens terminal");
+    if(row(0)!=" >_" || !row(1).empty()){fprintf(stderr,"terminal launch: busy %u rows %u panel %u osk %u\n",byte("_module_busy"),byte("_tb_rows"),byte("_panel_state"),byte("_osk_shown"));for(unsigned r=0;r<20;++r)fprintf(stderr,"%u|%s\n",r,row(r).c_str());}
+    Check(row(0)==" >_" && row(1).empty(),"terminal launches with only an inline prompt");
+    Check(!byte("_osk_shown") && byte("_tb_rows")==16 && !(byte("_panel_state")&3),"prompt reserves no panel row or keyboard on launch");
+    Check(row(19).find(" \003Keyboard \004Menu")==0,"terminal pad footer uses localized shortcuts");
+    auto closeTerminal=[&](){pad(Start_Key);Check(byte("_render_box_rows")==3,"terminal Start opens Close menu");
+        Check(Text(memory,syms.at("tile_buffer")+20*40)==" CLOSE","terminal menu has Close");
+        pad(A_Key);Frames(core,180);};
     key(0x4D);key(0x1D); // unfinished pw
-    pad(Select_Key);settle();
-    Check(row(19).find(" \001Open \003Term \004Menu")==0,"Select returns to browser");
+    Check(row(0)==" >pw_","input is drawn with output on the background");
+    pad(Select_Key);
+    Check(byte("_osk_shown") && byte("_tb_rows")==11 && row(0)==" >pw_","Select shows OSK without a field row or exiting");
+    pad(Select_Key);
+    Check(!byte("_osk_shown") && byte("_tb_rows")==16,"Select hides OSK");
+    pad(Start_Key);pad(B_Key);Check(row(0)==" >pw_","B dismisses terminal menu without losing input");
+    closeTerminal();settle();
+    Check(row(19).find(" \001Open \003Term \004Menu")==0,"Menu > Close returns to browser");
     pad(Select_Key);Frames(core,180);
-    Check(row(byte("_tb_rows")).find("pw")!=std::string::npos,"terminal retains pending input");
+    Check(row(0)==" >pw_","terminal retains pending input");
     key(0x23);key(0x5A); // pwd, Enter
-    Check(row(3)==" /","pwd prints shell cwd");
+    Check(row(0)==" >pwd" && row(1)==" /" && row(2)==" >_","prompt follows command output");
     auto command=[&](const std::string& text){
         const unsigned char scans[]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,
             0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};
@@ -275,14 +287,14 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     command("cd gbcsys");Check(row(18)==" /gbcsys","terminal has its own cwd");
     command("cd /..");Check(row(18)==" /gbcsys","failed root traversal retains cwd");
     command("ls");
-    command("clear");Check(row(0).empty(),"clear resets output");
+    command("clear");Check(row(0)==" >_" && row(1).empty(),"clear leaves only the inline prompt");
     command("pwd");Check(row(1)==" /gbcsys","pwd uses terminal cwd");
-    pad(Select_Key);settle();
+    closeTerminal();settle();
     Check(row(18)==" /" && row(1)==" Document.txt","browser folder and entries survive terminal navigation");
     pad(Select_Key);Frames(core,180);
     Check(row(18)==" /gbcsys" && row(1)==" /gbcsys","cwd and output survive switching");
 
-    pad(Select_Key);settle();
+    closeTerminal();settle();
     auto info=[&](){menu();pad(A_Key);pad(Down_Key);pad(Down_Key);pad(A_Key);Frames(core,180);};
     info();
     Check(row(18).find("Document.txt")!=std::string::npos,"File > Info opens selected file details");
@@ -469,8 +481,8 @@ static void GameProperties(const char* image,const char* symbols,const char* dat
     Frames(core,600);info();
     Check(row(0)==" Type: Folder" && row(1)==" Size: --","folder properties avoid misleading total size");
     close();pad(A_Key); // enter GBCSYS, select its parent row
-    pad(Select_Key);Frames(core,180);Check(row(18).find("GBCSYS")!=std::string::npos && row(0).find("FatPak terminal")!=std::string::npos,"Select opens terminal on parent navigation row");
-    pad(Select_Key);Frames(core,180);
+    pad(Select_Key);Frames(core,180);Check(row(18).find("GBCSYS")!=std::string::npos && row(0).find(">_")!=std::string::npos,"Select opens terminal on parent navigation row");
+    pad(Start_Key);pad(A_Key);Frames(core,180);
     pad(B_Key);pad(Down_Key);info();
     Check(row(18)==" Crystal.gbc" && row(0)==" Type: Game Boy ROM" && row(1)==" Size: 1.5KB","game properties filename, type and scaled size");
     Check(row(7)==" Title: CRYSTAL" && row(8)==" Platform: Color only" && row(9)==" Super GB: Yes","cartridge title and platform fields");

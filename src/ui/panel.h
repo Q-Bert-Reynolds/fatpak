@@ -9,6 +9,7 @@
 
 #define PANEL_MAX (OSK_ROWS + 2) // rows: two fields and the keyboard
 #define FIELD_ROWS (panel_state & PANEL_FIELDS)
+#define PANEL_INLINE 0x10 // ModPanel: input lives in background rows; reserve only the OSK
 
 extern unsigned char panel_state; // PANEL_* as ModPanel last set them, PANEL_OPEN while the panel is up (src/editor/osk.asm)
 extern unsigned char panel_saved; // what opening it changed: 1 the bars were hidden, 2 the OSK was
