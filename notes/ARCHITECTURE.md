@@ -90,6 +90,11 @@ flowchart LR
 
 ## Boot
 
+The XT extended header occupies `$00E0-$00EF`: fifteen reserved zero bytes and
+link accessory flags `$60` (PS/2 and insideGadgets USB keyboards) at `$00EF`.
+`rgbfix -k XT -l 0x33` marks it through the cartridge licensee fields.
+`ClearTiles` and `HideAllSprites` live in always-mapped bank 1 to make room in ROM0.
+
 `Main` (cold) and `WarmMain` (return from a game) in `src/main.asm`:
 
 1. Set OS mapping, reset cart-switch state, restore the editor VBlank vector.

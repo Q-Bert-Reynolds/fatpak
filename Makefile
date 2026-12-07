@@ -146,7 +146,7 @@ assemble: sgb-protocol modules $(C_RAW)
 	rgblink -l pages.link -m $(BUILD_DIR)/main.map -n $(SYM_FILE) -o $(ROM_FILE) $(BUILD_DIR)/main.o
 	$(PYTHON) scripts/check_pages.py $(BUILD_DIR)/main.map
 	$(PYTHON) scripts/check_module_abi.py $(SYM_FILE) $(C_SOURCES)
-	rgbfix -v -c -s -j -t GBXOS -i KRKZ -l 0x33 -m 0 -r 0 -p 255 $(ROM_FILE)
+	rgbfix -v -c -s -j -t GBXOS -i KRKZ -k XT -l 0x33 -m 0 -r 0 -p 255 $(ROM_FILE)
 ifneq ($(ROM_FILE),$(BIN_DIR)/GBCOS.BIN)
 	cp $(ROM_FILE) $(BIN_DIR)/GBCOS.BIN
 endif

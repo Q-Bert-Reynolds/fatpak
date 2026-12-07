@@ -3,13 +3,33 @@ INCLUDE "src/fatpak.inc"
 SECTION "Crash Handler RST", ROM0[$0038]
   jp ModuleCrash
 
-SECTION "Header", ROM0[$0100]
+SECTION "Extended Header", ROM0[$00E0]
+  DS 15, 0;reserved extended header fields
+  DB LINK_SUPPORT           ;$00EF - PS/2 and insideGadgets USB keyboard
+ASSERT @ == $00F0
+
+SECTION "Entry Point", ROM0[$0100]
 Entry:
   nop
   jp Main
-  NINTENDO_LOGO
-;rgbfix writes the rest: title GBXOS, maker KRKZ, ROM only, 128KB, like GBCOS.BIN
-  DS $150-@, 0
+
+SECTION "Header", ROM0[$0104]
+  ;rgbfix overwrites these values
+  NINTENDO_LOGO             ;$104-$133  Nintendo logo
+  DB "GBXOS",0,0,0,0,0,0    ;$134-$13E  Title (11 bytes)
+  DB "KRKZ"                 ;$13F-$142  Manufacturer code
+  DB CART_COMPATIBLE_DMG_GBC;$143       CGB compatibility
+  DB "XT"                   ;$144-$145  Licensee, XT indicates extended header at $00E0
+  DB CART_INDICATOR_SGB     ;$146       SGB support
+  DB CART_ROM               ;$147       Cartridge type (EverDrive OS image)
+  DB CART_ROM_128KB         ;$148       ROM size
+  DB CART_SRAM_NONE         ;$149       Cartridge RAM size
+  DB CART_DEST_JAPANESE     ;$14A       Destination
+  DB $33                    ;$14B       Use the licensee code at $144-$145
+  DB 0                      ;$14C       ROM version
+  DB 0                      ;$14D       Header checksum (rgbfix)
+  DW 0                      ;$14E-$14F  Global checksum (rgbfix)
+ASSERT @ == $0150
 
 SECTION "OS Info", ROM0[$01F0]
 ; Stock GBCOS compatibility flags, not a version number. FatPak tracks save

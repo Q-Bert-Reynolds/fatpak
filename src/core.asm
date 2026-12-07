@@ -26,11 +26,14 @@ Trampoline:: ;b = bank, hl = address, can use a, de, and RAM for args, can retur
   ldh a, [temp_a_reg]
   ret
 
+;Always-mapped bank 1 leaves ROM0 room for the XT extended header.
+FIXED "Clear Tiles"
 ClearTiles:: ;a = tile, display should be off
   ld bc, 32*32+20*18
   ld hl, _SCRN0
   jp mem_SetVRAM
 
+SECTION "Clear Screen", ROM0
 ClearScreen:: ;a = tile, display should be off
   call ClearTiles
   ld a, 166
@@ -50,6 +53,7 @@ ClearScreen:: ;a = tile, display should be off
   ldh [rVBK], a
   ret 
 
+FIXED "Hide All Sprites"
 HideAllSprites::
   xor a
   ld b, OAM_COUNT
