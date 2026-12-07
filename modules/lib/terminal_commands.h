@@ -1,0 +1,22 @@
+#ifndef FATPAK_TERMINAL_COMMANDS_H
+#define FATPAK_TERMINAL_COMMANDS_H
+#define COMMAND_HELP 9
+#define COMMAND_PWD 10
+#define COMMAND_CD 11
+#define COMMAND_CLEAR 12
+#define COMMAND_HISTORY 13
+
+typedef struct { const char* name; unsigned char action; } TerminalCommandEntry;
+static const TerminalCommandEntry commands[] = {
+  {"help", COMMAND_HELP}, {"pwd", COMMAND_PWD}, {"cd", COMMAND_CD},
+  {"ls", TERMINAL_LIST}, {"stat", TERMINAL_STAT}, {"cat", TERMINAL_CAT},
+  {"more", TERMINAL_CAT}, {"head", TERMINAL_HEAD}, {"hexdump", TERMINAL_HEX},
+  {"clear", COMMAND_CLEAR}, {"history", COMMAND_HISTORY}, {"modules", TERMINAL_MODULES}
+};
+static unsigned char Command(const char* name) {
+  unsigned char i;
+  for (i = 0; i < sizeof(commands) / sizeof(commands[0]); ++i)
+    if (Equal(name, commands[i].name)) return commands[i].action;
+  return 0;
+}
+#endif

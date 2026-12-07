@@ -136,6 +136,13 @@ def sdk(output=OUTPUT):
     hosts += ['#define RUN_MODULE(name) RunModule(MODULE_##name##_PATH, MODULE_##name)', '#endif']
     write_if_changed(output / 'sdk.h', '\n'.join(declarations) + '\n')
     write_if_changed(output / 'modules.h', '\n'.join(hosts) + '\n')
+    catalog = ['/* Generated module registry; names and IDs stay in modules.json. */',
+               '#ifndef FATPAK_MODULE_CATALOG_H', '#define FATPAK_MODULE_CATALOG_H',
+               'typedef struct { unsigned char id; const char* name; } ModuleCatalogEntry;',
+               'static const ModuleCatalogEntry module_catalog[] = {']
+    catalog += [f'  {{{m["id"]}, "{m["name"]}.MOD"}},' for m in manifest()]
+    catalog += ['};', '#endif']
+    write_if_changed(output / 'catalog.h', '\n'.join(catalog) + '\n')
     write_if_changed(output / 'imports.inc', '\n'.join(imports) + '\n')
     write_if_changed(output / 'table.inc', '\n'.join(table) + '\n')
     return {'_Mod' + entry[0]: version for entry, version in zip(entries, since)}

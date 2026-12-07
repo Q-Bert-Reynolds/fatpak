@@ -14,13 +14,14 @@ void TerminalCommand(void* browser, unsigned char command) {
   request.error = 0;
   request.size = 0;
   if (command == TERMINAL_STAT) request.error = FileStat(c->path, c->entry);
-  else if (command != TERMINAL_LIST) {
+  else if (command >= TERMINAL_CAT && command <= TERMINAL_HEX) {
     request.error = FileViewOpen(c->path);
     if (!request.error) { opened = 1; request.size = view_size; }
   }
   c->result = 0;
   module_context = &request;
-  result = RunModule(Str(S_TERMINAL_READ_PATH), MODULE_TERMREAD);
+  result = RunModule(Str(command == TERMINAL_COMPLETE ? S_TERMINAL_EDIT_PATH : S_TERMINAL_READ_PATH),
+    command == TERMINAL_COMPLETE ? MODULE_TERMEDIT : MODULE_TERMREAD);
   if (opened) FileViewClose();
   if (result) ShowModuleError(result);
 }

@@ -7,6 +7,8 @@
 #define TERMINAL_CAT 4
 #define TERMINAL_HEAD 5
 #define TERMINAL_HEX 6
+#define TERMINAL_COMPLETE 7
+#define TERMINAL_MODULES 8
 
 // Host-owned, live only while TERMREAD runs; no module pointers survive a return.
 typedef struct {

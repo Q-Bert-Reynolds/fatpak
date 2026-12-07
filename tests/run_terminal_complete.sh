@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+fatpak_root=$(cd -- "$(dirname -- "$0")/.." && pwd)
+python3 "$fatpak_root/scripts/module_build.py" --headers
+test_binary=$(mktemp /tmp/fatpak-terminal-complete-test.XXXXXX)
+trap 'rm -f "$test_binary"' EXIT
+"${CC:-cc}" -std=c99 -O1 -ffunction-sections -fdata-sections \
+  "$fatpak_root/tests/test_terminal_complete.c" -Wl,--gc-sections -o "$test_binary"
+"$test_binary"

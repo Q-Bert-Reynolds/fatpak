@@ -19,8 +19,8 @@ folder but keeps its own cwd thereafter; returning preserves the browser's
 folder, selection and filter. Its state lasts for the current browser session.
 
 The commands are `help`, `pwd`, `cd [directory]`, `ls [directory]`,
-`stat path`, `cat path`, `more path`, `head path`, `hexdump path`, `clear`
-and `history`. Commands accept one optional word with quotes and
+`stat path`, `cat path`, `more path`, `head path`, `hexdump path`, `clear`,
+`history` and `modules`. Commands accept one optional word with quotes and
 backslash escapes; unsupported composition and excess arguments are rejected.
 `cd` without an argument goes to SD root. Paths are checked and cannot climb
 above root. `ls` uses the browser's directory service (including its hidden-file
@@ -38,17 +38,33 @@ File arguments use exact canonical paths: missing files never fall back to a
 parent folder or a matching basename.
 
 Output pauses before a page would be lost. A, Enter, Space, Down or Page Down
-continues; B or `q` cancels the current command. Start cancels output and opens
-the terminal menu. Paging is forward-only, with sixteen rows retained in
-scrollback. The OSK stays hidden while reading. Cancellation keeps the
+continues; B, `q` or Ctrl+C cancels the current command. Start cancels output
+and opens the terminal menu. Paging is forward-only, with sixteen rows retained
+in scrollback. The OSK stays hidden while reading. Cancellation keeps the
 output already produced, the command history and the browser session intact.
 
 `TERMINAL.MOD` saves its state and returns before the host opens a file and runs
 `TERMREAD.MOD` (module ID 25). The reader uses the existing `ModRead` service,
 never loads the whole file, then closes and restores the terminal. The host
-keeps file handles out of Settings and other application flows. Both modules
-share `modules/lib/terminal_console.h` and the same three PSRAM blocks; neither
-calls another module. No new public module ABI entry is needed.
+keeps file handles out of Settings and other application flows. The console,
+reader and completion helper share `modules/lib/terminal_console.h` and the same
+three PSRAM blocks; none calls another module. No new public module ABI entry is needed.
+
+Tab or EDIT > COMPLETE completes the command or its path argument. Completion
+requires the caret at the end of the input with no selection. A shared prefix
+is expanded; another invocation lists ambiguous matches through the pager.
+Directory matches end in `/`; `cd` and `ls` offer only directories. FAT filename
+matching ignores ASCII case. Quotes and escapes are understood, and completed
+names are rewritten with backslash escapes so spaces and shell punctuation stay
+literal. The entire edit must fit the forty-byte input limit; otherwise input
+is preserved. `TERMEDIT.MOD` (module ID 26) performs this work after the console
+yields, using the same saved state and directory service.
+
+`modules` lists IDs and filenames present in `/GBCSYS/MODULES` that belong to
+the generated module registry. Unknown files and directories are ignored. This
+reports presence; module CRC and ABI validation still happen when loading.
+Ctrl+C with no input selection cancels the pending command and clears the input,
+leaving a `^C` marker. With selected input it retains the editor's Copy behavior.
 
 The prompt starts at the left edge as `>` with an underline sprite cursor
 one pixel below the character and no introduction.
@@ -70,9 +86,8 @@ The terminal reserves PSRAM `$3a05-$3a07`: one block for cwd, browser return
 path, input and history, then two for output. It does not borrow document, sort or module scratch storage.
 Non-ASCII output currently displays as `?`; filesystem names retain their bytes.
 
-Completion, module discovery, raw directory iteration, tool dispatch, file
-mutations, scripts and Git remain future milestones. Command modules never
-invoke another module directly.
+Raw directory iteration, tool dispatch, file mutations, scripts and Git remain
+future milestones. Command modules never invoke another module directly.
 
 The useful first target is a foreground shell, streaming file commands, command
 adapters for modules and a deliberately bounded Git-compatible implementation.
@@ -80,8 +95,11 @@ Processes, virtual memory, users/permissions, background jobs and networking are
 not prerequisites. All names and new interfaces below are proposed; this file
 does not change the current ABI or project syntax.
 
-Native regressions: `bash tests/run_terminal.sh` and
-`bash tests/run_terminal_read.sh`. Emulator coverage:
+Native regressions: `bash tests/run_terminal.sh`,
+`bash tests/run_terminal_read.sh` and `bash tests/run_terminal_complete.sh`.
+Emulator coverage:
+`FATPAK_ONLY=terminal_complete bash tests/run_browser_menu.sh` covers completion,
+the gamepad Edit menu, module discovery and Ctrl+C on DMG/CGB. Also run
 `FATPAK_ONLY=terminal_read bash tests/run_browser_menu.sh` (DMG/CGB file commands,
 paging, cancellation, strict paths and document/browser preservation), plus the
 existing `FATPAK_ONLY=terminal` UI regression.

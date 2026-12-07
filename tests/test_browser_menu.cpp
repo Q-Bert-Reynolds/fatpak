@@ -290,6 +290,38 @@ static void TerminalRead(const char* image,const char* symbols,const char* data,
     fprintf(stderr,"%s terminal stat, streaming text/hex, head, paging, strict paths and cancellation passed\n",color?"CGB":"DMG");
 }
 
+static void TerminalComplete(const char* image,const char* symbols,const char* data,bool color) {
+    char folder[]="/tmp/fatpak-terminal-complete-XXXXXX";Check(mkdtemp(folder),"completion SD");
+    std::string root(folder);mkdir((root+"/GBCSYS").c_str(),0700);
+    Write(root+"/GBCSYS/EDITOR.DAT",Read(data));InstallModules(root,data);
+    Write(root+"/space name.txt",{'o','k','\n'});mkdir((root+"/subfolder").c_str(),0700);
+    Write(root+"/GBCSYS/MODULES/ROGUE.MOD",{'x'});
+    GearboyCore core;core.Init();core.SetEverdriveFolder(folder);core.SetPS2KeyboardEnabled(true);
+    Check(core.LoadROM(image,!color),"completion ROM");auto memory=core.GetMemory();auto syms=Symbols(symbols);
+    auto byte=[&](const char* n){return memory->Read(syms.at(n));};
+    auto row=[&](unsigned n){std::string t;for(unsigned i=0;i<40;++i){unsigned ch=memory->Read(syms.at("tile_buffer")+n*40+i);if(!ch)break;t+=char(ch);}while(!t.empty()&&t.back()==' ')t.pop_back();return t;};
+    auto has=[&](const std::string& t){for(unsigned r=0;r<16;++r)if(row(r)==t)return true;return false;};
+    auto key=[&](u8 code){core.QueuePS2KeyboardScanCode(code);Frames(core,4);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(code);Frames(core,50);};
+    auto ctrl=[&](u8 code){core.QueuePS2KeyboardScanCode(0x14);Frames(core,4);key(code);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(0x14);Frames(core,20);};
+    auto pad=[&](Gameboy_Keys k){core.KeyPressed(k);Frames(core,4);core.KeyReleased(k);Frames(core,90);};
+    auto type=[&](const std::string& text){const unsigned char scans[]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};for(char ch:text)key(ch==' '?0x29:scans[ch-'a']);};
+    auto enter=[&](){key(0x5A);Frames(core,240);};
+    Frames(core,600);key(0x0D);Frames(core,180);
+    type("pw");key(0x0D);Frames(core,240);Check(row(0)==">pwd","Tab completes a command without executing it");
+    enter();Check(has("/"),"completed command executes");
+    type("cat spa");key(0x0D);Frames(core,240);Check(has(">cat space\\ name.txt"),"Tab escapes a filename containing spaces");
+    enter();Check(has("ok"),"escaped completion opens exact file");
+    type("cd sub");pad(Start_Key);pad(A_Key);pad(Up_Key);pad(A_Key);Frames(core,240);
+    Check(has(">cd subfolder/"),"Edit Complete works with gamepad and appends directory slash");
+    ctrl(0x21);Check(has(">cd subfolder/^C"),"Ctrl+C cancels pending input");
+    if(byte("_osk_shown"))pad(Select_Key);
+    type("modules");enter();Check(row(15)=="-- more --","registered modules use the output pager");
+    ctrl(0x21);Frames(core,240);Check(byte("_module_id")==24 && !has("-- more --"),"Ctrl+C cancels the pager");
+    type("clear");enter();type("modules");enter();pad(A_Key);Frames(core,240);
+    Check(has("26 TERMEDIT.MOD") && !has("ROGUE.MOD"),"module discovery includes installed registered completion helper");
+    fprintf(stderr,"%s terminal completion, gamepad menu, registered modules and Ctrl+C passed\n",color?"CGB":"DMG");
+}
+
 static void UI(const char* image,const char* symbols,const char* data,bool color) {
     char folder[]="/tmp/fatpak-browser-XXXXXX";Check(mkdtemp(folder),"temporary browser SD");
     std::string root(folder);mkdir((root+"/GBCSYS").c_str(),0700);
@@ -342,7 +374,7 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     ctrl(0x2A);Check(row(0)==">pw","Ctrl+V pastes the shared text clipboard");
     ctrl(0x23);Check(byte("_carets")==0 && row(0)==">pw","Ctrl+D cannot create multiple carets");
     // Edit menu uses the same selection/clipboard operations.
-    pad(Start_Key);pad(A_Key);pad(Up_Key);pad(A_Key); // EDIT > SELECT ALL
+    pad(Start_Key);pad(A_Key);pad(Up_Key);pad(Up_Key);pad(A_Key); // EDIT > SELECT ALL (before COMPLETE)
     pad(Start_Key);pad(A_Key);pad(Down_Key);pad(A_Key); // COPY
     pad(Start_Key);pad(A_Key);pad(A_Key);Check(row(0)==">","EDIT > CUT");
     pad(Start_Key);pad(A_Key);pad(Down_Key);pad(Down_Key);pad(A_Key);Check(row(0)==">pw","EDIT > PASTE");
@@ -1864,7 +1896,8 @@ static void FileSearch(const char* image,const char* symbols,const char* data,bo
 int main(int argc,char** argv) {
     Check(argc==4,"usage: test GBCOS.BIN GBCOS.sym EDITOR.DAT");
     if(const char* only=getenv("FATPAK_ONLY")){ // one test, both models (FATPAK_ONLY=csv)
-        if(!strcmp(only,"terminal_read")){TerminalRead(argv[1],argv[2],argv[3],false);TerminalRead(argv[1],argv[2],argv[3],true);}
+        if(!strcmp(only,"terminal_complete")){TerminalComplete(argv[1],argv[2],argv[3],false);TerminalComplete(argv[1],argv[2],argv[3],true);}
+        else if(!strcmp(only,"terminal_read")){TerminalRead(argv[1],argv[2],argv[3],false);TerminalRead(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"terminal")){UI(argv[1],argv[2],argv[3],false);UI(argv[1],argv[2],argv[3],true);GameProperties(argv[1],argv[2],argv[3],false);GameProperties(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"csv")){CsvView(argv[1],argv[2],argv[3],false);CsvView(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"corpus")){CsvCorpus(argv[1],argv[2],argv[3],false);}
@@ -1873,6 +1906,7 @@ int main(int argc,char** argv) {
         if(!strcmp(only,"tmapcorpus")){TilemapCorpus(argv[1],argv[2],argv[3],false);TilemapCorpus(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"animcorpus")){AnimCorpus(argv[1],argv[2],argv[3],false);AnimCorpus(argv[1],argv[2],argv[3],true);}
         return 0;}
+    TerminalComplete(argv[1],argv[2],argv[3],false);TerminalComplete(argv[1],argv[2],argv[3],true);
     TerminalRead(argv[1],argv[2],argv[3],false);TerminalRead(argv[1],argv[2],argv[3],true);
     Operations(argv[1],argv[2]);UI(argv[1],argv[2],argv[3],false);UI(argv[1],argv[2],argv[3],true);
     GameProperties(argv[1],argv[2],argv[3],false);GameProperties(argv[1],argv[2],argv[3],true);

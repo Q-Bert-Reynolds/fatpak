@@ -75,12 +75,22 @@ static unsigned char Segment(const char* text) {
 static unsigned char remaining, cancelled;
 static void Draw(void);
 static unsigned char Page(void) {
-  unsigned char key;
+  unsigned char key, pad;
+  unsigned int event;
   Draw();
   ModString(line, S_TERMINAL_PAGE_HINT);
   ModText(MOD_STATUS, 1, line);
   while (1) {
-    key = ModKey();
+    pad = ModFrame();
+    event = ModEvent();
+    key = (unsigned char)event;
+    if (!key) key = pad & PADF_A ? KEY_ENTER : pad & PADF_B ? KEY_BACKSPACE :
+      pad & PADF_START ? KEY_MENU : pad & PADF_DOWN ? KEY_DOWN : KEY_NONE;
+    if ((event >> 8) & KB_MOD_CTRL) {
+      if ((key | 0x20) == 'c') { cancelled = 1; return 0; }
+      continue;
+    }
+    if (key == KEY_ESCAPE) key = KEY_MENU;
     if (key == KEY_ENTER || key == ' ' || key == KEY_DOWN || key == KEY_PAGE_DOWN || key == KEY_RIGHT) break;
     if (key == KEY_MENU) c->result = 2; // Start opens the terminal menu after cancelling this command.
     if (key == KEY_BACKSPACE || key == 'q' || key == KEY_MENU) { cancelled = 1; return 0; }

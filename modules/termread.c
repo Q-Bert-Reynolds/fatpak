@@ -3,6 +3,7 @@
 #define TERMINAL_READER
 #include "lib/terminal_console.h"
 #include "lib/text.h"
+#include "../build/modules/catalog.h"
 
 static char chunk[64];
 
@@ -135,6 +136,40 @@ static void Hex(TerminalCommandContext* request) {
   }
 }
 
+// Presence is checked against the generated registry; unknown .MOD files are
+// never advertised or loaded as registered tools. Loading still verifies CRC/ABI.
+static unsigned char SameName(const char* a, const char* b) {
+  unsigned char x, y;
+  do {
+    x = *a++; y = *b++;
+    if (x >= 'a' && x <= 'z') x -= 32;
+    if (y >= 'a' && y <= 'z') y -= 32;
+    if (x != y) return 0;
+  } while (x);
+  return 1;
+}
+static void Modules(void) {
+  unsigned int at, total;
+  unsigned char i, found = 0;
+  char* end;
+  Copy(c->path, "/GBCSYS/MODULES");
+  if (ModList(c->path, 0)) { Message(S_TERMINAL_DIRECTORY_ERROR); return; }
+  total = c->counts[0];
+  for (at = 0; at < total; ++at) {
+    if (ModEntry(at, c->entry)) { Message(S_TERMINAL_ENTRY_ERROR); return; }
+    if (c->entry->dir) continue;
+    for (i = 0; i < sizeof(module_catalog) / sizeof(module_catalog[0]); ++i) {
+      if (!SameName(c->entry->name, module_catalog[i].name)) continue;
+      end = PutNumber(line, module_catalog[i].id); *end++ = ' ';
+      *PutText(end, module_catalog[i].name) = 0;
+      found = 1;
+      if (!Print(line)) return;
+      break;
+    }
+  }
+  if (!found) Message(S_TERMINAL_NO_MODULES);
+}
+
 unsigned char ModuleMain(TerminalCommandContext* request) {
   c = request->browser;
   Save(1);
@@ -144,6 +179,7 @@ unsigned char ModuleMain(TerminalCommandContext* request) {
   ModSelect(0xFF, 0, 0xFF);
   if (request->error) Message(S_TERMINAL_FILE_ERROR);
   else if (request->command == TERMINAL_LIST) Listing();
+  else if (request->command == TERMINAL_MODULES) Modules();
   else if (request->command == TERMINAL_STAT) Stat();
   else if (request->command == TERMINAL_HEX) Hex(request);
   else Text(request);

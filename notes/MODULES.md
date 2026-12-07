@@ -36,8 +36,9 @@ ASM's three-page version work on hardware; HELP, THEME, ASM's four-page version
 | `BROWSER.MOD` | 18 | 17 | The file browser's list (`browser/browser.c`'s `Browse`, at boot and FILE > OPEN; `src/browser/browse.h`): it asks the host for whatever runs another module or needs page 13 (opening, viewers, the menu, INFO, help, renaming) and runs again in the same place. The OS can't browse without it on the card. While it runs `module_busy` is 2: mouse clicks are the browser's, fullscreen shows no BUSY, the SGB log flushes. SETTINGS > SORT is sorted here (`Sort`: records at `SORT_BLOCK`, kept between runs in the same folder) | 7,045 B + 327 B BSS |
 | `CCC.MOD` | 15 | 14 | After `CCB.MOD`: code generation; fills in the `AsmContext` for `ASM.MOD` (`ASM_TEXT`) | wide, 3 pages: 6,454 + 7,283 + 7,087 B, 147 B BSS |
 | `CCERR.MOD` | 16 | 9 | After a C pass stops on an error: the box's text (file, line, `C ERROR <n>`, name) and the cursor's place | 1,103 B + 48 B BSS |
-| `TERMINAL.MOD` | 24 | 20 | Browser Select/Tab opens the console; prompt, input selection and shared clipboard, cwd/history and menu. File commands save and yield to the host ([TERMINAL.md](TERMINAL.md)) | 6,227 B + 852 B BSS |
-| `TERMREAD.MOD` | 25 | 20 | Host-dispatched read-only terminal commands: paged `ls`, exact-path `stat`, streaming `cat`/`more`, ten-line `head`, and `hexdump`. Uses `ModRead` on the host's read-only handle; shares only the console's reserved PSRAM state, returns before another module runs | 4,013 B + 844 B BSS |
+| `TERMINAL.MOD` | 24 | 20 | Browser Select/Tab opens the console; prompt, input selection and shared clipboard, cwd/history and menu. File commands save and yield to the host ([TERMINAL.md](TERMINAL.md)) | 6,519 B + 872 B BSS |
+| `TERMREAD.MOD` | 25 | 20 | Host-dispatched read-only terminal commands: paged `ls`, exact-path `stat`, streaming `cat`/`more`, ten-line `head`, `hexdump`, and registered module discovery. Uses `ModRead` on the host's read-only handle; shares only the console's reserved PSRAM state, returns before another module runs | 4,943 B + 844 B BSS |
+| `TERMEDIT.MOD` | 26 | 20 | Host-dispatched command/path completion, shared-prefix expansion and paged candidates; checked forty-byte input replacement with filename escaping | 4,503 B + 928 B BSS |
 
 ## Rules
 

@@ -317,14 +317,14 @@ TERMINAL_PATH,row,TERMINAL.MOD path,/GBCSYS/MODULES/TERMINAL.MOD,/GBCSYS/MODULES
 TERMINAL_FOOTER,bar,Terminal pad shortcuts,<SELECT>Keyboard <START>Menu,<SELECT>Teclado <START>Menú
 TERMINAL_KEYS_FOOTER,bar,Terminal keyboard shortcuts,↵Run ≡Menu,↵Ejecutar ≡Menú
 TERMINAL_HELP_COMMANDS,row,Terminal help 10 consecutive lines,help pwd cd ls stat hexdump,help pwd cd ls stat hexdump
-TERMINAL_HELP_MORE,row,,clear history cat more head,clear history cat more head
+TERMINAL_HELP_MORE,row,,clear history modules cat more head,clear history modules cat more head
 TERMINAL_HELP_MOVE,row,,Left/Right: move cursor,Izq./Der.: mover cursor
 TERMINAL_HELP_SELECT,row,,Shift+arrows: select,Mayús+flechas: seleccionar
 TERMINAL_HELP_PAD,row,,Hold A + D-pad: select,Mantén A + cruceta: seleccionar
 TERMINAL_HELP_ALL,row,,Ctrl+A: select all,Ctrl+A: seleccionar todo
 TERMINAL_HELP_COPY,row,,Ctrl+X/C/V: cut/copy/paste,Ctrl+X/C/V: cortar/copiar/pegar
 TERMINAL_HELP_HISTORY,row,,Up/Down: history,Arriba/Abajo: historial
-TERMINAL_HELP_OSK,row,,Select: keyboard,Select: teclado
+TERMINAL_HELP_OSK,row,,Tab/Edit: complete; Select: OSK,Tab/Editar: completar; Select: OSK
 TERMINAL_HELP_MENU,row,,Start: menu; Close: browser,Start: menú; Cerrar: explorador
 TERMINAL_READ_PATH,row,Read-only terminal command module,/GBCSYS/MODULES/TERMREAD.MOD,/GBCSYS/MODULES/TERMREAD.MOD
 TERMINAL_MORE,row,Terminal pager prompt,-- more --,-- continuar --
@@ -339,3 +339,10 @@ TERMINAL_DIRECTORY,row,Terminal stat directory type,Directory,Carpeta
 TERMINAL_SIZE,row,Terminal stat byte size prefix,"Bytes: ","Bytes: "
 TERMINAL_MODIFIED,row,Terminal stat modification date prefix,"Modified: ","Modificado: "
 TERMINAL_PATH_REQUIRED,row,Terminal command missing its path,A path is required,Se requiere una ruta
+TERMINAL_EDIT_PATH,row,Terminal completion module,/GBCSYS/MODULES/TERMEDIT.MOD,/GBCSYS/MODULES/TERMEDIT.MOD
+TERMINAL_COMPLETE,item,Terminal Edit menu completion,COMPLETE,COMPLETAR
+TERMINAL_NO_MATCH,row,Terminal completion found no candidate,No matching completion,Sin coincidencias
+TERMINAL_COMPLETE_LONG,row,Completion must fit the input limit,Completion exceeds line limit,La entrada es demasiado larga
+TERMINAL_COMPLETE_POSITION,row,Completion needs the caret at the end,Complete at end without selection,Completa al final sin seleccionar
+TERMINAL_COMPLETE_SYNTAX,row,Completion rejected unsupported syntax,Cannot complete this syntax,No se puede completar este comando
+TERMINAL_NO_MODULES,row,No registered module filenames present,No registered modules found,Sin aplicaciones registradas

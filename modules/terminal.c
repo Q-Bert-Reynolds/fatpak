@@ -1,9 +1,11 @@
 // Foreground console. Its PSRAM state belongs to the current Browse session;
 // no module-owned pointer survives return. File arguments/entries use host WRAM.
 #include "lib/terminal_console.h"
+#include "lib/terminal_path.h"
+#include "lib/terminal_commands.h"
 
 static char words[FIELD_MAX + 1];
-static char menu_lines[BOX_STRIDE * 4];
+static char menu_lines[BOX_STRIDE * 5];
 static unsigned char recalled;
 
 // The same text clipboard as the editor, with all-or-nothing bounded paste.
@@ -37,7 +39,7 @@ static unsigned char Pick(unsigned int first, unsigned char count, unsigned char
   unsigned char i, key;
   for (i = 0; i < count; ++i) {
     menu_lines[i * BOX_STRIDE] = ' ';
-    ModString(menu_lines + i * BOX_STRIDE + 1, first + i);
+    ModString(menu_lines + i * BOX_STRIDE + 1, first == S_SUB_CUT && i == 4 ? S_TERMINAL_COMPLETE : first + i);
   }
   while (1) {
     ModMenu(menu_lines, count, selected);
@@ -76,7 +78,8 @@ static unsigned char Menu(void) {
     if (choice == 3) { ModHideBox(); return 0; }
     if (choice == 1) { ModHideBox(); return TERMINAL_SETTINGS; }
     if (choice == 2) { Help(); break; }
-    edit = Pick(S_SUB_CUT, 4, 0);
+    edit = Pick(S_SUB_CUT, 5, 0);
+    if (edit == 4) { ModHideBox(); return TERMINAL_COMPLETE; }
     if (edit == 0xFE) { selected = 0; continue; }
     if (edit != 0xFF) Edit(edit);
     break;
@@ -117,49 +120,21 @@ static unsigned char Parse(char** command, char** argument) {
   return !quote;
 }
 
-// Canonical absolute/relative paths, never truncated or allowed above SD root.
-static unsigned char Resolve(const char* arg) {
-  unsigned char n, size;
-  if (*arg == '/') path[0] = 0;
-  else Copy(path, state.cwd);
-  n = Length(path);
-  while (*arg) {
-    if (*arg == '/') { ++arg; continue; }
-    if (arg[0] == '.' && (!arg[1] || arg[1] == '/')) { ++arg; continue; }
-    if (arg[0] == '.' && arg[1] == '.' && (!arg[2] || arg[2] == '/')) {
-      if (!n) return 0;
-      while (n && path[--n] != '/');
-      path[n] = 0;
-      arg += 2;
-      continue;
-    }
-    size = 0;
-    if (n + 1 >= PATH_SIZE) return 0;
-    path[n++] = '/';
-    while (*arg && *arg != '/') {
-      if (n + 1 >= PATH_SIZE || ++size >= FS_NAME_SIZE || (unsigned char)*arg < 32 || *arg == '\\' || *arg == ':') return 0;
-      path[n++] = *arg++;
-    }
-    path[n] = 0;
-  }
-  return 1;
-}
-
 static unsigned char Execute(void) {
   char *command, *arg;
-  unsigned char i;
+  unsigned char i, action;
   Copy(Copy(line, ">"), state.input.text);
   Print(line);
   if (!Parse(&command, &arg)) { Print("Syntax: command [word]"); return 0; }
   if (!*command) return 0;
-  if (Equal(command, "ls") || Equal(command, "stat") || Equal(command, "cat") || Equal(command, "more") || Equal(command, "head") || Equal(command, "hexdump")) {
-    if (!arg && !Equal(command, "ls")) { ModString(line, S_TERMINAL_PATH_REQUIRED); Print(line); return 0; }
+  action = Command(command);
+  if (action >= TERMINAL_LIST && action <= TERMINAL_HEX) {
+    if (!arg && action != TERMINAL_LIST) { ModString(line, S_TERMINAL_PATH_REQUIRED); Print(line); return 0; }
     if (!Resolve(arg ? (const char*)arg : ".")) { Print("Invalid/long path"); return 0; }
     Copy(c->path, path);
-    return Equal(command, "ls") ? TERMINAL_LIST : Equal(command, "stat") ? TERMINAL_STAT :
-      Equal(command, "head") ? TERMINAL_HEAD : Equal(command, "hexdump") ? TERMINAL_HEX : TERMINAL_CAT;
+    return action;
   }
-  if (Equal(command, "cd")) {
+  if (action == COMMAND_CD) {
     if (!Resolve(arg ? (const char*)arg : "/")) { Print("Invalid/long path"); return 0; }
     Copy(c->path, path);
     if (ModList(c->path, 0)) Print("Cannot read directory");
@@ -167,20 +142,21 @@ static unsigned char Execute(void) {
     return 0;
   }
   if (arg) { Print("Unexpected argument"); return 0; }
-  if (Equal(command, "pwd")) Print(state.cwd[0] ? (const char*)state.cwd : "/");
-  else if (Equal(command, "clear")) state.count = state.next = 0;
-  else if (Equal(command, "help")) {
+  if (action == COMMAND_PWD) Print(state.cwd[0] ? (const char*)state.cwd : "/");
+  else if (action == COMMAND_CLEAR) state.count = state.next = 0;
+  else if (action == COMMAND_HELP) {
     Print("help pwd cd [dir] ls [dir]");
     Print("stat cat more head hexdump");
-    Print("clear history");
+    Print("clear history modules");
     Print("Up/Down: history");
     Print("PgUp/PgDn: scroll output");
     Print("Select: keyboard");
     Print("Start: menu > Close");
   }
-  else if (Equal(command, "history")) {
+  else if (action == COMMAND_HISTORY) {
     for (i = 0; i < state.histories; ++i) Print(state.history[i]);
   }
+  else if (action == TERMINAL_MODULES) return TERMINAL_MODULES;
   else Print("Unknown command. Try help.");
   return 0;
 }
@@ -212,11 +188,19 @@ unsigned char ModuleMain(BrowseContext* context) {
     }
     if (mods & KB_MOD_CTRL) {
       i = key | 0x20;
+      if (i == 'c' && state.input.caret == state.input.anchor) {
+        Copy(Copy(Copy(line, ">"), state.input.text), "^C");
+        Print(line);
+        FieldSet(&state.input, "", 0);
+        recalled = state.histories;
+        continue;
+      }
       if (i == 'x' || i == 'c' || i == 'v') {
         Edit(i == 'x' ? 0 : i == 'c' ? 1 : 2);
         continue;
       }
     }
+    if (key == KEY_TAB) { request = TERMINAL_COMPLETE; break; }
     if (key == KEY_LAYOUT) continue; // Select toggled the OSK; redraw the background.
     if (key == KEY_MENU || key == KEY_ESCAPE) {
       request = Menu();

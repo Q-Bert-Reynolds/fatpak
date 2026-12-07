@@ -9,7 +9,10 @@ unsigned char* psram_window;
 static const char* source;
 static unsigned long source_size, last_offset;
 static unsigned int pages, entries;
-static unsigned char stop, fail_read;
+static unsigned int stop;
+static unsigned char fail_read;
+static const char** names;
+static const unsigned char* directories;
 static BrowseContext context;
 static FileEntry entry;
 static unsigned int counts[2];
@@ -30,7 +33,9 @@ char* ModString(char* dest, unsigned int id) {
     id == S_TERMINAL_READ_ERROR ? "Read error" : "message";
   strcpy(dest, text); return dest + strlen(text);
 }
-unsigned char ModKey(void) { ++pages; return stop ? stop : KEY_ENTER; }
+unsigned char ModKey(void) { return 0; }
+unsigned char ModFrame(void) { ++pages; return 0; }
+unsigned int ModEvent(void) { return stop ? stop : KEY_ENTER; }
 unsigned char ModRead(unsigned long offset, char* dest, unsigned char length) {
   last_offset = offset;
   if (fail_read || offset >= source_size) return 0;
@@ -39,13 +44,13 @@ unsigned char ModRead(unsigned long offset, char* dest, unsigned char length) {
 }
 unsigned char ModList(const char* path, const char* find) { (void)path; (void)find; counts[0] = entries; return 0; }
 unsigned char ModEntry(unsigned int index, void* dest) {
-  FileEntry* e = dest; snprintf(e->name, sizeof(e->name), "item%u", index); e->dir = 0; return 0;
+  FileEntry* e = dest; if(names)strcpy(e->name,names[index]);else snprintf(e->name, sizeof(e->name), "item%u", index); e->dir = directories ? directories[index] : 0; return 0;
 }
 static void Reset(const char* text) {
   memset(&state, 0, sizeof(state)); memset(&context, 0, sizeof(context));
   context.entry = &entry; context.counts = counts; context.stride = 40;
   c = &context; rows = 8; remaining = 7; cancelled = offset = 0; pages = stop = fail_read = 0;
-  source = text; source_size = strlen(text); last_offset = 0;
+  source = text; source_size = strlen(text); last_offset = 0; names = 0; directories = 0;
 }
 static const char* Row(unsigned char index) { return Slot((state.next + LINES - state.count + index) & (LINES - 1)); }
 static void Read(unsigned char command) {
@@ -63,6 +68,7 @@ int main(void) {
   strcpy(lines, ""); for(unsigned i=0;i<30;++i) { char s[12]; snprintf(s,sizeof(s),"line%u\n",i); strcat(lines,s); }
   Reset(lines); Read(TERMINAL_HEAD); assert(state.count == 10 && !strcmp(Row(9), "line9") && pages == 1);
   Reset(lines); stop = KEY_BACKSPACE; Read(TERMINAL_CAT); assert(cancelled && state.count == 7 && pages == 1 && last_offset <= 64);
+  Reset(lines); stop = (KB_MOD_CTRL << 8) | 'c'; Read(TERMINAL_CAT); assert(cancelled && !c->result);
   Reset(lines); stop = KEY_MENU; Read(TERMINAL_CAT); assert(cancelled && c->result == 2);
   Reset(lines); fail_read = 1; Read(TERMINAL_CAT); assert(state.count == 1 && !strcmp(Row(0), "Read error"));
   { char address[9]; *HexOffset(address, 0x1234ABCDUL) = 0; assert(!strcmp(address, "1234ABCD")); }
@@ -75,6 +81,10 @@ int main(void) {
   { static char large[65541]; memset(large, 'x', 65540); large[65536] = 'Z'; large[65540] = 0;
     Reset(large); Read(TERMINAL_CAT); assert(last_offset >= 65536 && state.count == 16 && pages > 100);
     assert(strchr(Row(15), 'Z'));
+  }
+  { static const char* files[]={"terminal.mod","ROGUE.MOD","TERMEDIT.MOD","TermRead.Mod","CLOCK.MOD"};
+    static const unsigned char dirs[]={0,0,0,0,1}; Reset(""); names=files; directories=dirs; entries=5;
+    Modules(); assert(state.count==3 && !strcmp(Row(0),"24 TERMINAL.MOD") && !strcmp(Row(1),"26 TERMEDIT.MOD") && !strcmp(Row(2),"25 TERMREAD.MOD"));
   }
   puts("Terminal streaming text, wrapping, head, hex, paged listing, metadata, errors and cancellation passed");
 }
