@@ -81,6 +81,14 @@ def write_if_changed(path, text):
         path.write_text(text)
 
 
+def required_abi(module, used, versions):
+    # Private host contexts can change without adding an SDK import.
+    minimum = module.get('min_abi', 1)
+    if type(minimum) is not int or not 1 <= minimum <= C['MODULE_ABI']:
+        raise ValueError('invalid min_abi for ' + module.get('name', 'module'))
+    return max([minimum] + [versions[symbol] for symbol in used])
+
+
 def manifest():
     modules = json.loads((ROOT / 'modules/modules.json').read_text())['modules']
     ids, names = set(), set()
@@ -89,6 +97,7 @@ def manifest():
             raise ValueError(f'module name must be an 8.3 base name: {module["name"]}')
         if module['id'] in ids or module['name'] in names or not 1 <= module['id'] <= 255:
             raise ValueError(f'duplicate or invalid module: {module["name"]}')
+        required_abi(module, (), {})
         ids.add(module['id'])
         names.add(module['name'])
     return modules
@@ -380,7 +389,7 @@ def build_module(module, versions):
     if '_ModuleMain' not in symbols or not PAGE_ADDRESS <= symbols['_ModuleMain'] < symbols['ModulePayloadEnd']:
         raise ValueError(f'{name}: no ModuleMain in the first page')
     size = symbols['ModulePayloadEnd'] - PAGE_ADDRESS
-    abi = max([versions[symbol] for symbol in used], default=1)
+    abi = required_abi(module, used, versions)
     image = (work / 'module.bin').read_bytes()
     payload = image[0x4000:0x4000 + size]
     extra = []

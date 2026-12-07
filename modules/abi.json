@@ -49,6 +49,7 @@
     ["Width", "unsigned char", "const char* text", 18],
     ["Grid", "void", "unsigned char rows, unsigned char gutter", 19, "far"],
     ["Caret", "void", "unsigned char row, unsigned char column", 20, "far"],
-    ["Clipboard", "unsigned char", "unsigned char write, char* text, unsigned char capacity", 20]
+    ["Clipboard", "unsigned char", "unsigned char write, char* text, unsigned char capacity", 20],
+    ["Directory", "unsigned char", "unsigned char mode, const char* path, void* entry", 21]
   ]
 }

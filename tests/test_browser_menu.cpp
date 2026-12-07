@@ -236,6 +236,10 @@ static void TerminalRead(const char* image,const char* symbols,const char* data,
     char folder[]="/tmp/fatpak-terminal-read-XXXXXX";Check(mkdtemp(folder),"terminal read SD");
     std::string root(folder);mkdir((root+"/GBCSYS").c_str(),0700);
     Write(root+"/GBCSYS/EDITOR.DAT",Read(data));InstallModules(root,data);
+    mkdir((root+"/inspect").c_str(),0700);mkdir((root+"/inspect/.git").c_str(),0700);
+    mkdir((root+"/inspect/-dash").c_str(),0700);
+    Write(root+"/inspect/visible.txt",{'a','b','c'});Write(root+"/inspect/.hidden",{'s','e','c','r','e','t'});
+    mkdir((root+"/badnames").c_str(),0700);Write(root+"/badnames/"+std::string(65,'x'),{'x'});
     Write(root+"/plain.txt",{'h','i','\n'});
     Write(root+"/control.txt",{'a','\t','b','\r','\n','c',1,'d','\r','e','\n'});
     std::string longtext;for(unsigned i=0;i<40;++i)longtext+="line"+std::to_string(i)+"\n";
@@ -250,7 +254,7 @@ static void TerminalRead(const char* image,const char* symbols,const char* data,
     auto command=[&](const std::string& text){
         const unsigned char scans[]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,
             0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};
-        for(char ch:text)key(ch==' '?0x29:ch=='/'?0x4A:ch=='.'?0x49:scans[ch-'a']);
+        for(char ch:text)key(ch==' '?0x29:ch=='/'?0x4A:ch=='.'?0x49:ch=='-'?0x4E:scans[ch-'a']);
         key(0x5A);Frames(core,240);
     };
     Frames(core,600);
@@ -282,6 +286,19 @@ static void TerminalRead(const char* image,const char* symbols,const char* data,
     pad(B_Key);if(byte("_osk_shown"))pad(Select_Key);
     command("clear");command("ls /gbcsys/modules");Check(row(15)=="-- more --","ls pages every module entry without a twelve-entry cutoff");
     pad(B_Key);Frames(core,240);
+    if(byte("_osk_shown"))pad(Select_Key);
+    command("clear");command("ls /inspect");
+    Check(has("visible.txt") && has("-dash/") && !has(".hidden") && !has(".git/"),"raw ls defaults hide dot files and directories");
+    unsigned hidden=byte("_show_hidden");memory->Write(syms.at("_show_hidden"),1);
+    command("clear");command("ls /inspect");Check(!has(".hidden") && !has(".git/"),"ls ignores browser hidden-file settings");
+    memory->Write(syms.at("_show_hidden"),hidden);
+    command("clear");command("ls -a /inspect");Check(has(".hidden") && has(".git/") && has("visible.txt"),"ls -a includes dot names without browser filtering");
+    command("clear");command("ls -al /inspect");bool metadata=false;
+    for(unsigned r=0;r<16;++r)metadata|=row(r)=="- 3" || row(r).find("- 3 ")==0;
+    Check(metadata && has("visible.txt") && has(".hidden"),"ls -al emits metadata and full names");
+    Check(memory->Read(syms.at("_dir"))==0 && memory->Read(syms.at("_dir")+1)==0,"raw directory closes before restoring terminal");
+    command("clear");command("ls -z /inspect");Check(has("Syntax: command [word]") && !has("visible.txt"),"unsupported options do not list a directory");
+    command("clear");command("ls -a /badnames");Check(has("Cannot read entry"),"raw iteration refuses names beyond the component limit instead of using aliases");
     Check(byte("tb_len")==length,"file commands preserve the document buffer");
     pad(Start_Key);pad(Up_Key);pad(A_Key);Frames(core,240);
     if(row(18)!=browser_header || row(0)!=browser_first || row(1)!=browser_second)fprintf(stderr,"Browser restored: header [%s]/[%s], rows [%s]/[%s], [%s]/[%s]\n",row(18).c_str(),browser_header.c_str(),row(0).c_str(),browser_first.c_str(),row(1).c_str(),browser_second.c_str());
@@ -400,13 +417,13 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     for(unsigned i=0;i<16;++i)Check(memory->GetVRAMBank0()[i]==0x80,"closing terminal restores the editor cursor tile");
     key(0x0D);Frames(core,180); // keyboard Tab opens terminal
     Check(row(0)==">pw" && !byte("_osk_shown") && byte("_tb_rows")==16,"keyboard entry preserves input and leaves OSK hidden");
-    key(0x23);key(0x5A); // pwd, Enter
+    key(0x23);key(0x5A);Frames(core,180); // pwd, Enter
     Check(row(0)==">pwd" && row(1)=="/" && row(2)==">","sprite prompt follows command output");
     auto command=[&](const std::string& text){
         const unsigned char scans[]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,
             0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};
         for(char ch:text)key(ch==' '?0x29:ch=='/'?0x4A:ch=='.'?0x49:scans[ch-'a']);
-        key(0x5A);
+        key(0x5A);Frames(core,180);
     };
     command("cd gbcsys");Check(row(18)==" /gbcsys","terminal has its own cwd");
     command("cd /..");Check(row(18)==" /gbcsys","failed root traversal retains cwd");

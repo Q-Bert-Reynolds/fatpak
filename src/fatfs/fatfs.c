@@ -273,7 +273,8 @@ static BYTE NextEntry(BYTE name) {
     else { // SFN
       lfn = !ord && sum == sum_sfn(entry);
       if (!lfn) list_start = list_slot;
-      if (!(attr & AM_SYS) && (show_hidden || (!(attr & AM_HID) && !(lfn && dot)))) { // SETTINGS > HIDDEN FILES
+      if ((name & 6) && lfn && !named) { list_error = FR_INVALID_NAME; return 0; }
+      if ((name & 2) || (!(attr & AM_SYS) && ((!(name & 4) && show_hidden) || (!(attr & AM_HID) && !(lfn && dot))))) { // SETTINGS > HIDDEN FILES
         dir.blk_ofs = lfn && named ? (DWORD)list_start << 5 : 0xFFFFFFFF;
         return attr & AM_DIR ? 1 : 2;
       }
@@ -374,6 +375,45 @@ static BYTE GetName(char* name) {
   return name != start;
 }
 
+// Shared metadata/name decoder for browser indexes and raw sequential iteration.
+static BYTE ReadEntry(FileEntry* entry, BYTE kind) {
+  BYTE exact = GetName(entry->name);
+  if (!exact) {
+    get_fileinfo(&dir, &info);
+    memcpy(entry->name, info.fname, FS_NAME_SIZE);
+  }
+  entry->size = ld_32(dir.dir + DIR_FileSize);
+  entry->time = ld_16(dir.dir + DIR_ModTime);
+  entry->date = ld_16(dir.dir + DIR_ModTime + 2);
+  entry->cdate = ld_16(dir.dir + DIR_CrtTime + 2);
+  entry->ctime = ld_16(dir.dir + DIR_CrtTime);
+  entry->adate = ld_16(dir.dir + DIR_LstAccDate);
+  entry->dir = kind == 0;
+  return exact;
+}
+
+// One foreground directory, borrowing the browser's DIR and invalidating its
+// marks. File/document handles are independent. All arguments are host memory.
+unsigned char fs_Directory(unsigned char mode, const char* path, FileEntry* entry) {
+  BYTE kind;
+  FRESULT result;
+  FATFS* volume;
+  if (mode == FS_DIR_OPEN) return f_opendir(&dir, path);
+  if (mode == FS_DIR_CLOSE) return f_closedir(&dir);
+  if (mode != FS_DIR_NEXT && mode != FS_DIR_VISIBLE) return FR_INVALID_PARAMETER;
+  result = validate(&dir.obj, &volume);
+  if (result) return result;
+  entry->name[0] = 0;
+  list_error = FR_OK;
+  // f_opendir starts at slot zero; sequential iteration does not use marks.
+  list_slot = (WORD)(dir.dptr >> 5);
+  kind = NextEntry(mode == FS_DIR_NEXT ? 3 : 5);
+  if (!kind) return list_error;
+  if (!ReadEntry(entry, kind - 1)) return FR_INVALID_NAME;
+  if (!NextSlot() && list_error) return list_error;
+  return FR_OK;
+}
+
 // reads the listed folder's entry at index, returns an FRESULT
 unsigned char fs_ListEntry(unsigned int index, FileEntry* entry) {
   BYTE kind = index >= list_counts[0], found;
@@ -394,17 +434,7 @@ unsigned char fs_ListEntry(unsigned int index, FileEntry* entry) {
     read_kind = 0xFF;
     return list_error ? list_error : FR_NO_FILE; // the folder changed
   }
-  if (!GetName(entry->name)) {
-    get_fileinfo(&dir, &info);
-    memcpy(entry->name, info.fname, FS_NAME_SIZE);
-  }
-  entry->size = ld_32(dir.dir + DIR_FileSize);
-  entry->time = ld_16(dir.dir + DIR_ModTime);
-  entry->date = ld_16(dir.dir + DIR_ModTime + 2);
-  entry->cdate = ld_16(dir.dir + DIR_CrtTime + 2);
-  entry->ctime = ld_16(dir.dir + DIR_CrtTime);
-  entry->adate = ld_16(dir.dir + DIR_LstAccDate);
-  entry->dir = kind == 0;
+  ReadEntry(entry, kind);
   NextSlot();
   return FR_OK;
 }

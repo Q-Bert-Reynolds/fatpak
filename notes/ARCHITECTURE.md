@@ -584,7 +584,12 @@ flowchart LR
   shows them), counting folders/files and marking
   every 16th slot in the 512-byte load buffer (spacing doubles past 128 marks).
   `fs_ListEntry` seeks from the nearest mark; `GetName` decodes LFNs, falling back
-  to `get_fileinfo` for non-BMP or high-byte SFNs.
+  to `get_fileinfo` for non-BMP or high-byte SFNs. `fs_Directory`/`ModDirectory`
+  (ABI 21) use the same slot/name decoder for sequential raw iteration: mode 1
+  sees hidden/system/dot entries, mode 3 omits them independently of Settings.
+  The iterator borrows the browser DIR (invalidating list state), rejects names
+  that cannot be represented exactly, and closes before the terminal resumes;
+  document and read-only file handles are independent.
 - **Browser** (`browser.c`): folders then files, `..` below root. Names aren't
   cached: visible rows are re-read on jumps, one row on scroll (same ring as
   text). Going up reselects the folder by name. Text opens via `LoadDocument`,

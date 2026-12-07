@@ -36,9 +36,10 @@ ASM's three-page version work on hardware; HELP, THEME, ASM's four-page version
 | `BROWSER.MOD` | 18 | 17 | The file browser's list (`browser/browser.c`'s `Browse`, at boot and FILE > OPEN; `src/browser/browse.h`): it asks the host for whatever runs another module or needs page 13 (opening, viewers, the menu, INFO, help, renaming) and runs again in the same place. The OS can't browse without it on the card. While it runs `module_busy` is 2: mouse clicks are the browser's, fullscreen shows no BUSY, the SGB log flushes. SETTINGS > SORT is sorted here (`Sort`: records at `SORT_BLOCK`, kept between runs in the same folder) | 7,045 B + 327 B BSS |
 | `CCC.MOD` | 15 | 14 | After `CCB.MOD`: code generation; fills in the `AsmContext` for `ASM.MOD` (`ASM_TEXT`) | wide, 3 pages: 6,454 + 7,283 + 7,087 B, 147 B BSS |
 | `CCERR.MOD` | 16 | 9 | After a C pass stops on an error: the box's text (file, line, `C ERROR <n>`, name) and the cursor's place | 1,103 B + 48 B BSS |
-| `TERMINAL.MOD` | 24 | 20 | Browser Select/Tab opens the console; prompt, input selection and shared clipboard, cwd/history and menu. File commands save and yield to the host ([TERMINAL.md](TERMINAL.md)) | 6,519 B + 872 B BSS |
-| `TERMREAD.MOD` | 25 | 20 | Host-dispatched read-only terminal commands: paged `ls`, exact-path `stat`, streaming `cat`/`more`, ten-line `head`, `hexdump`, and registered module discovery. Uses `ModRead` on the host's read-only handle; shares only the console's reserved PSRAM state, returns before another module runs | 4,943 B + 844 B BSS |
-| `TERMEDIT.MOD` | 26 | 20 | Host-dispatched command/path completion, shared-prefix expansion and paged candidates; checked forty-byte input replacement with filename escaping | 4,503 B + 928 B BSS |
+| `TERMINAL.MOD` | 24 | 21 | Browser Select/Tab opens the console; prompt, input selection and shared clipboard, cwd/history and menu. Enter saves and yields to the host parser ([TERMINAL.md](TERMINAL.md)) | 4,539 B + 873 B BSS |
+| `TERMREAD.MOD` | 25 | 21 | Host-dispatched read-only terminal commands: raw paged `ls -a/-l`, exact-path `stat`, streaming `cat`/`more`, ten-line `head`, `hexdump`, and registered module discovery. Uses `ModRead` on the host's read-only handle; shares only the console's reserved PSRAM state, returns before another module runs | 5,320 B + 845 B BSS |
+| `TERMEDIT.MOD` | 26 | 21 | Host-dispatched command/path completion, shared-prefix expansion and paged candidates; checked forty-byte input replacement with filename escaping | 4,818 B + 929 B BSS |
+| `TERMCMD.MOD` | 27 | 21 | Host-dispatched bounded parser, `ls` options, strict paths, builtins and history; returns an action before readers/tools load | 3,621 B + 772 B BSS |
 
 ## Rules
 
@@ -277,7 +278,12 @@ around `tb_Read`, since the module may have moved the window.
 ### ABI
 
 The table at `MODULE_TABLE` (`$7F00`, bank 1) reserves `MODULE_SLOTS` (50)
-entries. Entries are append-only; changing one's meaning needs a new entry.
+entries, all assigned as of ABI 21. Entries are append-only; changing one's
+meaning needs a new entry. A manifest `min_abi` can raise the requirement above
+SDK imports when a module relies on a changed private host context. The four
+terminal modules require ABI 21 together for the new dispatcher/state layout.
+The directory stub uses `FAR_THUNK`, which preserves stack arguments; the legacy
+`BANKED_C` wrapper pushes onto that stack and is limited to register arguments.
 
 | Entry | ABI | Does |
 | --- | --- | --- |
@@ -328,6 +334,7 @@ entries. Entries are append-only; changing one's meaning needs a new entry.
 | `ModGrid(rows, gutter)` | 19 | At 160x144 the first `rows` text rows (CSVVIEW's column header: 1) stay put in the window, their own block like the bars, while the rest scroll under them (`Layout`, `RenderWindowRows`; `grid_pin`), and each text row's last `gutter` tiles are drawn like the bars (`RenderSelectionMask`). `0, 0` ends it; call it before returning |
 | `ModCaret(row, column)` | 20 | Sprite cursor in a background row after drawing text; row `0xFF` hides it. Selection is a single logical range rendered with `ModSelect` spans. No document cursor or caret set is modified. |
 | `ModClipboard(write, text, capacity)` | 20 | Shared editor text clipboard through host-owned copying. Write: copy `capacity` bytes (up to 40). Read: return the length, or `0xFF` if it exceeds capacity; no partial read. Module pointers survive only the call; PSRAM window is restored. Empty writes are a no-op. |
+| `ModDirectory(mode, path, entry)` | 21 | Foreground sequential directory iterator using host WRAM arguments: `FS_DIR_OPEN` (0), `FS_DIR_NEXT` (1, all real entries), `FS_DIR_CLOSE` (2), `FS_DIR_VISIBLE` (3, hide system/hidden/dot names independently of Settings). Returns FRESULT; successful reads with an empty name mean EOF. Names that exceed exact representation fail with `FR_INVALID_NAME`. Shares the browser's DIR; rebuild browser lists after use and do not overlap directory/list operations. File/document handles remain independent. |
 
 `PANEL_INLINE` (in `ui/panel.h`) keeps input in background rows and reserves only
 the OSK. Opening follows normal pad/keyboard detection. `ModWidth` measures the

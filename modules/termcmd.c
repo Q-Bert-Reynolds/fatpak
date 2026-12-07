@@ -1,0 +1,27 @@
+// Parse/execute only after the prompt yields; substantial shell work stays off
+// the prompt page. Return before the host dispatches any reader or tool module.
+#include "lib/terminal_console.h"
+#include "lib/terminal_path.h"
+#include "lib/terminal_commands.h"
+#include "lib/terminal_shell.h"
+
+unsigned char ModuleMain(TerminalCommandContext* request) {
+  unsigned char action, i;
+  c = request->browser;
+  Save(1);
+  rows = c->rows;
+  ModPanel(1 | PANEL_INLINE | PANEL_VIEW);
+  action = Execute();
+  if (state.input.length) {
+    if (state.histories == HISTORY) {
+      for (i = 1; i < HISTORY; ++i) Copy(state.history[i - 1], state.history[i]);
+      --state.histories;
+    }
+    Copy(state.history[state.histories++], state.input.text);
+  }
+  state.input.text[0] = 0;
+  state.input.length = state.input.caret = state.input.anchor = state.input.left = 0;
+  Save(0);
+  ModPanel(0);
+  return action;
+}

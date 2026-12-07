@@ -4,8 +4,8 @@
 // PutStr(dest, id) and Str(id) (src/strings.asm), ModString in modules; S_PART(id, n) is the
 // text after its nth {}, up to the next
 #define S_PART(id, n) ((id) | ((n) << 12))
-#define STR_COUNT 347
-#define STR_HASH 0x8AEAu
+#define STR_COUNT 348
+#define STR_HASH 0xCD86u
 #define LANGUAGES 2
 #define LANG_CODES "ENES" // 2 characters each: /GBCSYS/LANG/<code>.DAT
 #define S_MENU_FILE 0 // FILE
@@ -325,7 +325,7 @@
 #define S_TERMINAL_PATH 314 // /GBCSYS/MODULES/TERMINAL.MOD
 #define S_TERMINAL_FOOTER 315 // <SELECT>Keyboard <START>Menu
 #define S_TERMINAL_KEYS_FOOTER 316 // ↵Run ≡Menu
-#define S_TERMINAL_HELP_COMMANDS 317 // help pwd cd ls stat hexdump
+#define S_TERMINAL_HELP_COMMANDS 317 // help pwd cd ls [-al] stat hexdump
 #define S_TERMINAL_HELP_MORE 318 // clear history modules cat more head
 #define S_TERMINAL_HELP_MOVE 319 // Left/Right: move cursor
 #define S_TERMINAL_HELP_SELECT 320 // Shift+arrows: select
@@ -355,4 +355,5 @@
 #define S_TERMINAL_COMPLETE_POSITION 344 // Complete at end without selection
 #define S_TERMINAL_COMPLETE_SYNTAX 345 // Cannot complete this syntax
 #define S_TERMINAL_NO_MODULES 346 // No registered modules found
+#define S_TERMINAL_SHELL_PATH 347 // /GBCSYS/MODULES/TERMCMD.MOD
 #endif

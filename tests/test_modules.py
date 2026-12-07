@@ -3,7 +3,7 @@
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from module_build import package, assembly, sdk, PAGE_SIZE, C
+from module_build import package, assembly, sdk, required_abi, PAGE_SIZE, C
 
 
 def rejected(function, *args):
@@ -96,6 +96,10 @@ def fixtures():
     assert '_Helper__far:' in wide and 'call _Helper__far' in wide and 'call _ModFar' in wide, wide
     assert used == {'_ModRow','_ModText','_ModFar'}, used
     rejected(assembly,[one+'\n\tld hl, _Helper'],versions,[two])
+    assert required_abi({}, {'_ModRow'}, versions) == 1
+    assert required_abi({'min_abi': C['MODULE_ABI']}, {'_ModRow'}, versions) == C['MODULE_ABI']
+    rejected(required_abi, {'min_abi': C['MODULE_ABI']+1}, set(), versions)
+    rejected(required_abi, {'min_abi': 0}, set(), versions)
     print('Module packer bounds and SDK import checks passed')
 
 if __name__ == '__main__': fixtures()

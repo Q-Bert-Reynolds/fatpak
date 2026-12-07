@@ -4,6 +4,12 @@
 #include <stdio.h>
 #define HOST_TEST
 #include "../modules/terminal.c"
+#include "../modules/lib/terminal_path.h"
+#include "../modules/lib/terminal_commands.h"
+#include "../modules/lib/terminal_shell.h"
+#define ModuleMain CommandMain
+#include "../modules/termcmd.c"
+#undef ModuleMain
 
 static unsigned char memory[3][512];
 static char screen[20][WIDTH + 1];
@@ -11,6 +17,7 @@ static unsigned char caret_row, caret_column, selections[20][2];
 static char clipboard[128];
 static unsigned char clipboard_length;
 unsigned char* psram_window;
+unsigned char ModPanel(unsigned char flags) { (void)flags; return 0; }
 void ModCaret(unsigned char row, unsigned char column) { caret_row = row; caret_column = column; }
 void ModSelect(unsigned char row, unsigned char first, unsigned char end) {
   if (row == 0xFF) { memset(selections, 0, sizeof(selections)); return; }
@@ -84,6 +91,13 @@ int main(void) {
   assert(Run("ls") == TERMINAL_LIST && !*c->path);
   assert(Run("cat /missing") == TERMINAL_CAT && !strcmp(c->path, "/missing"));
   assert(Run("stat /Folder") == TERMINAL_STAT && !strcmp(c->path, "/Folder"));
+  assert(Run("ls -a -l -- /Folder") == TERMINAL_LIST && state.options == 3 && !strcmp(c->path,"/Folder"));
+  assert(Run("ls -la /Folder") == TERMINAL_LIST && state.options == 3);
+  assert(!Run("ls -z /Folder"));
+  assert(!Run("ls /Folder /Other"));
+  assert(!Run("ls -a -l -- /Folder extra"));
+  assert(Run("ls -- -a") == TERMINAL_LIST && !state.options && !strcmp(c->path,"/-a"));
+  assert(Run("ls") == TERMINAL_LIST && !state.options);
   Print("bad\001name\x7f");
   assert(!strcmp(Slot((state.next + LINES - 1) & (LINES - 1)), "bad?name?"));
   for (int i = 0; i < 30; ++i) Print("output");
@@ -115,5 +129,13 @@ int main(void) {
   FieldKey(&state.input, 'd', KB_MOD_CTRL); assert(state.input.caret == 2 && state.input.anchor == 2);
   clipboard_length = 41; Edit(2); assert(!strcmp(state.input.text, "cd"));
   memcpy(clipboard, "a\nb", 3); clipboard_length = 3; Edit(2); assert(!strcmp(state.input.text, "cd"));
+  memset(&state,0,sizeof(state));FieldSet(&state.input,"pwd",3);Save(0);
+  { TerminalCommandContext request;request.browser=c;
+    assert(CommandMain(&request)==0);Save(1);
+    assert(!state.input.length && state.histories==1 && !strcmp(state.history[0],"pwd") && state.count==2);
+    FieldSet(&state.input,"ls -al /Folder",14);Save(0);
+    assert(CommandMain(&request)==TERMINAL_LIST);Save(1);
+    assert(!state.input.length && state.options==3 && state.histories==2 && !strcmp(c->path,"/Folder"));
+  }
   puts("Terminal parser, paths, output bounds, inline prompt and PSRAM state passed");
 }

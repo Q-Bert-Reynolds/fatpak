@@ -18,14 +18,21 @@ File details remain under FILE > INFO. The terminal starts in the browser's
 folder but keeps its own cwd thereafter; returning preserves the browser's
 folder, selection and filter. Its state lasts for the current browser session.
 
-The commands are `help`, `pwd`, `cd [directory]`, `ls [directory]`,
+The commands are `help`, `pwd`, `cd [directory]`, `ls [-al] [--] [directory]`,
 `stat path`, `cat path`, `more path`, `head path`, `hexdump path`, `clear`,
-`history` and `modules`. Commands accept one optional word with quotes and
-backslash escapes; unsupported composition and excess arguments are rejected.
+`history` and `modules`. Commands accept a path word with quotes and backslash
+escapes; `ls` additionally accepts `-a`, `-l`, `-al`/`-la` and `--` (end of
+options). Up to five words fit within the forty-byte input limit. Unsupported
+options, composition and excess arguments are rejected before directory I/O.
 `cd` without an argument goes to SD root. Paths are checked and cannot climb
-above root. `ls` uses the browser's directory service (including its hidden-file
-setting) and pages through every entry. Raw iteration and `ls -a/-l` remain future
-work; the browser's sort/filter state is invalidated and rebuilt after a command.
+above root. `ls` streams entries in filesystem order through the raw directory
+service, independently of browser sorting, filtering and hidden-file settings.
+Plain `ls` omits hidden/system/dot names; `-a` includes every real entry, including
+`.git` and `.gitignore`, but does not synthesize `.` or `..`. `-l` prints a metadata
+row (type `d`/`-`, bytes, FAT date/time when available) followed by the complete
+wrapped name. `--` permits a directory whose name begins with `-`. The browser's
+directory state is rebuilt after returning from the terminal. Names that cannot
+be represented exactly within filesystem limits produce an error, never an alias.
 
 `stat` reports file/directory type, byte size and the FAT modification timestamp
 (the mounted root has no timestamp). `cat` and `more` stream text in 64-byte
@@ -43,17 +50,23 @@ and opens the terminal menu. Paging is forward-only, with sixteen rows retained
 in scrollback. The OSK stays hidden while reading. Cancellation keeps the
 output already produced, the command history and the browser session intact.
 
-`TERMINAL.MOD` saves its state and returns before the host opens a file and runs
-`TERMREAD.MOD` (module ID 25). The reader uses the existing `ModRead` service,
-never loads the whole file, then closes and restores the terminal. The host
-keeps file handles out of Settings and other application flows. The console,
-reader and completion helper share `modules/lib/terminal_console.h` and the same
-three PSRAM blocks; none calls another module. No new public module ABI entry is needed.
+`TERMINAL.MOD` saves its state and returns before the host runs `TERMCMD.MOD`
+(module ID 27) to parse/execute a command and update history. It then returns a
+host action; file commands open the exact file before `TERMREAD.MOD` (ID 25)
+runs. The reader uses `ModRead` for files and `ModDirectory` (ABI 21) for sequential
+directory iteration. Both return before another module loads. The foreground
+iterator borrows the browser's DIR, preserving document/file handles; it closes
+on EOF, error, cancellation and loader failure. Directory calls must not overlap
+browser listings or another iterator. All four terminal modules share the same
+three PSRAM blocks. No module calls another module.
 
 Tab or EDIT > COMPLETE completes the command or its path argument. Completion
 requires the caret at the end of the input with no selection. A shared prefix
 is expanded; another invocation lists ambiguous matches through the pager.
-Directory matches end in `/`; `cd` and `ls` offer only directories. FAT filename
+Directory matches end in `/`; `cd` and `ls` offer only directories. Completion
+accepts a path after `ls` options and `--`; it does not complete option names.
+Completion still uses browser listing visibility; `-a` changes listing output.
+FAT filename
 matching ignores ASCII case. Quotes and escapes are understood, and completed
 names are rewritten with backslash escapes so spaces and shell punctuation stay
 literal. The entire edit must fit the forty-byte input limit; otherwise input
@@ -86,7 +99,7 @@ The terminal reserves PSRAM `$3a05-$3a07`: one block for cwd, browser return
 path, input and history, then two for output. It does not borrow document, sort or module scratch storage.
 Non-ASCII output currently displays as `?`; filesystem names retain their bytes.
 
-Raw directory iteration, tool dispatch, file mutations, scripts and Git remain
+Tool dispatch, file mutations, scripts and Git remain
 future milestones. Command modules never invoke another module directly.
 
 The useful first target is a foreground shell, streaming file commands, command
@@ -112,7 +125,7 @@ existing `FATPAK_ONLY=terminal` UI regression.
   overwriting existing destinations; delete handles files/empty directories.
 - `modules/abi.json` exposes display/input, source/file reads, PSRAM loading,
   progress and other selected services. It has no general command arguments,
-  standard streams, directory iterator or general writable file-handle API.
+  standard streams or general writable file-handle API.
 - `RunModule` is synchronous and rejects nesting. Modules have fixed entry
   points/IDs; they are not arbitrary executable files with a C `main(argc,argv)`.
 - The host already invokes `ASM.MOD`, then `LINK.MOD`, and writes build outputs.
@@ -204,8 +217,9 @@ opening/truncating a redirection target.
 
 Reuse host file operations where their semantics match; add missing operations
 through shared services. Do not duplicate FatFs inside every command module.
-The browser's list is sorted/filtered for UI and skips hidden/dot names; Git
-and `ls -a` need an iterator that sees `.git`, `.gitignore` and other real files.
+The browser's list is sorted/filtered for UI and skips hidden/dot names. The
+raw directory iterator used by `ls -a` sees `.git`, `.gitignore` and other real
+files; future Git commands can use the same service.
 Directory walking must not clobber an open editor document or another command's
 file handle. `FF_FS_LOCK` is currently disabled, so enforce handle/ownership
 rules in the host rather than assuming FatFs rejects conflicting operations.
@@ -504,11 +518,12 @@ cooperative cancellation before any irreversible publication step.
 
 ## Delivery and validation
 
-1. **Console and read-only shell.** Prompt, history, cwd, completion, paging,
+1. **Console and read-only shell (implemented).** Prompt, history, cwd, completion, paging,
    `ls/stat/cat/hexdump` and module discovery. Verify document/scrollback ownership.
-2. **File operations and tool commands.** Shared strict paths, raw directory
-   iteration, streaming handles, safe writes, `cp/mv/mkdir/rm`, build/assembler
-   adapters and clear exit statuses. Keep existing menu/module callers working.
+2. **File operations and tool commands (in progress).** Strict paths and raw
+   directory iteration are implemented. Next: writable streaming handles, safe
+   writes, `cp/mv/mkdir/rm`, build/assembler adapters and clear exit statuses.
+   Keep existing menu/module callers working.
 3. **Batch composition.** Redirection, short-circuit sequences, scripts, then
    bounded spooled pipes. Test cancellation, full cards, incomplete output,
    quoted paths, glob limits and input/output aliases.

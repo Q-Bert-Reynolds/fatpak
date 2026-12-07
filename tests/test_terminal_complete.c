@@ -60,6 +60,8 @@ int main(void) {
   Reset("cat 'space na");names=files;dirs=folders;counts[0]=6;Complete();assert(!strcmp(state.input.text,"cat space\\ name.txt "));
   Reset("cd ");names=files;dirs=folders;counts[0]=6;Complete();assert(!strcmp(state.input.text,"cd Sub\\ Dir/"));
   Reset("ls su");names=files;dirs=folders;counts[0]=6;Complete();assert(!strcmp(state.input.text,"ls Sub\\ Dir/"));
+  Reset("ls -a -l -- su");names=files;dirs=folders;counts[0]=6;Complete();assert(!strcmp(state.input.text,"ls -a -l -- Sub\\ Dir/"));
+  Reset("ls -al su");names=files;dirs=folders;counts[0]=6;Complete();assert(!strcmp(state.input.text,"ls -al Sub\\ Dir/"));
   Reset("cat /Folder/oth");names=files;counts[0]=6;Complete();assert(!strcmp(listed,"/Folder") && !strcmp(state.input.text,"cat /Folder/Other.txt "));
   Reset("cat ../oth");strcpy(state.cwd,"/Folder/Child");names=files;counts[0]=6;Complete();assert(!strcmp(listed,"/Folder") && !strcmp(state.input.text,"cat ../Other.txt "));
   Reset("cd ..");strcpy(state.cwd,"/Folder");Complete();assert(!strcmp(state.input.text,"cd ../"));
@@ -80,7 +82,9 @@ int main(void) {
     Reset("cat a");names=exact;dirs=folders+3;counts[0]=1;Complete();
     assert(!strcmp(state.input.text,"cat a") && !strcmp(Last(),"too long")); } // a directory's slash must also fit
   { static const char* utf8[]={"caf\xC3\xA9.txt","caf\xC3\xAA.txt"};Reset("cat ca");names=utf8;counts[0]=2;
-    Complete();assert(!strcmp(state.input.text,"cat caf")); }
+    Complete();assert(!strcmp(state.input.text,"cat caf"));
+    Reset("ls -al ca");names=utf8;dirs=(const unsigned char[]){1,1};counts[0]=2;Complete();
+    assert(!strcmp(state.input.text,"ls -al caf")); }
   assert(sizeof(state)<=512);
   puts("Terminal command/path completion, quoting, common prefixes, bounds, UTF-8 boundaries and errors passed");
 }

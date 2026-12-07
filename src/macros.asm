@@ -71,14 +71,15 @@ MACRO TRAMPOLINE ;\1 = jump address
   call Trampoline
 ENDM
 
-;ROM0 stub body for calling C in another bank from C, keeps a, de, bc args and a, bc returns
-;C functions called this way can't take stack args (more than 2 args, or a 32 bit first arg)
+;FarCallInline moves the call frame off the CPU stack, preserving C stack args
+;as well as a, de, bc arguments/returns. Use this for new paged C stubs.
 MACRO FAR_THUNK ;\1 = function in a page: calls it with a, bc, de kept (FarCallInline), 6 bytes
   call FarCallInline
   DB BANK(\1)
   DW \1
 ENDM
 
+;Legacy bank switch pushes AF onto the CPU stack: register arguments only.
 MACRO BANKED_C ;\1 = C function
   ld h, a
   ldh a, [loaded_bank]

@@ -17,7 +17,7 @@ typedef struct {
   char browser[PATH_SIZE]; // browser return path, retained across command-module handoffs
   Field input;
   char history[HISTORY][FIELD_MAX + 1];
-  unsigned char histories, next, count;
+  unsigned char histories, next, count, options;
 } TerminalState;
 typedef char TerminalStateFitsBlock[sizeof(TerminalState) <= 512 ? 1 : -1];
 

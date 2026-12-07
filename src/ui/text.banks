@@ -1,6 +1,6 @@
 # Code placement; feature ownership follows the source files.
 *: 5
 4: PutNumber2 CopyName
-14: PutNumber2
+15: PutNumber2
 15: CopyName
 10: PutText

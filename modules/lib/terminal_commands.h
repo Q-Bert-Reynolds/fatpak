@@ -13,6 +13,13 @@ static const TerminalCommandEntry commands[] = {
   {"more", TERMINAL_CAT}, {"head", TERMINAL_HEAD}, {"hexdump", TERMINAL_HEX},
   {"clear", COMMAND_CLEAR}, {"history", COMMAND_HISTORY}, {"modules", TERMINAL_MODULES}
 };
+// Option spelling shared by parsing and completion. Zero means not an option.
+static unsigned char ListOption(const char* text) {
+  if (Equal(text, "-a")) return TERMINAL_ALL;
+  if (Equal(text, "-l")) return TERMINAL_LONG;
+  if (Equal(text, "-al") || Equal(text, "-la")) return TERMINAL_ALL | TERMINAL_LONG;
+  return 0;
+}
 static unsigned char Command(const char* name) {
   unsigned char i;
   for (i = 0; i < sizeof(commands) / sizeof(commands[0]); ++i)

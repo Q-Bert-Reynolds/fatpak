@@ -160,7 +160,7 @@ ASM = {
     'ColCheckKey': ['_tb_ClipLength'], 'ColTooBig': ['_Str', '_ShowMessage'],
     'ColReplace': ['ColPart', 'ColJoin', '_UndoDeleting', '_tb_DeleteRange', 'ColPut', 'ColClipLeft', '_tb_ClipGet', 'ColInsert', '_UndoInserted'],
     # BROWSER.MOD's ModList and ModEntry: FileList's banked stubs (fatfs.asm)
-    '_ModuleAPIList': ['_fs_List'], '_ModuleAPIEntry': ['_fs_ListEntry'], '_ModuleAPISession': ['_fs_SessionSave'], '_ModuleAPIWait': ['_MenuKey'],
+    '_ModuleAPIDirectory': ['_fs_Directory'], '_ModuleAPIList': ['_fs_List'], '_ModuleAPIEntry': ['_fs_ListEntry'], '_ModuleAPISession': ['_fs_SessionSave'], '_ModuleAPIWait': ['_MenuKey'],
     # interrupt handlers
     'VBLInterrupt': ['gbdk_DMATransfer', 'LatchPad'],
     'LCDInterrupt': ['RenderLCDInterrupt'],  # via rLCDInterrupt; the editor's handler

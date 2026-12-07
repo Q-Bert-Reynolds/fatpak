@@ -30,6 +30,8 @@ _FileInspect::   BANKED_C _fs_Inspect
 SECTION FRAGMENT "FatFs Stubs", ROM0
 _ModuleAPIList::;ModList and ModEntry (ABI 17, BROWSER.MOD): their arguments are FileList's, host memory
 _FileList::      BANKED_C _fs_List
+_FileDirectory::
+_ModuleAPIDirectory:: FAR_THUNK _fs_Directory;ABI 21: open/next/close raw directory, host-owned arguments
 _ModuleAPIEntry::
 _FileListEntry:: BANKED_C _fs_ListEntry
 _FileLoad::      BANKED_C _fs_Load

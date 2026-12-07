@@ -1,5 +1,7 @@
 # Code placement; feature ownership follows the source files.
 *: 5
-6: ToggleBars BeginFullScreen EndFullScreen Uncount SetRows
+6: SetRows
+9: ToggleBars BeginFullScreen EndFullScreen
+10: Uncount
 12: BeginView
-7: Render
+12: Render

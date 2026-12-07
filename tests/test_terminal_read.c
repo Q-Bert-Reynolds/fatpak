@@ -8,7 +8,8 @@ static unsigned char memory[3][512];
 unsigned char* psram_window;
 static const char* source;
 static unsigned long source_size, last_offset;
-static unsigned int pages, entries;
+static unsigned int pages, entries, raw_at, opens, closes;
+static unsigned char directory_error, next_error;
 static unsigned int stop;
 static unsigned char fail_read;
 static const char** names;
@@ -46,10 +47,22 @@ unsigned char ModList(const char* path, const char* find) { (void)path; (void)fi
 unsigned char ModEntry(unsigned int index, void* dest) {
   FileEntry* e = dest; if(names)strcpy(e->name,names[index]);else snprintf(e->name, sizeof(e->name), "item%u", index); e->dir = directories ? directories[index] : 0; return 0;
 }
+unsigned char ModDirectory(unsigned char mode, const char* path, void* dest) {
+  FileEntry* e = dest; (void)path;
+  if (!mode) { ++opens; raw_at = 0; return directory_error; }
+  if (mode == 2) { ++closes; return 0; }
+  if (next_error) return next_error;
+  while (raw_at < entries) {
+    ModEntry(raw_at++, e);
+    if (mode == 3 && e->name[0] == '.') continue;
+    return 0;
+  }
+  e->name[0] = 0; return 0;
+}
 static void Reset(const char* text) {
   memset(&state, 0, sizeof(state)); memset(&context, 0, sizeof(context));
   context.entry = &entry; context.counts = counts; context.stride = 40;
-  c = &context; rows = 8; remaining = 7; cancelled = offset = 0; pages = stop = fail_read = 0;
+  c = &context; rows = 8; remaining = 7; cancelled = offset = 0; pages = stop = fail_read = 0; opens = closes = directory_error = next_error = 0;
   source = text; source_size = strlen(text); last_offset = 0; names = 0; directories = 0;
 }
 static const char* Row(unsigned char index) { return Slot((state.next + LINES - state.count + index) & (LINES - 1)); }
@@ -85,6 +98,18 @@ int main(void) {
   { static const char* files[]={"terminal.mod","ROGUE.MOD","TERMEDIT.MOD","TermRead.Mod","CLOCK.MOD"};
     static const unsigned char dirs[]={0,0,0,0,1}; Reset(""); names=files; directories=dirs; entries=5;
     Modules(); assert(state.count==3 && !strcmp(Row(0),"24 TERMINAL.MOD") && !strcmp(Row(1),"26 TERMEDIT.MOD") && !strcmp(Row(2),"25 TERMREAD.MOD"));
+  }
+  { static const char* files[]={"visible.txt",".gitignore",".git"};
+    static const unsigned char dirs[]={0,0,1};Reset("");names=files;directories=dirs;entries=3;
+    Listing();assert(state.count==1 && !strcmp(Row(0),"visible.txt") && opens==1 && closes==1);
+    Reset("");names=files;directories=dirs;entries=3;state.options=TERMINAL_ALL;Listing();
+    assert(state.count==3 && !strcmp(Row(1),".gitignore") && !strcmp(Row(2),".git/") && closes==1);
+    Reset("");names=files;entries=1;state.options=TERMINAL_LONG;
+    entry.size=123;entry.date=((2026-1980)<<9)|(12<<5)|6;entry.time=(13<<11)|(42<<5);Listing();
+    assert(state.count==2 && !strcmp(Row(0),"- 123 2026-12-06 13:42") && !strcmp(Row(1),"visible.txt"));
+    Reset("");directory_error=1;Listing();assert(opens==1 && closes==0 && state.count==1);
+    Reset("");next_error=1;Listing();assert(opens==1 && closes==1 && state.count==1);
+    Reset("");entries=40;stop=KEY_BACKSPACE;Listing();assert(cancelled && closes==1 && raw_at==8);
   }
   puts("Terminal streaming text, wrapping, head, hex, paged listing, metadata, errors and cancellation passed");
 }

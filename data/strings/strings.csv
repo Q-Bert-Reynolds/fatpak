@@ -316,7 +316,7 @@ NAME_PATH,row,"NAME.MOD's path (src/editor/name.c: Str's buffer is resident), th
 TERMINAL_PATH,row,TERMINAL.MOD path,/GBCSYS/MODULES/TERMINAL.MOD,/GBCSYS/MODULES/TERMINAL.MOD
 TERMINAL_FOOTER,bar,Terminal pad shortcuts,<SELECT>Keyboard <START>Menu,<SELECT>Teclado <START>Menú
 TERMINAL_KEYS_FOOTER,bar,Terminal keyboard shortcuts,↵Run ≡Menu,↵Ejecutar ≡Menú
-TERMINAL_HELP_COMMANDS,row,Terminal help 10 consecutive lines,help pwd cd ls stat hexdump,help pwd cd ls stat hexdump
+TERMINAL_HELP_COMMANDS,row,Terminal help 10 consecutive lines,help pwd cd ls [-al] stat hexdump,help pwd cd ls [-al] stat hexdump
 TERMINAL_HELP_MORE,row,,clear history modules cat more head,clear history modules cat more head
 TERMINAL_HELP_MOVE,row,,Left/Right: move cursor,Izq./Der.: mover cursor
 TERMINAL_HELP_SELECT,row,,Shift+arrows: select,Mayús+flechas: seleccionar
@@ -346,3 +346,4 @@ TERMINAL_COMPLETE_LONG,row,Completion must fit the input limit,Completion exceed
 TERMINAL_COMPLETE_POSITION,row,Completion needs the caret at the end,Complete at end without selection,Completa al final sin seleccionar
 TERMINAL_COMPLETE_SYNTAX,row,Completion rejected unsupported syntax,Cannot complete this syntax,No se puede completar este comando
 TERMINAL_NO_MODULES,row,No registered module filenames present,No registered modules found,Sin aplicaciones registradas
+TERMINAL_SHELL_PATH,row,Terminal parser and builtins module,/GBCSYS/MODULES/TERMCMD.MOD,/GBCSYS/MODULES/TERMCMD.MOD

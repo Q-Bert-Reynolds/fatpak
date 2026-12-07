@@ -23,7 +23,7 @@ static unsigned char Starts(const char* name, const char* prefix) {
 // Same words/quotes/escapes as Execute, accepting an unfinished quote at EOF.
 // Replacing the whole active word lets completion safely escape its spelling.
 static unsigned char Lex(void) {
-  unsigned char i, n = 0, active = 0, quote = 0, ch;
+  unsigned char i, n = 0, active = 0, quote = 0, ch, have_arg = 0, options = 1;
   word = 0;
   command_word[0] = token[0] = 0;
   for (i = 0; i < state.input.length; ++i) {
@@ -32,12 +32,14 @@ static unsigned char Lex(void) {
       if (active) {
         token[n] = 0;
         if (word == 1) Copy(command_word, token);
+        else if (Equal(command_word, "ls") && options && Equal(token, "--")) options = 0;
+        else if (!(Equal(command_word, "ls") && options && ListOption(token))) have_arg = 1;
         active = 0;
       }
       continue;
     }
     if (!active) {
-      if (++word > 2) return 0;
+      if (have_arg || ++word > (Equal(command_word, "ls") ? 5 : 2)) return 0;
       start = i;
       n = 0;
       active = 1;
@@ -53,7 +55,7 @@ static unsigned char Lex(void) {
     else if (!quote && (ch == ';' || ch == '|' || ch == '&' || ch == '<' || ch == '>' || ch == '$')) return 0;
     token[n++] = ch;
   }
-  if (!active) { if (++word > 2) return 0; start = state.input.length; n = 0; }
+  if (!active) { if (have_arg || ++word > (Equal(command_word, "ls") ? 5 : 2)) return 0; start = state.input.length; n = 0; }
   token[n] = 0;
   return 1;
 }
@@ -95,7 +97,7 @@ static void Apply(void) {
     n = Escaped(n, common[i]); if (n == 0xFF) goto long_input;
   }
   if (matches == 1) {
-    if (word == 2 && directory) {
+    if (word > 1 && directory) {
       if (n == FIELD_MAX) goto long_input;
       edited[n++] = '/';
     }
@@ -146,7 +148,7 @@ static void Complete(void) {
   }
   if (!matches) { Message(S_TERMINAL_NO_MATCH); return; }
   // A shared UTF-8 prefix must not end halfway through a character.
-  if (word == 2 && matches > 1)
+  if (word > 1 && matches > 1)
     while (common_length && ((unsigned char)common[common_length] & 0xC0) == 0x80) --common_length;
   if (matches == 1 || common_length > Length(token + stem)) { Apply(); return; }
   // No additional shared spelling: show candidates using the console's pager.

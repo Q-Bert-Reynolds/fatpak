@@ -635,7 +635,7 @@ RowsShift::
   scf
   ret
 
-FIXED "Draw row dispatch"
+SECTION "Draw row dispatch", ROM0
 _DrawRow::
   call FarCallInline
   DB BANK(DrawRow)

@@ -1,5 +1,5 @@
 # Code placement; feature ownership follows the source files.
 *: 5
-7: DpadRepeat
+10: DpadRepeat
 
 5: MenuKey

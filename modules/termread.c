@@ -13,26 +13,39 @@ static unsigned char Message(unsigned int id) {
 }
 
 static void Listing(void) {
-  unsigned int at, total;
-  unsigned char n;
-  if (ModList(c->path, 0)) { Message(S_TERMINAL_DIRECTORY_ERROR); return; }
-  total = c->counts[0];
-  if (!total) { Message(S_TERMINAL_EMPTY); return; }
-  for (at = 0; at < total; ++at) {
-    if (ModEntry(at, c->entry)) { Message(S_TERMINAL_ENTRY_ERROR); return; }
-    n = 0;
-    while (n < WIDTH - 3 && c->entry->name[n]) { line[n] = c->entry->name[n]; ++n; }
-    // Names up to the filesystem's full component limit are printed in pieces.
-    if (c->entry->name[n]) {
-      line[n] = 0;
-      if (!Print(line)) return;
-      Copy(line, c->entry->name + n);
-      n = Length(line);
+  unsigned char n, found = 0;
+  char* end;
+  if (ModDirectory(FS_DIR_OPEN, c->path, c->entry)) { Message(S_TERMINAL_DIRECTORY_ERROR); return; }
+  while (1) {
+    if (ModDirectory(state.options & TERMINAL_ALL ? FS_DIR_NEXT : FS_DIR_VISIBLE, 0, c->entry)) { Message(S_TERMINAL_ENTRY_ERROR); break; }
+    if (!c->entry->name[0]) { if (!found) Message(S_TERMINAL_EMPTY); break; }
+    found = 1;
+    // Narrow screens get a metadata row followed by the complete wrapped name.
+    if (state.options & TERMINAL_LONG) {
+      line[0] = c->entry->dir ? 'd' : '-'; line[1] = ' ';
+      end = PutNumber(line + 2, c->entry->size); *end++ = ' ';
+      if (c->entry->date) {
+        end = PutNumber(end, 1980 + (c->entry->date >> 9)); *end++ = '-';
+        end = PutNumber2(end, (c->entry->date >> 5) & 15); *end++ = '-';
+        end = PutNumber2(end, c->entry->date & 31); *end++ = ' ';
+        end = PutNumber2(end, c->entry->time >> 11); *end++ = ':';
+        end = PutNumber2(end, (c->entry->time >> 5) & 63);
+      }
+      *end = 0;
+      if (!Print(line)) break;
+    }
+    Copy(line, c->entry->name);
+    n = Length(line);
+    // Keep room for the directory marker even at the component length limit.
+    if (c->entry->dir && n == WIDTH) {
+      if (!Print(line)) break;
+      n = 0;
     }
     if (c->entry->dir) line[n++] = '/';
     line[n] = 0;
-    if (!Print(line)) return;
+    if (!Print(line)) break;
   }
+  ModDirectory(FS_DIR_CLOSE, 0, 0);
 }
 
 static void Stat(void) {

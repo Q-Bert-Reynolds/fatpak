@@ -37,6 +37,15 @@ extern unsigned char FileList(const char* path, const char* find); // FRESULT, U
 extern unsigned char FileListEntry(unsigned int index, FileEntry* entry); // FRESULT, folders first
 extern unsigned int fs_count; // entries FileList found
 extern unsigned int fs_found; // index of the folder it was asked to find, 0xFFFF if it isn't there
+// One foreground iterator shares the browser's DIR; callers must rebuild browser
+// lists afterwards and must not overlap FileList or another directory iterator.
+// Path/entry must live in host WRAM. NEXT returns an empty name at EOF, FRESULT
+// on errors; names that cannot be represented exactly fail with FR_INVALID_NAME.
+#define FS_DIR_OPEN 0
+#define FS_DIR_NEXT 1 // every real entry, including hidden/system/dot names
+#define FS_DIR_CLOSE 2
+#define FS_DIR_VISIBLE 3 // skip hidden/system/dot names, regardless of Settings
+extern unsigned char FileDirectory(unsigned char mode, const char* path, void* entry);
 extern unsigned char FileLoad(const char* path); // FRESULT, replaces the text buffer
 extern unsigned char FileSave(const char* path); // FRESULT
 extern unsigned char FileLoadData(const char* path); // FRESULT, copies the data file to PSRAM

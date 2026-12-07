@@ -20,7 +20,8 @@ OMIT: f_getfree f_truncate
 12: fs_GameCopy get_fattime ReadGameRTC WriteGameRTC BackupRegistry RegistrySum fs_Save
 4: SnapshotCopy SnapshotStore fs_Snapshot fs_LoadLanguage
 6: SnapshotFile GamePath fs_LoadFile fs_LoadData
-7: fs_ViewOpen fs_ViewRead fs_ViewClose
+7: fs_ViewOpen fs_ViewRead
+15: fs_ViewClose
 5: CheatApply
 
 FIXED: fs_ListEntry
@@ -32,7 +33,7 @@ FIXED: session_path fs_SaveSwap
 6: Open
 11: SameName
 4: fs_List
-FIXED: fs_Mount
+11: fs_Mount
 FIXED: fs_LoadModule
 # after a build, from BuildFile
 FIXED: fs_WriteImage
@@ -41,3 +42,6 @@ FIXED: fs_WriteImage
 4: Signature
 6: SnapshotPath
 4: StreamBlocks
+
+FIXED: ReadEntry
+7: fs_Directory
