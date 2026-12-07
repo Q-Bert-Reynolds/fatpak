@@ -5,18 +5,17 @@
 
 extern FILINFO info;
 unsigned char FileStat(const char* path, FileEntry* entry) {
-  unsigned char result = FileMount();
-  if (result) return result;
-  if (!*path || (path[0] == '/' && !path[1])) {
-    entry->dir = 1;
-    memset(&entry->size, 0, 8);
-    return 0;
+  unsigned char result; // f_stat mounts the volume; the synthetic root needs no lookup.
+  if (!*path) {
+    // Populate the same contiguous size/date/time fields used for real entries.
+    memset(&info, 0, 9);
+    info.fattrib = AM_DIR;
   }
-  result = f_stat(path, &info);
-  if (!result) {
-    entry->dir = !!(info.fattrib & AM_DIR);
+  else if ((result = f_stat(path, &info))) return result;
+  {
+    entry->dir = ((unsigned char)(info.fattrib & AM_DIR)) >> 4;
     // SDCC: contiguous DWORD size, WORD date, WORD time in both records.
     memcpy(&entry->size, &info.fsize, 8);
   }
-  return result;
+  return 0;
 }

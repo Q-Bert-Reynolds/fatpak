@@ -1,7 +1,9 @@
 #ifndef FATPAK_TERMINAL_H
 #define FATPAK_TERMINAL_H
+#include "../constants.h"
 #define TERMINAL_RESUME 2 // BrowseContext.terminal bit: keep the saved browser path on command return
 #define TERMINAL_WRITES 4 // host advertises the directory-write request protocol
+#define TERMINAL_COPY_HOST 8 // host supplies the appended copy destination buffer
 #define TERMINAL_SETTINGS 1 // console saved its session; host opens Settings
 #define TERMINAL_LIST 2
 #define TERMINAL_STAT 3
@@ -13,6 +15,7 @@
 #define TERMINAL_EXECUTE 14
 #define TERMINAL_MKDIR 15
 #define TERMINAL_RMDIR 16
+#define TERMINAL_COPY 17
 #define TERMINAL_NOT_DIRECTORY 0xFE
 #define TERMINAL_ALL 1
 #define TERMINAL_LONG 2
@@ -23,6 +26,7 @@ typedef struct {
   unsigned long size; // valid only after a successful file-view open
   unsigned char command, error;
   const char* document_dir; // present only when TERMINAL_WRITES is advertised
+  char* destination; // host-owned PATH_SIZE bytes, only with TERMINAL_COPY_HOST
 } TerminalCommandContext;
 
 void TerminalCommand(void* browser, unsigned char command);

@@ -20,7 +20,8 @@ folder, selection and filter. Its state lasts for the current browser session.
 
 The commands are `help`, `pwd`, `cd [directory]`, `ls [-al] [--] [directory]`,
 `stat path`, `cat path`, `more path`, `head path`, `hexdump path`, `clear`,
-`history`, `modules`, `mkdir [--] directory` and `rmdir [--] directory`. Commands accept a path word with quotes and backslash
+`history`, `modules`, `mkdir [--] directory`, `rmdir [--] directory` and
+`cp [--] source destination`. Commands accept a path word with quotes and backslash
 escapes; `ls` additionally accepts `-a`, `-l`, `-al`/`-la` and `--` (end of
 options). Up to five words fit within the forty-byte input limit. Unsupported
 options, composition and excess arguments are rejected before directory I/O.
@@ -46,6 +47,21 @@ including hidden entries. Missing/unrepresentable entries or read/close errors
 refuse the write. `mkdir` permits a new final component. A session entered through
 an alias must return to an actual directory spelling before removing folders.
 
+`cp` copies one regular file to an exact destination path, using the browser's
+host copy service. It refuses existing files/directories, the source itself,
+missing parents, directory sources and unsupported flags (`-r`, `-f`, etc.).
+There is no implicit insertion of the source basename into a destination
+folder. Quotes and `--` work for both arguments; the forty-byte input limit
+still applies to the complete command. Both argument positions support path
+completion. Source components and existing destination parents must use actual
+entry names; hidden entries are included in validation. Copies preserve bytes,
+including empty and binary files beyond 64 KB. The copy reads disk contents,
+without auto-saving a pending editor document. It runs synchronously; progress
+and cooperative cancellation are future work. The shared copy service checks
+short writes and output close failures and attempts to remove incomplete output
+on a write failure. Success is silent; existing destinations and other failures
+produce localized messages. No overwrite or recursive flags are accepted.
+
 `stat` reports file/directory type, byte size and the FAT modification timestamp
 (the mounted root has no timestamp). `cat` and `more` stream text in 64-byte
 chunks, wrap at the console width, expand tabs to four-character stops, and
@@ -64,13 +80,20 @@ output already produced, the command history and the browser session intact.
 
 `TERMINAL.MOD` saves its state and returns before the host runs `TERMCMD.MOD`
 (module ID 27) to parse/execute a command and update history. It then returns a
-host action; directory mutations run in the host after the module returns, then
+host action; write operations run in the host after the module returns, then
 invoke `TERMCMD.MOD` again to report the result without duplicating history.
 The host advertises this private write protocol in `BrowseContext.terminal`;
-new command modules refuse writes on older hosts. The request's document-folder
-pointer is read only when that capability is present. No filesystem mutation
-runs while a module owns page 13. Read commands open the exact file before `TERMREAD.MOD` (ID 25)
-runs. The reader uses `ModRead` for files and `ModDirectory` (ABI 21) for sequential
+new command modules refuse writes on older hosts. A separate
+`TERMINAL_COPY_HOST` bit advertises the appended host-owned destination pointer;
+`cp` checks it before accessing that field. The 128-byte destination buffer
+borrows the console's WRAMX text cache while `TERMCMD` is active. This helper
+writes PSRAM output without drawing rows or paging; single-page loading and
+panel layout leave that cache intact. The UI redraws every row on return.
+Keeping this buffer off the 1 KB CPU stack avoids overflowing at FatFs cluster
+allocation, verified by a >64 KB binary copy and a stack canary. The request's
+document-folder pointer is read only when `TERMINAL_WRITES` is present. No filesystem mutation
+runs while a module owns page 13. Read commands open the exact file before
+`TERMREAD.MOD` (ID 25) runs. The reader uses `ModRead` for files and `ModDirectory` (ABI 21) for sequential
 directory iteration. Both return before another module loads. The foreground
 iterator borrows the browser's DIR, preserving document/file handles; it closes
 on EOF, error, cancellation and loader failure. Directory calls must not overlap
@@ -117,7 +140,7 @@ The terminal reserves PSRAM `$3a05-$3a07`: one block for cwd, browser return
 path, input and history, then two for output. It does not borrow document, sort or module scratch storage.
 Non-ASCII output currently displays as `?`; filesystem names retain their bytes.
 
-Tool dispatch, file copying/moving/deletion, scripts and Git remain
+Tool dispatch, recursive copying, file moving/deletion, scripts and Git remain
 future milestones. Command modules never invoke another module directly.
 
 The useful first target is a foreground shell, streaming file commands, command
@@ -125,6 +148,13 @@ adapters for modules and a deliberately bounded Git-compatible implementation.
 Processes, virtual memory, users/permissions, background jobs and networking are
 not prerequisites. All names and new interfaces below are proposed; this file
 does not change the current ABI or project syntax.
+
+`FATPAK_ONLY=terminal_copy bash tests/run_browser_menu.sh` checks quoted,
+hidden, empty and binary copies, duplicate/self/directory rejection, unsaved
+document preservation and the host stack guard on DMG/CGB. The host allocator
+no longer forces large-file state to one low-byte address; a link assertion
+keeps it above interrupt/RST vectors. `bash tests/run_large_doc.sh` checks the
+large-file editor's model-based edits and saves after this placement change.
 
 Native regressions: `bash tests/run_terminal.sh`,
 `bash tests/run_terminal_read.sh` and `bash tests/run_terminal_complete.sh`.
@@ -542,8 +572,9 @@ cooperative cancellation before any irreversible publication step.
 1. **Console and read-only shell (implemented).** Prompt, history, cwd, completion, paging,
    `ls/stat/cat/hexdump` and module discovery. Verify document/scrollback ownership.
 2. **File operations and tool commands (in progress).** Strict paths and raw
-   directory iteration and single-directory `mkdir/rmdir` are implemented.
-   Next: writable streaming handles, safe writes, `cp/mv/rm`, build/assembler adapters and clear exit statuses.
+   directory iteration, single-directory `mkdir/rmdir` and no-overwrite single-file
+   `cp` are implemented.
+   Next: writable streaming handles, safe writes, recursive copying, `mv/rm`, build/assembler adapters and clear exit statuses.
    Keep existing menu/module callers working.
 3. **Batch composition.** Redirection, short-circuit sequences, scripts, then
    bounded spooled pipes. Test cancellation, full cards, incomplete output,

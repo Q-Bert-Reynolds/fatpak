@@ -50,7 +50,7 @@ int main(void) {
   Reset("pw");Complete();assert(!strcmp(state.input.text,"pwd ") && !state.count);
   Reset("he");Complete();assert(!strcmp(state.input.text,"he") && state.count==3); // help/head/hexdump, no common extension
   Reset("h");Complete();assert(!strcmp(state.input.text,"h") && state.count==4); // also history
-  Reset("");Complete();assert(state.count==14 && pages==1 && !*state.input.text);
+  Reset("");Complete();assert(state.count==15 && pages==2 && !*state.input.text);
   Reset("modules ");Complete();assert(!strcmp(Last(),"no match") && !*listed);
   Reset("cat spa");names=files;dirs=folders;counts[0]=6;Complete();
   assert(!strcmp(state.input.text,"cat space\\ n") && !*listed && !state.count);
@@ -60,6 +60,11 @@ int main(void) {
   Reset("cat 'space na");names=files;dirs=folders;counts[0]=6;Complete();assert(!strcmp(state.input.text,"cat space\\ name.txt "));
   Reset("cd ");names=files;dirs=folders;counts[0]=6;Complete();assert(!strcmp(state.input.text,"cd Sub\\ Dir/"));
   Reset("mkd");Complete();assert(!strcmp(state.input.text,"mkdir "));
+  Reset("cp oth");names=files;dirs=folders;counts[0]=6;Complete();assert(!strcmp(state.input.text,"cp Other.txt "));
+  Reset("cp Other.txt su");names=files;dirs=folders;counts[0]=6;Complete();assert(!strcmp(state.input.text,"cp Other.txt Sub\\ Dir/"));
+  Reset("cp -- Other.txt spa");names=files;dirs=folders;counts[0]=6;Complete();assert(!strcmp(state.input.text,"cp -- Other.txt space\\ n"));
+  Reset("cp a b extra");Complete();assert(!strcmp(Last(),"syntax") && !*listed);
+  Reset("cp -r su");Complete();assert(!strcmp(Last(),"syntax") && !*listed);
   Reset("rmdir su");names=files;dirs=folders;counts[0]=6;Complete();assert(!strcmp(state.input.text,"rmdir Sub\\ Dir/"));
   Reset("mkdir -- su");names=files;dirs=folders;counts[0]=6;Complete();assert(!strcmp(state.input.text,"mkdir -- Sub\\ Dir/"));
   Reset("rmdir su extra");Complete();assert(!strcmp(Last(),"syntax") && !*listed);

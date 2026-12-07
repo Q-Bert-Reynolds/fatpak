@@ -6,21 +6,34 @@
 #include "../editor/state.h"
 #include "../fatfs/fatfs.h"
 
+extern unsigned char tile_buffer[];
 extern unsigned char FileStat(const char* path, FileEntry* entry);
 // This orchestration runs only after the prompt returns, so page 13 is restored.
-static unsigned char Shell(TerminalCommandContext* request) {
+static unsigned char Dispatch(TerminalCommandContext* request) {
   unsigned char result;
   BrowseContext* c = request->browser;
-  c->terminal |= TERMINAL_WRITES;
+  c->terminal |= TERMINAL_WRITES | TERMINAL_COPY_HOST;
   request->document_dir = file_dir;
   for (;;) {
     module_context = request;
     result = RunModule(Str(S_TERMINAL_SHELL_PATH), MODULE_TERMCMD);
     if (result) { ShowModuleError(result); return 0; }
-    if ((unsigned char)(module_status - TERMINAL_MKDIR) > 1) return module_status;
-    request->command = module_status;
-    request->error = module_status == TERMINAL_MKDIR ? f_mkdir(c->path) : f_unlink(c->path);
+    result = module_status;
+    if ((unsigned char)(result - TERMINAL_MKDIR) > 2) return result;
+    request->command = result;
+    if (result == TERMINAL_COPY) result = FileCopy(c->path, request->destination);
+    else if (result == TERMINAL_MKDIR) result = f_mkdir(c->path);
+    else result = f_unlink(c->path);
+    request->error = result;
   }
+}
+// TERMCMD writes only PSRAM output and never draws rows or runs a pager. Borrow
+// the console's first 128 text-cache bytes for the destination; the UI redraws
+// all rows on return. This keeps FatFs's deepest allocation path off the stack.
+// One-page helpers leave this WRAMX cache alone while loading/restoring pages.
+static unsigned char Shell(TerminalCommandContext* request) {
+  request->destination = (char*)tile_buffer;
+  return Dispatch(request);
 }
 void TerminalCommand(void* browser, unsigned char command) {
   BrowseContext* c = browser;

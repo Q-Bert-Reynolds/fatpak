@@ -8,15 +8,17 @@
 unsigned char ModuleMain(TerminalCommandContext* request) {
   unsigned char action, i;
   c = request->browser;
+  shell_request = request;
   Save(1);
   rows = c->rows;
   ModPanel(1 | PANEL_INLINE | PANEL_VIEW);
   // The host returns write results through a second invocation. Do not execute
   // the cleared input or add another history entry while reporting the result.
-  if (request->command == TERMINAL_MKDIR || request->command == TERMINAL_RMDIR) {
+  if (request->command == TERMINAL_MKDIR || request->command == TERMINAL_RMDIR || request->command == TERMINAL_COPY) {
     if (request->error) {
       ModString(line, request->error == TERMINAL_NOT_DIRECTORY ? S_TERMINAL_NOT_DIRECTORY :
-        request->error == 8 /* FR_EXIST */ ? S_NAME_EXISTS : S_TERMINAL_WRITE_ERROR);
+        request->error == 8 /* FR_EXIST */ ? S_NAME_EXISTS :
+        request->command == TERMINAL_COPY ? S_TERMINAL_COPY_ERROR : S_TERMINAL_WRITE_ERROR);
       Print(line);
     }
     action = 0;

@@ -1,6 +1,8 @@
 #ifndef FATPAK_TERMINAL_SHELL_H
 #define FATPAK_TERMINAL_SHELL_H
 static const char* document_dir;
+static TerminalCommandContext* shell_request;
+static char* second_argument;
 static unsigned char spelling_error;
 static char tokens[FIELD_MAX + 1];
 // Bounded words, quotes and escapes. Validate all options before any I/O.
@@ -11,7 +13,7 @@ static unsigned char Parse(char** command, char** argument) {
   char* args[5];
   state.options = 0;
   *command = tokens;
-  *argument = 0;
+  *argument = second_argument = 0;
   while ((ch = *s++)) {
     if (!quote && (ch == ' ' || ch == '\t')) {
       if (active) { *d++ = 0; active = 0; }
@@ -34,12 +36,16 @@ static unsigned char Parse(char** command, char** argument) {
   }
   *d = 0;
   if (quote) return 0;
-  if (DirectoryWrite(*command)) {
+  if (PathOptions(*command)) {
     i = word > 1 && Equal(args[1], "--") ? 2 : 1;
-    if (word > i + 1) return 0;
+    if (word > i + (Equal(*command, "cp") ? 2 : 1)) return 0;
     if (word > i) {
       if (i == 1 && args[i][0] == '-') return 0;
       *argument = args[i];
+      if (word > i + 1) {
+        second_argument = args[i + 1];
+        if (i == 1 && second_argument[0] == '-') return 0;
+      }
     }
     return 1;
   }
@@ -86,7 +92,7 @@ static unsigned char Spelled(const char* name, unsigned char create) {
       found = 0;
     }
     if (ModDirectory(FS_DIR_CLOSE, 0, 0)) return 0;
-    if (error || (!found && !(create && !name[end]))) return 0;
+    if (error || (!found && !(create == 1 && !name[end]))) return 0;
     while (i < end) { c->path[i] = name[i]; ++i; }
     c->path[i] = 0;
   }
@@ -107,6 +113,22 @@ static unsigned char Execute(void) {
   if (!Parse(&command, &arg)) { Print("Syntax: command [word]"); return 0; }
   if (!*command) return 0;
   action = Command(command);
+  if (action == TERMINAL_COPY) {
+    if (!(c->terminal & TERMINAL_COPY_HOST)) { ModString(line, S_TERMINAL_WRITE_HOST); Print(line); return 0; }
+    if (!arg || !*arg || !second_argument || !*second_argument) { ModString(line, S_TERMINAL_PATH_REQUIRED); Print(line); return 0; }
+    spelling_error = 0;
+    if (!Resolve(arg) || !*path || !Spelled(path, 2)) goto copy_path_error;
+    if (c->entry->dir) { ModString(line, S_TERMINAL_COPY_DIRECTORY); Print(line); return 0; }
+    // The host's request is stable across font/file page swaps and loading the
+    // next helper. Preserve the source there while resolving the destination.
+    Copy(shell_request->destination, path);
+    if (!Resolve(second_argument) || !*path || !Spelled(path, 1)) goto copy_path_error;
+    Copy(c->path, shell_request->destination);
+    Copy(shell_request->destination, path);
+    return action;
+copy_path_error:
+    ModString(line, S_TERMINAL_WRITE_PATH); Print(line); return 0;
+  }
   if (action == TERMINAL_MKDIR || action == TERMINAL_RMDIR) {
     if (!(c->terminal & TERMINAL_WRITES)) { ModString(line, S_TERMINAL_WRITE_HOST); Print(line); return 0; }
     if (!arg || !*arg) { ModString(line, S_TERMINAL_PATH_REQUIRED); Print(line); return 0; }
@@ -144,6 +166,7 @@ static unsigned char Execute(void) {
     Print("stat cat more head hexdump");
     Print("clear history modules");
     Print("mkdir rmdir [--] dir");
+    Print("cp [--] source destination");
     Print("Up/Down: history");
     Print("PgUp/PgDn: scroll output");
     Print("Select: keyboard");

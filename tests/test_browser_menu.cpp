@@ -231,6 +231,67 @@ static void InstallModules(const std::string& root,const char* data)
     for(const char* name:{"Light.json","Dark.json"})Write(root+"/GBCSYS/THEMES/"+name,Read(bin.substr(0,bin.size()-12)+"data/themes/"+name));
 }
 
+// Single-file terminal copies use the existing host service and its own FILs.
+static void TerminalCopy(const char* image,const char* symbols,const char* data,bool color) {
+    char folder[]="/tmp/fatpak-terminal-copy-XXXXXX";Check(mkdtemp(folder),"terminal copy SD");
+    std::string root(folder);mkdir((root+"/GBCSYS").c_str(),0700);
+    Write(root+"/GBCSYS/EDITOR.DAT",Read(data));InstallModules(root,data);
+    mkdir((root+"/folder").c_str(),0700);
+    const std::vector<u8> plain={'h','i','\n'}, original={'k','e','e','p'};
+    Write(root+"/plain.txt",plain);Write(root+"/space name.txt",plain);
+    Write(root+"/existing.bin",original);Write(root+"/.secret",original);Write(root+"/empty.bin",{});
+    std::vector<u8> binary(65539);for(size_t i=0;i<binary.size();++i)binary[i]=u8(i*17+(i>>8));
+    Write(root+"/big.bin",binary);
+    GearboyCore core;core.Init();core.SetEverdriveFolder(folder);core.SetPS2KeyboardEnabled(true);
+    Check(core.LoadROM(image,!color),"terminal copy ROM");auto memory=core.GetMemory();auto syms=Symbols(symbols);
+    auto byte=[&](const char* name){return memory->Read(syms.at(name));};
+    auto row=[&](unsigned n){std::string t;for(unsigned i=0;i<40;++i){unsigned ch=memory->Read(syms.at("tile_buffer")+n*40+i);if(!ch)break;t+=char(ch);}while(!t.empty()&&t.back()==' ')t.pop_back();return t;};
+    auto has=[&](const std::string& text){for(unsigned r=0;r<16;++r)if(row(r)==text)return true;return false;};
+    auto pad=[&](Gameboy_Keys k){core.KeyPressed(k);Frames(core,4);core.KeyReleased(k);Frames(core,90);};
+    auto key=[&](u8 code){core.QueuePS2KeyboardScanCode(code);Frames(core,4);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(code);Frames(core,50);};
+    auto command=[&](const std::string& text){
+        const unsigned char scans[]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,
+            0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};
+        for(char ch:text)key(ch==' '?0x29:ch=='/'?0x4A:ch=='.'?0x49:ch=='-'?0x4E:ch=='\''?0x52:scans[ch-'a']);
+        key(0x5A);Frames(core,240);
+        for(unsigned i=0;i<300 && byte("_module_id")!=24;++i)Frames(core,60);
+        Check(byte("_module_id")==24,"copy command returns to terminal");Frames(core,120);
+    };
+    auto exists=[&](const std::string& path){struct stat st;return stat((root+path).c_str(),&st)==0;};
+    Frames(core,600);
+    unsigned selected=0;while(selected<16 && row(selected)!=" plain.txt")++selected;Check(selected<16,"copy document fixture listed");
+    for(unsigned i=0;i<selected;++i)pad(Down_Key);pad(A_Key);Frames(core,180);
+    key(0x22);Check(byte("tb_len")==4 && byte("_modified"),"unsaved document before copying");
+    core.QueuePS2KeyboardScanCode(0x14);Frames(core,4);key(0x44);
+    core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(0x14);Frames(core,240);
+    // OpenFile asks before browsing an edited document. Approve entering the
+    // chooser; no new file is loaded, so its buffer and dirty flag stay live.
+    pad(Down_Key);pad(A_Key);Frames(core,180);
+    Check(byte("_modified") && byte("tb_len")==4,"browsing keeps pending document edits live");
+    key(0x0D);Frames(core,180);Check(row(0)==">","copy terminal prompt");
+    for(unsigned i=0;i<32;++i)memory->Write(syms.at("stack_top")+i,0xA5);
+    command("cp plain.txt copy.txt");Check(Read(root+"/copy.txt")==plain,"cp copies disk bytes without saving unsaved edits");
+    command("cp big.bin copied.bin");Check(Read(root+"/copied.bin")==binary,"cp preserves every binary byte past 64 KB");
+    command("cp empty.bin blank.bin");Check(exists("/blank.bin") && Read(root+"/blank.bin").empty(),"cp creates an empty destination");
+    command("cp 'space name.txt' 'space copy.txt'");Check(Read(root+"/space copy.txt")==plain,"cp accepts two quoted paths");
+    command("cp .secret secret.bin");Check(Read(root+"/secret.bin")==original,"cp sees hidden source entries independently of browser visibility");
+    command("cp plain.txt existing.bin");Check(Read(root+"/existing.bin")==original && has("Name already exists"),"cp refuses existing destinations");
+    command("cp plain.txt plain.txt");Check(Read(root+"/plain.txt")==plain && has("Name already exists"),"cp refuses its own source");
+    command("cp plain.txt folder");Check(!exists("/folder/plain.txt") && has("Name already exists"),"cp requires an exact destination rather than implicit directory insertion");
+    command("cp folder newfolder");Check(!exists("/newfolder") && has("cp accepts files only"),"cp refuses directory sources without creating output");
+    command("cp missing.txt missing.bin");Check(!exists("/missing.bin"),"missing source creates no output");
+    command("cp plain.txt /missing/new.bin");Check(!exists("/missing"),"cp does not create missing parents");
+    command("cp -r folder recursive");Check(!exists("/recursive") && has("Syntax: command [word]"),"unsupported recursive flags fail before copying");
+    command("cp plain.txt existing.bin.");Check(Read(root+"/existing.bin")==original,"FAT spelling variants never replace existing output");
+    pad(Select_Key);Check(byte("_osk_shown"),"copy test opens the OSK");
+    command("cp plain.txt osk.txt");Check(Read(root+"/osk.txt")==plain,"copy destination survives the inline panel and OSK transition");
+    Check(byte("tb_len")==4 && byte("_modified") && Text(memory,syms.at("_file_name"))=="plain.txt","copies preserve pending document edits and identity");
+    for(unsigned i=0;i<32;++i)Check(memory->Read(syms.at("stack_top")+i)==0xA5,"copy dispatcher and FatFs stay within the host stack");
+    pad(Start_Key);pad(Up_Key);pad(A_Key);Frames(core,240);Check(row(18)==" /","copy returns to the original browser directory");
+    Check(byte("tb_len")==4 && byte("_modified"),"closing terminal preserves unsaved document");
+    fprintf(stderr,"%s terminal copies: quoted/hidden/empty/binary files, no overwrite, document ownership and stack passed\n",color?"CGB":"DMG");
+}
+
 // Read-only terminal services and paging, with real files and module handoffs.
 static void TerminalRead(const char* image,const char* symbols,const char* data,bool color) {
     char folder[]="/tmp/fatpak-terminal-read-XXXXXX";Check(mkdtemp(folder),"terminal read SD");
@@ -1939,6 +2000,7 @@ int main(int argc,char** argv) {
     Check(argc==4,"usage: test GBCOS.BIN GBCOS.sym EDITOR.DAT");
     if(const char* only=getenv("FATPAK_ONLY")){ // one test, both models (FATPAK_ONLY=csv)
         if(!strcmp(only,"terminal_complete")){TerminalComplete(argv[1],argv[2],argv[3],false);TerminalComplete(argv[1],argv[2],argv[3],true);}
+        else if(!strcmp(only,"terminal_copy")){TerminalCopy(argv[1],argv[2],argv[3],false);TerminalCopy(argv[1],argv[2],argv[3],true);}
         else if(!strcmp(only,"terminal_read")){TerminalRead(argv[1],argv[2],argv[3],false);TerminalRead(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"terminal")){UI(argv[1],argv[2],argv[3],false);UI(argv[1],argv[2],argv[3],true);GameProperties(argv[1],argv[2],argv[3],false);GameProperties(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"csv")){CsvView(argv[1],argv[2],argv[3],false);CsvView(argv[1],argv[2],argv[3],true);}
@@ -1949,6 +2011,7 @@ int main(int argc,char** argv) {
         if(!strcmp(only,"animcorpus")){AnimCorpus(argv[1],argv[2],argv[3],false);AnimCorpus(argv[1],argv[2],argv[3],true);}
         return 0;}
     TerminalComplete(argv[1],argv[2],argv[3],false);TerminalComplete(argv[1],argv[2],argv[3],true);
+    TerminalCopy(argv[1],argv[2],argv[3],false);TerminalCopy(argv[1],argv[2],argv[3],true);
     TerminalRead(argv[1],argv[2],argv[3],false);TerminalRead(argv[1],argv[2],argv[3],true);
     Operations(argv[1],argv[2]);UI(argv[1],argv[2],argv[3],false);UI(argv[1],argv[2],argv[3],true);
     GameProperties(argv[1],argv[2],argv[3],false);GameProperties(argv[1],argv[2],argv[3],true);

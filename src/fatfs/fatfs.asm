@@ -183,7 +183,8 @@ _strchr::;de = string, c = char, returns the first c in it (its 0 if c is 0) or 
 
 
 ;A large file (src/fatfs/fatfs.c), positions are 32 bit file offsets
-SECTION "Large File Vars", ROM0, ALIGN[8, $E0];the OS image is RAM, the alignment keeps it out of the RST vectors
+SECTION "Large File Vars", ROM0;the OS image is RAM; no fixed low-byte placement is needed
+ASSERT @ >= $0061, "Large-file state must stay above the interrupt/RST vectors"
 _doc_large:: DS 1;a large file is open, the text buffer is a window into it
 _lines_known:: DS 1;win_lines is the line feeds before win_start (else before it from scan_target, see editor/window.c)
 _win_chunks:: DS 1;win_kept entries

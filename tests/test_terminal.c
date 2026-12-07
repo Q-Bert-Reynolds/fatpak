@@ -72,6 +72,8 @@ int main(void) {
   c->stride = 40;
   c->counts = counts;
   FileEntry entry; c->entry = &entry;
+  TerminalCommandContext copy_request = {0};char destination[PATH_SIZE];
+  copy_request.destination = destination;shell_request = &copy_request;
   assert(sizeof(state) <= 512);
   strcpy(state.input.text, "cd 'Space name'");
   assert(Parse(&command, &arg) && !strcmp(command, "cd") && !strcmp(arg, "Space name"));
@@ -124,6 +126,18 @@ int main(void) {
   assert(!Run("rmdir /DOCUMENT") && !Run("rmdir /document/nested"));
   assert(Run("rmdir /Documentary") == TERMINAL_RMDIR);
   assert(Run("rmdir Child") == TERMINAL_RMDIR && !strcmp(c->path,"/Folder/Child"));
+  assert(!Run("cp regular new")); // Directory-only hosts have no destination buffer.
+  c->terminal |= TERMINAL_COPY_HOST;
+  assert(Run("cp regular new") == TERMINAL_COPY && !strcmp(c->path,"/Folder/regular") && !strcmp(copy_request.destination,"/Folder/new"));
+  assert(Run("cp ../regular /new") == TERMINAL_COPY && !strcmp(c->path,"/regular") && !strcmp(copy_request.destination,"/new"));
+  assert(Run("cp -- regular -new") == TERMINAL_COPY && !strcmp(copy_request.destination,"/Folder/-new"));
+  assert(Run("cp regular 'Space name/new'") == TERMINAL_COPY && !strcmp(copy_request.destination,"/Folder/Space name/new"));
+  assert(!Run("cp Folder new") && !Run("cp missing new"));
+  assert(!Run("cp regular /missing/new") && !Run("cp regular /Folder./new"));
+  assert(!Run("cp regular new.") && !Run("cp FOLDER~1/new other"));
+  assert(!Run("cp regular") && !Run("cp '' new") && !Run("cp regular ''"));
+  assert(!Run("cp regular new extra") && !Run("cp -r Folder new") && !Run("cp regular -f"));
+  assert(!Run("cp regular x;clear") && !Run("cp regular /../../x"));
   assert(!Run("rmdir /regular"));
   strcpy(state.cwd,"/FOLDER~1");assert(!Run("rmdir /Child"));
   strcpy(state.cwd,"/Folder");
@@ -186,6 +200,16 @@ int main(void) {
     assert(CommandMain(&request)==0);Save(1);
     assert(!state.input.length && state.histories==histories && state.count==count);
     request.error=TERMINAL_NOT_DIRECTORY;assert(CommandMain(&request)==0);Save(1);
+    assert(state.histories==histories && state.count==count+1);
+  }
+  { TerminalCommandContext request = {0};request.browser=c;request.destination=destination;
+    request.command=TERMINAL_EXECUTE;c->terminal=TERMINAL_WRITES|TERMINAL_COPY_HOST|1;
+    FieldSet(&state.input,"cp regular /new",15);Save(0);
+    assert(CommandMain(&request)==TERMINAL_COPY);Save(1);
+    assert(!strcmp(c->path,"/regular") && !strcmp(destination,"/new") && !state.input.length);
+    unsigned char histories=state.histories,count=state.count;
+    request.command=TERMINAL_COPY;request.error=8;
+    assert(CommandMain(&request)==0);Save(1);
     assert(state.histories==histories && state.count==count+1);
   }
   puts("Terminal parser, paths, output bounds, inline prompt and PSRAM state passed");

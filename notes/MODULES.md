@@ -38,8 +38,8 @@ ASM's three-page version work on hardware; HELP, THEME, ASM's four-page version
 | `CCERR.MOD` | 16 | 9 | After a C pass stops on an error: the box's text (file, line, `C ERROR <n>`, name) and the cursor's place | 1,103 B + 48 B BSS |
 | `TERMINAL.MOD` | 24 | 21 | Browser Select/Tab opens the console; prompt, input selection and shared clipboard, cwd/history and menu. Enter saves and yields to the host parser ([TERMINAL.md](TERMINAL.md)) | 4,533 B + 873 B BSS |
 | `TERMREAD.MOD` | 25 | 21 | Host-dispatched read-only terminal commands: raw paged `ls -a/-l`, exact-path `stat`, streaming `cat`/`more`, ten-line `head`, `hexdump`, and registered module discovery. Uses `ModRead` on the host's read-only handle; shares only the console's reserved PSRAM state, returns before another module runs | 5,320 B + 845 B BSS |
-| `TERMEDIT.MOD` | 26 | 21 | Host-dispatched command/path completion, shared-prefix expansion and paged candidates; checked forty-byte input replacement with filename escaping | 4,944 B + 929 B BSS |
-| `TERMCMD.MOD` | 27 | 21 | Host-dispatched bounded parser, `ls` options, strict paths, builtins, history and checked `mkdir/rmdir` requests; host writes between invocations, then returns errors for reporting | 5,154 B + 775 B BSS |
+| `TERMEDIT.MOD` | 26 | 21 | Host-dispatched command/path completion, shared-prefix expansion and paged candidates; checked forty-byte input replacement with filename escaping | 4,975 B + 929 B BSS |
+| `TERMCMD.MOD` | 27 | 21 | Host-dispatched bounded parser, `ls` options, strict paths, builtins, history and checked `mkdir/rmdir` and single-file `cp` requests; host writes between invocations, then returns errors for reporting | 5,728 B + 779 B BSS |
 
 ## Rules
 
@@ -284,7 +284,9 @@ SDK imports when a module relies on a changed private host context. The four
 terminal modules require ABI 21 together for the dispatcher/state layout.
 Directory writes additionally require the host's `TERMINAL_WRITES` capability
 bit; only then may `TERMCMD` read the appended document-folder context pointer.
-An older ABI 21 host can still run the read-only commands.
+Single-file copies additionally require `TERMINAL_COPY_HOST` before accessing
+the appended host destination-buffer pointer. An older ABI 21 host can still
+run the read-only commands.
 The directory stub uses `FAR_THUNK`, which preserves stack arguments; the legacy
 `BANKED_C` wrapper pushes onto that stack and is limited to register arguments.
 
