@@ -29,6 +29,10 @@ static unsigned char Execute(void) {
   if (!Parse(&command, &arg)) { Print("Syntax: command [word]"); return 0; }
   if (!*command) return 0;
   action = Command(command);
+  if (action == TERMINAL_BUILD) {
+    if (c->terminal & TERMINAL_COMMANDS_HOST) return action;
+    ModString(line, S_TERMINAL_WRITE_HOST); Print(line); return 0;
+  }
   if (action >= TERMINAL_OPEN && action <= TERMINAL_GREP) {
     if (c->terminal & TERMINAL_TOOLS_HOST) return action;
     ModString(line, S_TERMINAL_WRITE_HOST); Print(line); return 0;
@@ -110,6 +114,7 @@ file_path_error:
     Print("stat cat more head hexdump");
     Print("edit open run [--] path");
     Print("find grep [--] [text]");
+    Print("build [--] [project.gbp]");
     Print("clear history modules");
     Print("mkdir rmdir [--] dir");
     Print("touch [--] file");

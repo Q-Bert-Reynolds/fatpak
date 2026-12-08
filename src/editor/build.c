@@ -9,6 +9,8 @@
 #include "text_buffer.h"
 #include "../app/dialogs.h"
 #include "../browser/paths.h"
+#include "../browser/terminal.h"
+#include "../browser/browse.h"
 #include "../fatfs/file_api.h"
 #include "../game/loader.h"
 #include "../modules/runtime.h"
@@ -17,6 +19,8 @@
 #include "../ui/render.h"
 #include "../../modules/assembler/asm.h"
 #include "../../modules/cc/cc_ctx.h"
+extern unsigned char buffer[];
+typedef char BuildTextFitsScratch[FS_NAME_SIZE + 3 * LANG_MAX <= 256 ? 1 : -1];
 
 // ASM_ERR_*'s names are the strings from S_ERR_SYNTAX, shown on their own line in the result box
 typedef char error_names_match[S_ERR_OVERLAP - S_ERR_SYNTAX + 1 == ASM_ERR_COUNT ? 1 : -1];
@@ -25,12 +29,10 @@ typedef char error_names_match[S_ERR_OVERLAP - S_ERR_SYNTAX + 1 == ASM_ERR_COUNT
 // n 0xFF, in file_dir
 static void FolderPath(char* path, unsigned char n, const char* name) {
   char cut = 0;
-  if (n != 0xFF) {
-    cut = file_dir[n];
-    file_dir[n] = 0;
-  }
-  JoinPath(path, file_dir, name, (unsigned char)(PATH_SIZE + FS_NAME_SIZE));
-  if (n != 0xFF) file_dir[n] = cut;
+  char* dir = module_dir ? (char*)module_dir : file_dir;
+  if (n != 0xFF) { cut = dir[n]; dir[n] = 0; }
+  JoinPath(path, dir, name, (unsigned char)(PATH_SIZE + FS_NAME_SIZE));
+  if (n != 0xFF) dir[n] = cut;
 }
 // the ROM's path: a project's output from project.gbp's folder, or the document's path with
 // its extension replaced by .gb
@@ -53,7 +55,7 @@ static void OutputPath(char* path, const AsmContext* c) {
 // folder), and stays otherwise. doc: scratch for that path.
 static void ErrorCursor(const AsmContext* c, char* doc) {
   unsigned int pos = c->pos, line = c->line;
-  if (c->kind & ASM_TEXT) return; // a .c file's assembly: not the document's lines
+  if (module_dir || c->kind & ASM_TEXT) return; // a .c file's assembly: not the document's lines
   const char *d = file_dir + file_level, *n = c->name;
   unsigned char ch;
   if (c->kind & ASM_PROJECT) {
@@ -114,7 +116,7 @@ static void BuildProgress(char* text) {
   else {
     end = PutStr(PutNumber(PutStr(text, S_PART(pass, 0)), cc ? c->pass - 5 : c->progress), S_PART(pass, 1));
     *end++ = '\n';
-    end = ToLatin1(end, module_loading ? module_loading : !cc && c->file ? c->name + c->base : file_name, 19);
+    end = ToLatin1(end, module_loading ? module_loading : cc ? ((const CcContext*)c)->name : c->file ? c->name + c->base : file_name, 19);
     *end++ = '\n';
     if (module_loading) end = PutStr(end, S_BUILD_LOADING);
     else end = PutStr(PutNumber(PutStr(end, S_PART(S_BUILD_AT_LINE, 0)), cc ? c->progress : c->line), S_PART(S_BUILD_AT_LINE, 1));
@@ -154,9 +156,17 @@ static unsigned char BuildStart(AsmContext* c, char* text, const char* path) __n
     ld [hl+], a
     ld [hl], a
     ld a, [_build_c]
-    or a, a
-    jr nz, .compile
+    rra
+    jr c, .compile
+    ld a, [_module_dir]
+    ld hl, _module_dir+1
+    or a, [hl]
+    jr z, .language
+    ld a, $FF
+    jr .project
+.language:
     ld a, [_tb_lang]
+.project:
     push de                 ;// c: any other document, assembled
     ld hl, 78               ;// kind: ASM_DOC for assembly; anything builds under a project.gbp
     add hl, de
@@ -225,8 +235,12 @@ static unsigned char BuildStart(AsmContext* c, char* text, const char* path) __n
     pop af
     or a, a
     jr z, .compiled
+    push af
     call _ShowModuleError
-    jr .stop
+    pop af
+    or a, $80
+    pop de
+    ret
 .compiled:
     ld a, [_module_status]
     or a, a
@@ -289,16 +303,16 @@ static unsigned char CompileUnit(AsmContext* c, char* text, char* path, unsigned
   for (n = 0; (unit[n] = c->name[n]) != 0; ++n) if (unit[n] == '/') base = n + 1;
   cc->name = unit + base;
   cc->source = unit;
-  build_c = 1;
+  build_c |= 1;
   result = BuildStart(c, text, MODULE_CCA_PATH);
-  build_c = 0;
-  if (result) return 1;
+  build_c &= 2;
+  if (result) return result;
   for (; n > base; --n) unit[n] = unit[n - 1]; // dir/name.c -> dir/_name.asm
   unit[base] = '_';
   for (n = base; unit[n] != '.'; ++n);
   unit[n + 1] = 'a'; unit[n + 2] = 's'; unit[n + 3] = 'm'; unit[n + 4] = 0;
   FolderPath(path, level, unit);
-  if ((result = fs_WriteText(path, CC_OUT_BLOCK, c->text_length))) { HideBox(); ShowError(result, S_DISK_FULL); return 1; }
+  if ((result = fs_WriteText(path, CC_OUT_BLOCK, c->text_length))) { HideBox(); ShowError(result, S_DISK_FULL); return 0x40 | result; }
   BuildStart(c, text, MODULE_CCA_PATH); // assembly again, for PREP.MOD
   c->symbols = next;
   return 0;
@@ -310,67 +324,192 @@ unsigned char BuildModule(AsmContext* c, unsigned char which) {
   module_progress = BuildProgress;
   return which == 2 ? RUN_MODULE(PREP) : which ? RUN_MODULE(ASM) : RUN_MODULE(LINK);
 }
-void BuildFile(unsigned char run) {
-  AsmContext context;
-  char path[PATH_SIZE + FS_NAME_SIZE], text[FS_NAME_SIZE + 3 * LANG_MAX], *end;
+static unsigned char BuildAt(unsigned char run, char* path, AsmContext* context) {
+  // Diagnostics are scratch until a module returns. ModProgress may reuse the
+  // first 80 bytes; CCERR writes its complete result last. Paths use +256.
+  char* text = (char*)buffer;
+  char* end;
   unsigned char result, level;
-  if (doc_large) { ShowMessage(Str(S_FILE_TOO_BIG)); return; }
-  if (!file_name[0] && tb_lang != LANG_ASM) { ShowMessage(Str(S_NOT_ASM_FILE)); return; } // no folder, no project
-  if (modified || !file_name[0]) SaveFile(0); // the ROM matches the file on the card
-  if (modified || !file_name[0]) return; // declined or failed, with its own message
-  build_c = tb_lang == LANG_C && !InProject(); // in a project, a .c document builds the project
-  ((CcContext*)&context)->name = file_name;
-  ((CcContext*)&context)->source = 0;
-  if (BuildStart(&context, text, MODULE_CCA_PATH)) return;
-  build_c = 0;
-  context.symbols = 0; // PREP.MOD: C units from the first
-  result = BuildModule(&context, 2); // PREP.MOD first: which units build.obj has unchanged
+  if (doc_large) { ShowMessage(Str(S_FILE_TOO_BIG)); return COMMAND_FAILURE; }
+  if (run != 2) {
+    if (!file_name[0] && tb_lang != LANG_ASM) { ShowMessage(Str(S_NOT_ASM_FILE)); return COMMAND_USAGE; } // no folder, no project
+    if (modified || !file_name[0]) SaveFile(0); // the ROM matches the file on the card
+    if (modified || !file_name[0]) return COMMAND_CANCELLED; // declined or failed, with its own message
+  }
+  build_c = run == 2 ? 2 : tb_lang == LANG_C && !InProject(); // in a project, a .c document builds the project
+  ((CcContext*)context)->name = file_name;
+  ((CcContext*)context)->source = 0;
+  if ((result = BuildStart(context, text, MODULE_CCA_PATH))) return result;
+  build_c &= 2;
+  context->symbols = 0; // PREP.MOD: C units from the first
+  result = BuildModule(context, 2); // PREP.MOD first: which units build.obj has unchanged
   level = file_level; // project.gbp's folder (RunModule forgets it)
-  while (!result && (context.kind & ASM_COMPILE)) { // a project's C unit first, then PREP.MOD again
-    if (CompileUnit(&context, text, path, level)) return;
+  while (!result && (context->kind & ASM_COMPILE)) { // a project's C unit first, then PREP.MOD again
+    if ((result = CompileUnit(context, text, path, level))) return result;
     file_level = level;
-    result = BuildModule(&context, 2);
+    result = BuildModule(context, 2);
     level = file_level;
   }
-  if (!(context.kind & ASM_CURRENT)) { // else nothing changed since the ROM was built
-    if (!result) result = BuildModule(&context, 1);
+  if (!(context->kind & ASM_CURRENT)) { // else nothing changed since the ROM was built
+    if (!result) result = BuildModule(context, 1);
     level = file_level;
-    if (!result && module_status != ASM_NOT_ASM) result = BuildModule(&context, 0); // then LINK.MOD: the image, or after an error build.log
+    if (!result && module_status != ASM_NOT_ASM) result = BuildModule(context, 0); // then LINK.MOD: the image, or after an error build.log
     if (!result && module_status && module_status != ASM_NOT_ASM) { // stopped: PREP.MOD compares the files read with the card
       unsigned char status = module_status;
-      context.kind |= ASM_CHECK;
+      context->kind |= ASM_CHECK;
       file_level = level;
-      result = BuildModule(&context, 2);
+      result = BuildModule(context, 2);
       module_status = status;
     }
   }
   file_level = level;
   HideBox();
-  if (result) { ShowModuleError(result); return; }
-  if (module_status == ASM_NOT_ASM) { ShowMessage(Str(S_NOT_ASM_FILE)); return; }
-  WriteOutputs(&context, path);
+  if (result) { ShowModuleError(result); return 0x80 | result; }
+  if (module_status == ASM_NOT_ASM) { ShowMessage(Str(S_NOT_ASM_FILE)); return COMMAND_USAGE; }
+  WriteOutputs(context, path);
   if (module_status) { // the file, line and error in a box; the cursor goes to the line, or to the INCLUDE of the file
-    end = ToLatin1(text, context.file ? context.name + context.base : file_name, FS_NAME_SIZE - 1);
+    end = ToLatin1(text, context->file ? context->name + context->base : file_name, FS_NAME_SIZE - 1);
     *end++ = '\n';
-    end = PutStr(PutNumber(PutStr(end, S_PART(S_BUILD_LINE, 0)), context.line), S_PART(S_BUILD_LINE, 1));
+    end = PutStr(PutNumber(PutStr(end, S_PART(S_BUILD_LINE, 0)), context->line), S_PART(S_BUILD_LINE, 1));
     *end++ = '\n';
     PutStr(end, S_ERR_SYNTAX + module_status - 1);
-    ErrorCursor(&context, path);
+    ErrorCursor(context, path);
     ShowBox(text);
-    return;
+    return COMMAND_FAILURE;
   }
-  OutputPath(path, &context);
-  if (!(context.kind & ASM_CURRENT)) {
+  OutputPath(path, context);
+  if (!(context->kind & ASM_CURRENT)) {
     ShowBusy(Str(S_WRITING));
-    result = FileWriteImage(path, context.blocks);
+    result = FileWriteImage(path, context->blocks);
     HideBox();
-    if (result) { ShowError(result, S_DISK_FULL); return; }
+    if (result) { ShowError(result, S_DISK_FULL); return 0x40 | result; }
   }
-  if (run) { LaunchGame(path); return; } // back only if it didn't launch
+  if (run == 1) { LaunchGame(path); return COMMAND_FAILURE; }
+  if (run == 2) return COMMAND_SUCCESS;
   for (end = path; *end; ++end); // the image's name
   while (end != path && end[-1] != '/') --end;
   end = ToLatin1(text, end, FS_NAME_SIZE - 1);
   *end++ = '\n';
-  PutStr(PutNumber(PutStr(end, S_PART(S_BUILD_DONE, 0)), context.blocks >> 1), S_PART(S_BUILD_DONE, 1));
+  PutStr(PutNumber(PutStr(end, S_PART(S_BUILD_DONE, 0)), context->blocks >> 1), S_PART(S_BUILD_DONE, 1));
   ShowBox(text);
+  return COMMAND_SUCCESS;
+}
+
+// Menu callers keep the ROM path across LaunchGame's shared-buffer reads.
+void BuildFile(unsigned char run) {
+  char path[PATH_SIZE + FS_NAME_SIZE];
+  AsmContext context;
+  BuildAt(run, path, &context);
+}
+
+// The browser's file clipboard is idle while a build runs. Preserve it in
+// SORT_META's unused upper half and borrow its WRAM for the build context.
+// Search/sort own bytes 0..48; build/assembler scratch stops before SORT_BLOCK.
+extern void SetWindowBlock(unsigned int block);
+typedef char ClipboardFitsScratch[PATH_SIZE + FS_NAME_SIZE <= 256 ? 1 : -1];
+typedef char BuildContextFitsClipboard[sizeof(AsmContext) <= PATH_SIZE + FS_NAME_SIZE ? 1 : -1];
+static void BuildClipboard(char* data, unsigned char restore) {
+  unsigned char i;
+  volatile unsigned char* saved = (volatile unsigned char*)0xBF00;
+  if (doc_large) return; // BuildAt refuses it before touching the borrowed context.
+  SetWindowBlock(SORT_META);
+  for (i = 0; i < PATH_SIZE + FS_NAME_SIZE; ++i)
+    if (restore) data[i] = saved[i]; else saved[i] = data[i];
+}
+
+// The caller has already resolved project.gbp using exact directory entries.
+// module_dir selects disk inputs and output paths; editor state is untouched.
+typedef char BrowserClipboardOffset[offsetof(BrowseContext, clipboard) == 275 ? 1 : -1];
+typedef char CommandRecordOffset[offsetof(TerminalCommandContext, invocation) == 14 ? 1 : -1];
+void TerminalBuild(void* opaque) __naked {
+  (void)opaque;
+  __asm
+    ld hl, 14
+    add hl, de
+    ld a, [hl+]
+    dec a
+    ret nz
+    ld a, [hl+]
+    cp a, COMMAND_SIZE
+    ret nz
+    ld a, [hl+]
+    cp a, COMMAND_BUILD
+    ret nz
+    ld a, [hl]
+    dec a
+    ret nz
+    push hl
+    ld bc, 26             ;// command.cancel (29) from phase (3)
+    add hl, bc
+    ld a, [hl]
+    or a, a
+    jr z, .start
+    pop hl
+    ld [hl], COMMAND_DONE
+    inc hl
+    inc hl
+    ld [hl], COMMAND_CANCELLED
+    ret
+.start:
+    ld a, [de]
+    ld [_module_dir], a
+    ld c, a
+    inc de
+    ld a, [de]
+    ld [_module_dir+1], a
+    ld b, a
+    ld hl, 275
+    add hl, bc
+    ld e, [hl]
+    inc hl
+    ld d, [hl]
+    push de
+    xor a, a
+    call _BuildClipboard
+    pop de
+    push de
+    push de                 ;// BuildAt's third argument: host-owned context
+    ; The path is live only between modules; FileSearch uses this same WRAM
+    ; scratch while modules run. Writers consume it before another module loads.
+    ld de, _buffer+256
+    ld a, 2
+    call _BuildAt
+    push af
+    ld hl, sp+2
+    ld e, [hl]
+    inc hl
+    ld d, [hl]
+    ld a, 1
+    call _BuildClipboard
+    pop af
+    pop de
+    ld b, a
+    xor a, a
+    ld [_module_dir], a
+    ld [_module_dir+1], a
+    ld [_build_c], a
+    pop hl
+    ld [hl], COMMAND_DONE
+    inc hl
+    inc hl
+    ld [hl], b
+    bit 7, b
+    jr z, .io
+    ld [hl], COMMAND_UNAVAILABLE
+    inc hl
+    ld a, b
+    and a, $7F
+    ld [hl], a
+    ret
+.io:
+    bit 6, b
+    ret z
+    ld [hl], COMMAND_IO
+    inc hl
+    inc hl
+    ld a, b
+    and a, $3F
+    ld [hl], a
+    ret
+  __endasm;
 }

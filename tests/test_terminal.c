@@ -10,6 +10,7 @@
 #define ModuleMain CommandMain
 #include "../modules/termcmd.c"
 #undef ModuleMain
+#include "../modules/termhistory.c"
 #define ModuleMain ToolMain
 #include "../modules/termtool.c"
 #undef ModuleMain
@@ -60,13 +61,13 @@ unsigned char ModEntry(unsigned int index, void* entry) {
   return 1;
 }
 static unsigned char directory_index, directory_error, directory_closes;
-static const char* directory_names[] = {"Folder", "Browser", "Document", "Documentary", "Child", "Nested", "Space name", "regular", "game.gb", ""};
+static const char* directory_names[] = {"Folder", "Browser", "Document", "Documentary", "Child", "Nested", "Space name", "regular", "game.gb", "project.gbp", ""};
 unsigned char ModDirectory(unsigned char mode, const char* path, void* entry) {
   (void)path;
   if (mode == FS_DIR_CLOSE) ++directory_closes;
   if (mode + 1 == directory_error) return 1;
   if (mode == FS_DIR_OPEN) directory_index = 0;
-  if (mode == FS_DIR_NEXT) { FileEntry* e = entry; strcpy(e->name,directory_names[directory_index++]); e->dir=strcmp(e->name,"regular") && strcmp(e->name,"game.gb"); }
+  if (mode == FS_DIR_NEXT) { FileEntry* e = entry; strcpy(e->name,directory_names[directory_index++]); e->dir=strcmp(e->name,"regular") && strcmp(e->name,"game.gb") && strcmp(e->name,"project.gbp"); }
   return 0;
 }
 static unsigned char Run(const char* text) {
@@ -78,7 +79,7 @@ static unsigned char ToolRun(TerminalCommandContext* request, const char* text) 
   c->terminal &= ~(TERMINAL_RETURN | TERMINAL_RESUME); // the prompt clears transient handoff bits
   FieldSet(&state.input,text,strlen(text));Save(0);
   unsigned char action=CommandMain(request);
-  assert(action>=TERMINAL_OPEN && action<=TERMINAL_GREP);
+  assert(action>=TERMINAL_OPEN && action<=TERMINAL_BUILD);
   Save(1);unsigned char histories=state.histories;
   request->command=action;action=ToolMain(request);Save(1);
   assert(state.histories==histories);
@@ -96,6 +97,37 @@ int main(void) {
   TerminalCommandContext copy_request = {0};char destination[PATH_SIZE];
   copy_request.document_name = "regular";
   copy_request.destination = destination;shell_request = &copy_request;
+  // Versioned build adapter: guarded host context, parsed argument arena,
+  // exact manifest validation, and completion without touching the document.
+  copy_request.browser = c;
+  c->terminal = TERMINAL_TOOLS_HOST;
+  assert(!Run("build"));
+  c->terminal |= TERMINAL_COMMANDS_HOST;
+  assert(ToolRun(&copy_request, "build") == TERMINAL_BUILD);
+  assert(!strcmp(c->path, ""));
+  ModuleCommand* invocation = &copy_request.invocation;
+  assert(CommandValid(invocation) && invocation->argc == 2);
+  assert(invocation->phase == COMMAND_SERVICE && invocation->id == COMMAND_BUILD);
+  assert(!strcmp(state.history[0], "build"));
+  assert(!strcmp(state.history[0] + invocation->argv[1], "project.gbp"));
+  assert(invocation->output == COMMAND_CONSOLE && invocation->input == COMMAND_NULL);
+  unsigned int id = state.invocation;
+  assert(ToolRun(&copy_request, "build /Folder/project.gbp") == TERMINAL_BUILD);
+  assert(!strcmp(c->path, "/Folder") && state.invocation == id + 1);
+  assert(!ToolRun(&copy_request, "build /regular"));
+  assert(!ToolRun(&copy_request, "build /Folder"));
+  invocation->phase = COMMAND_DONE; invocation->status = COMMAND_UNAVAILABLE;
+  invocation->loader_error = 4; copy_request.command = TERMINAL_BUILD_RESULT;
+  ToolMain(&copy_request); Save(1); assert(state.last_status == COMMAND_UNAVAILABLE);
+  unsigned long output_count = state.total;
+  invocation->status = COMMAND_SUCCESS; invocation->output = COMMAND_NULL;
+  ToolMain(&copy_request); Save(1);
+  assert(!state.last_status && state.total == output_count);
+  invocation->status = COMMAND_FAILURE; invocation->diagnostic = COMMAND_NULL;
+  ToolMain(&copy_request); Save(1);
+  assert(state.last_status == COMMAND_FAILURE && state.total == output_count);
+  memset(&state, 0, sizeof(state));
+  c->terminal = 0;
   assert(sizeof(state) <= 512);
   strcpy(state.input.text, "cd 'Space name'");
   assert(Parse(&command, &arg) && !strcmp(command, "cd") && !strcmp(arg, "Space name"));

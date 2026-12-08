@@ -100,7 +100,7 @@
 #define S_SELECT_FILE 89 // Select file/folder
 #define S_PATH_TOO_LONG 90 // Path is too long
 #define S_LANGUAGE_MISSING 91 // Language file missing
-#define S_BROWSER_HINT 92 // <A>Open <SELECT>Term <START>Menu
+#define S_BROWSER_HINT 92 // <A>Open <SELECT>Shell <START>Menu
 #define S_INFO_HINT 93 // <A>Open <B>Exit <START>Menu
 #define S_LOADING 94 // Loading...
 #define S_DELETING 95 // Deleting...

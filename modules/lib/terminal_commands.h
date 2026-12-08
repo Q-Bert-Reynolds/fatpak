@@ -15,7 +15,7 @@ static const TerminalCommandEntry commands[] = {
   {"mkdir", TERMINAL_MKDIR}, {"rmdir", TERMINAL_RMDIR}, {"cp", TERMINAL_COPY},
   {"mv", TERMINAL_MOVE}, {"rm", TERMINAL_REMOVE}, {"touch", TERMINAL_TOUCH},
   {"edit", TERMINAL_EDIT}, {"open", TERMINAL_OPEN}, {"run", TERMINAL_RUN},
-  {"find", TERMINAL_FIND}, {"grep", TERMINAL_GREP}
+  {"find", TERMINAL_FIND}, {"grep", TERMINAL_GREP}, {"build", TERMINAL_BUILD}
 };
 static unsigned char DirectoryWrite(const char* name) {
   return Equal(name, "mkdir") || Equal(name, "rmdir");
@@ -26,7 +26,7 @@ static unsigned char PairCommand(const char* name) {
 static unsigned char PathOptions(const char* name) {
   return DirectoryWrite(name) || PairCommand(name) || Equal(name, "rm") || Equal(name, "touch") ||
     Equal(name, "edit") || Equal(name, "open") || Equal(name, "run") ||
-    Equal(name, "stat") || Equal(name, "find") || Equal(name, "grep");
+    Equal(name, "build") || Equal(name, "stat") || Equal(name, "find") || Equal(name, "grep");
 }
 // Option spelling shared by parsing and completion. Zero means not an option.
 static unsigned char ListOption(const char* text) {

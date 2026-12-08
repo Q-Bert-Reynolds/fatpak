@@ -23,7 +23,7 @@ The commands are `help`, `pwd`, `cd [directory]`, `ls [-al] [--] [directory]`,
 `history`, `modules`, `mkdir [--] directory`, `rmdir [--] directory`,
 `cp [--] source destination`, `mv [--] source destination`, `rm [--] file`,
 `touch [--] file`, `edit [--] [file]`, `open [--] path`, `run [--] application`,
-`find [--] [text]` and `grep [--] [text]`. Commands accept a path word with quotes and backslash
+`find [--] [text]`, `grep [--] [text]` and `build [--] [project.gbp]`. Commands accept a path word with quotes and backslash
 escapes; `ls` additionally accepts `-a`, `-l`, `-al`/`-la` and `--` (end of
 options). Up to five words fit within the forty-byte input limit. Unsupported
 options, composition and excess arguments are rejected before directory I/O.
@@ -103,6 +103,21 @@ including its swap/save and large-document checks. Other file types are refused.
 A failed launch returns to the terminal. These are Game Boy applications; OS
 feature modules have their own host contexts and are not generic executables.
 
+`build` builds `project.gbp` in the terminal cwd; `build path/project.gbp`
+selects another project explicitly. It requires the actual manifest name
+(ASCII case aside), quotes and `--` work, and Tab completes its path. It reads
+saved project inputs using the existing PREP/CC/ASM/LINK pipeline and project
+options. It does not save, replace or move the cursor in the editor's pending
+document. Relative names resolve from the selected project root; a missing input cannot
+fall back to a parent project or a same-named basename elsewhere. Explicit
+relative paths keep the project's normal rules. Absolute paths and the compiler's
+reserved `GBCSYS/` runtime/include namespace resolve from SD root. Output, `build.log`, `build.cache`
+and `build.obj` use the selected project's folder, as in FILE > BUILD.
+Large-document mode is refused because the assembler borrows its PSRAM.
+Progress and error boxes use the existing build UI; the terminal records a
+completion summary and keeps cwd/scrollback. `build` does not launch the ROM;
+use `run` afterwards. Existing menu BUILD/RUN retain their document/save rules.
+
 `find [text]` opens the browser's filename-search panel in the terminal cwd,
 prefilled when text is supplied. Its directory filter, recursive/all-files
 search and result navigation remain available. It returns to the browser.
@@ -138,8 +153,8 @@ parent folder or a matching basename.
 
 Output pauses before a page would be lost. A, Enter, Space, Down or Page Down
 continues; B, `q` or Ctrl+C cancels the current command. Start cancels output
-and opens the terminal menu. Paging is forward-only, with sixteen rows retained
-in scrollback. The OSK stays hidden while reading. Cancellation keeps the
+and opens the terminal menu. Paging is forward-only while producing output; all produced rows remain in
+the session spool, with sixteen rows cached in RAM. The OSK stays hidden while reading. Cancellation keeps the
 output already produced, the command history and the browser session intact.
 
 `TERMINAL.MOD` saves its state and returns before the host runs `TERMCMD.MOD`
@@ -207,7 +222,7 @@ keep the OSK visible. The text editor retains its own Menu and Undo/Redo keys;
 the terminal layout is also sent to the SGB fullscreen keyboard.
 Closing through the menu keeps pending input intact. Footer hints live in `strings.csv` in both languages.
 The terminal reserves PSRAM `$3a05-$3a07`: one block for cwd, browser return
-path, input, recent commands and storage counters, then two for a sixteen-row
+path, input, the last command/argument arena and storage counters, then two for a sixteen-row
 output cache. It does not borrow document, sort or module scratch storage.
 
 `/GBCSYS/TERM.TMP` holds the current browser/terminal session's scrollback as
@@ -227,7 +242,7 @@ no whole-file compaction. Its format is `FTH1`, followed by little-endian
 16-bit capacity, count and next-record index, then up to 128 fixed 41-byte
 NUL-terminated command records. `history` prints this persistent history;
 Up/Down navigate it, and Down past the newest command clears the prompt.
-Install the updated OS and terminal modules together (ABI 22).
+Install the updated OS and terminal modules together (ABI 23).
 
 `ModStream` supplies independent caller-owned file handles: history/spool I/O
 cannot replace the editor's or `cat`'s open file. Every read/write checks its
@@ -237,7 +252,7 @@ errors are also reported; an unreadable file is not silently truncated.
 Filesystem names retain their bytes.
 
 Tool handoffs, session storage and basic file/folder CRUD are implemented.
-Shell redirection, recursive copying, build adapters, scripts and Git remain
+Shell redirection, recursive copying, standalone assembler/compiler adapters, scripts and Git remain
 future milestones. Command modules never invoke another module directly.
 
 The useful first target is a foreground shell, streaming file commands, command
@@ -257,7 +272,11 @@ Native regressions: `bash tests/run_terminal_storage.sh` (2,000 rows, 32-bit off
 persistent history, retention and short-write/close/read errors),
 `bash tests/run_terminal.sh`,
 `bash tests/run_terminal_read.sh` and `bash tests/run_terminal_complete.sh`.
+Command record checks: `cc -std=c99 tests/test_command.c -o /tmp/fatpak-command-test && /tmp/fatpak-command-test`.
 Emulator coverage:
+`FATPAK_ONLY=terminal_build bash tests/run_browser_menu.sh` checks explicit/default
+project builds, invalid manifests, missing source/assembler failures, compiler project handoff, loader failure,
+file-clipboard and unsaved document preservation and stack bounds on DMG/CGB.
 `FATPAK_ONLY=terminal_storage bash tests/run_browser_menu.sh` checks disk-backed
 scrollback, OSK action glyphs/buttons, completion without a menu, persistent
 recall across browser sessions, and stack bounds on DMG/CGB.
@@ -282,7 +301,9 @@ on an SD card separately.
   overwriting existing destinations; delete handles files/empty directories.
 - `modules/abi.json` exposes display/input, source/file reads, PSRAM loading,
   progress and other selected services. It has no general command arguments,
-  standard streams or general writable file-handle API.
+  general redirected standard streams. `ModStream` (ABI 22) provides independent
+  invocation-scoped read/write/seek handles; the first command record/adapter
+  is available with ABI 23.
 - `RunModule` is synchronous and rejects nesting. Modules have fixed entry
   points/IDs; they are not arbitrary executable files with a C `main(argc,argv)`.
 - The host already invokes `ASM.MOD`, then `LINK.MOD`, and writes build outputs.
@@ -414,7 +435,57 @@ be tested on the actual card. A rename alone is not a claim of power-fail atomic
 
 ## Command interfaces to modules
 
-Introduce a versioned command context in host WRAM. Its logical fields are:
+The first version is implemented in `modules/lib/command.h` and used by the
+`build` adapter. `TERMINAL_COMMANDS_HOST` guards the appended record in the
+host-owned `TerminalCommandContext`. The host retains it in borrowed browser scratch space across
+sequential module returns; arguments and cwd survive in terminal-owned PSRAM.
+`TERMTOOL` prepares a request and returns before the host builds, then runs again
+to report the result. Its history phase is on its second page, with separate
+buffers and PSRAM as the only shared state. No module invokes another module.
+
+The v1 record is exactly 32 bytes, with little-endian descriptor/counter pairs:
+
+| Byte offset | Fields |
+| --- | --- |
+| 0–3 | version (1), size (32), command ID, phase |
+| 4–7 | argc, command status, loader error, filesystem error |
+| 8–12 | argument block, offset and byte count |
+| 13–17 | up to five argument offsets within that arena |
+| 18–21 | cwd block and offset (NUL-terminated path) |
+| 22–25 | invocation ID and continuation token |
+| 26–31 | stdin, stdout, stderr, cancel request, capabilities, reserved zero |
+
+The argument arena is at most 41 bytes and cannot cross a 512-byte PSRAM block.
+Words are copied after parsing; modules receive data and offsets. Empty quoted
+arguments can be represented. `command_validate.h` checks versions, lengths,
+handles, offsets and terminated words; callers additionally restrict descriptors
+to their owned PSRAM allocations. Loader checks/approved module IDs still apply.
+Phase values are ready (0), host service pending (1), and done (2). Build command
+ID 1 requests continuation 1; the completed record retains that token.
+
+Handle 0 is disconnected and 1 is the console. The build adapter uses no stdin
+and console output/diagnostics; it still uses existing progress/error UI and
+spools its terminal summary. Summary output honors disconnected stdout/stderr;
+interactive boxes remain part of the adapter UI. Redirected file handles and generic chunked output
+are not implemented yet. Cancellation is honored before a host build starts;
+mid-build cancellation needs safe checkpoints in the build pipeline.
+Command status is 0 success, 1 tool failure, 2 usage error, 126 filesystem error,
+127 unavailable module, or 130 cancelled. Raw loader/filesystem errors have
+separate bytes. Only the new adapter populates these command results so far;
+legacy shell commands keep their existing reporting.
+
+Build diagnostics and paths borrow the existing host buffer's two halves between
+module calls. The build context temporarily uses the browser's idle file-clipboard
+array; all 193 clipboard bytes are saved at `SORT_META + 256` in PSRAM and restored
+before reporting the result. Sort/filter metadata below that region stays intact.
+The 46-byte extended request similarly borrows the browser's 65-byte find buffer,
+backed up at `SORT_META + 128`; ordinary commands retain the 14-byte base request.
+This keeps browser/build nesting within the 1 KB stack without modifying the
+editor's clipboard or document. The clock's complete FAT timestamp path is
+outside all borrowed wide-module pages, and the ABI checker follows it for
+writes rather than assuming all wide file access is read-only.
+
+The broader target remains a context with these logical fields:
 
 ```text
 version, size, invocation ID, command/subcommand ID
@@ -424,8 +495,7 @@ progress/cancel state, continuation token
 command exit status, structured diagnostic/output descriptors
 ```
 
-Define byte layout and bounds when implementing, rather than freezing a C
-struct here. Arguments are data, never a string re-parsed by the module.
+Extend the versioned byte layout deliberately as these services are implemented. Arguments are data, never a string re-parsed by the module.
 Large arrays/output use PSRAM offsets or host handles; small strings can use
 audited copying wrappers. Module-owned pointers cannot outlive the invocation.
 The context and argument arena must survive BSS resets and page swaps.
@@ -449,7 +519,7 @@ Examples of adapters:
 
 | Command | Dispatch |
 | --- | --- |
-| `build [project.gbp]` | Existing project pipeline, with explicit project/source selection |
+| `build [project.gbp]` | Implemented: existing project pipeline with explicit project selection |
 | `asm file.asm -o game.gb` | Host prepares assembler context, runs ASM then LINK and persists outputs |
 | `cc file.c -S -o file.asm` | Planned compiler with explicit arguments and diagnostics |
 | `image inspect art.png` / `image export ...` | Planned image converter command modes |
@@ -680,8 +750,10 @@ cooperative cancellation before any irreversible publication step.
 2. **File operations and tool commands (in progress).** Strict paths and raw
    directory iteration, single-directory `mkdir/rmdir`, no-overwrite single-file
    `cp`, file/directory `mv`, permanent single-file `rm` and `touch` are implemented.
-   Next: writable streaming handles, safe writes, recursive copying,
-   build/assembler adapters and clear exit statuses. Existing editor/viewer,
+   Independent writable streaming handles, a versioned build command adapter
+   and separate build results are implemented. Next: safe replacement writes,
+   recursive copying, standalone assembler/compiler adapters and results for
+   the remaining commands. Existing editor/viewer,
    application, info and search adapters are implemented.
    Keep existing menu/module callers working.
 3. **Batch composition.** Redirection, short-circuit sequences, scripts, then

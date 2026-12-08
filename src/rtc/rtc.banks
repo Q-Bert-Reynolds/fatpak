@@ -1,3 +1,10 @@
 *: 12
-DATA: 12
+DATA: FIXED
 THUNKS: ROM0
+
+# FAT timestamps are also requested by wide-module stream writes.
+11: rtc_Read
+9: Binary
+10: Valid
+8: MonthDays
+7: rtc_FatTime

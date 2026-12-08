@@ -168,9 +168,9 @@ ASM = {
     'gbdk_DMATransfer': [], 'LatchPad': [], 'RenderLCDInterrupt': [], 'PS2KeyboardInterrupt': [],
 }
 INTERRUPTS = ['VBLInterrupt', 'LCDInterrupt', 'SerialInterrupt']
-# Not followed for wide modules: FatFs calls get_fattime (RTC, page 12) only when it creates or
-# writes a file, and the only file entry wide modules use (ModFile and ModLoad -> fs_LoadFile) opens read-only.
-WIDE_UNREACHED = {'_get_fattime'}
+# ModStream permits writes from wide modules. The complete FAT timestamp path
+# must be checked too; a read-only exception here would hide unsafe callbacks.
+
 
 
 def check(sources, symbol_path):
@@ -224,7 +224,7 @@ def check(sources, symbol_path):
     visited = walk(['_ModuleAPI' + name for name, *_ in abi['entries']] + INTERRUPTS, {str(PAGE)})
     wide = Path('build/modules/wide.txt')
     wide = wide.read_text().split() if wide.exists() else []
-    walk(wide + INTERRUPTS, {str(PAGE), str(PAGE2), str(PAGE3), str(PAGE4), str(PAGE5)}, WIDE_UNREACHED)
+    walk(wide + INTERRUPTS, {str(PAGE), str(PAGE2), str(PAGE3), str(PAGE4), str(PAGE5)})
     print(f'module ABI: {len(visited)} reachable functions, no page-{PAGE} imports; {len(wide)} wide entries clear of pages {PAGE2}, {PAGE3}, {PAGE4} and {PAGE5}')
 
 

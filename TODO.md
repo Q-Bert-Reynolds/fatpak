@@ -137,3 +137,9 @@ Plan: [ANIMATION.md](notes/ANIMATION.md). `ANIM.MOD`, opened on a `.gbms`; the m
 - C compiler ([COMPILER.md](notes/COMPILER.md#status-2026-11-21)): intermittent build crashes on hardware; header changes recompiling units; copy only the runtime helpers used; configurable output; error messages; `#`/`##`; designated initializers; struct arguments; register allocation.
 - Document real differences between X-series carts.
 - Ports to other cartridges (loader, SD access, memory layout).
+
+# Terminal command interfaces
+
+- First adapter: `build [project.gbp]` uses the shared project pipeline, a versioned command record and separate tool/loader/filesystem results ([TERMINAL.md](notes/TERMINAL.md#command-interfaces-to-modules)).
+- Next: standard stream requests/output chunks, safe cooperative build cancellation, standalone assembler/compiler adapters and command results for legacy builtins.
+- Hardware: verify SD-backed session/history persistence, long scrollback and SGB OSK rendering.

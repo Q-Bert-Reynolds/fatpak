@@ -1,0 +1,37 @@
+// Command entry protocol v1. Byte fields give the same layout on host and SM83.
+// The host owns this record across module returns. Arguments/cwd use PSRAM
+// descriptors; no borrowed module pointer or C stack survives a yield.
+#ifndef FATPAK_MODULE_COMMAND_H
+#define FATPAK_MODULE_COMMAND_H
+#define COMMAND_VERSION 1
+#define COMMAND_SIZE 32
+#define COMMAND_BUILD 1
+#define COMMAND_READY 0
+#define COMMAND_SERVICE 1
+#define COMMAND_DONE 2
+#define COMMAND_SUCCESS 0
+#define COMMAND_FAILURE 1
+#define COMMAND_USAGE 2
+#define COMMAND_IO 126
+#define COMMAND_UNAVAILABLE 127
+#define COMMAND_CANCELLED 130
+#define COMMAND_NULL 0
+#define COMMAND_CONSOLE 1
+#define COMMAND_MUTATING 1
+#define COMMAND_INTERACTIVE 2
+#define COMMAND_RESUMABLE 4
+#define COMMAND_ARG_MAX 5
+#define COMMAND_ARENA_MAX 41
+
+typedef struct {
+  unsigned char version, size, id, phase;
+  unsigned char argc, status, loader_error, io_error;
+  unsigned char arena_block[2], arena_offset[2], arena_bytes;
+  unsigned char argv[COMMAND_ARG_MAX];
+  unsigned char cwd_block[2], cwd_offset[2];
+  unsigned char invocation[2], continuation[2];
+  unsigned char input, output, diagnostic, cancel, capabilities, reserved;
+} ModuleCommand;
+typedef char ModuleCommandSize[sizeof(ModuleCommand) == COMMAND_SIZE ? 1 : -1];
+
+#endif

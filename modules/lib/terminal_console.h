@@ -10,7 +10,7 @@
 
 #define LINES 16
 #define WIDTH 64
-#define HISTORY 4
+#define HISTORY 1
 
 typedef struct {
   char cwd[PATH_SIZE];
@@ -21,6 +21,8 @@ typedef struct {
   unsigned long total, saved, cleared;
   unsigned int history_count, history_next, recalled;
   unsigned char spool, storage_error, history_valid;
+  unsigned int invocation;
+  unsigned char last_status;
 } TerminalState;
 typedef char TerminalStateFitsBlock[sizeof(TerminalState) <= 512 ? 1 : -1];
 

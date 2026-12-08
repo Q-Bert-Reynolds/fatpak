@@ -160,7 +160,7 @@ mkdir((root+"/GBCSYS/MODULES").c_str(),0700);Write(root+"/GBCSYS/MODULES/BROWSER
     auto memory=core.GetMemory();auto syms=Symbols(symbols);Frames(core,500);
     unsigned line=syms.at("tile_buffer")+19*40;
     Check(memory->Read(line+32)==0x81,"browser has a footer clock");
-    const std::string hints=" \001Open \003Info \004Menu";
+    const std::string hints=" \001Open \003Shell \004Menu";
     for(unsigned i=0;i<hints.size();++i)Check(memory->Read(line+i)==u8(hints[i]),"browser footer shows gamepad action icons");
     u8 action_pixels[8][112]={};unsigned x=1;
     for(unsigned char c : hints) {

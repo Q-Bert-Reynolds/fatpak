@@ -175,6 +175,28 @@ class LocalJumpTest(unittest.TestCase):
         for target in ('.one', '.two', '.three'):
             self.assertIn('jp ' + target, output)
 
+    def test_conditional_stubs_invert_all_four_conditions(self):
+        for condition, inverse, opcode in (('Z','NZ',0x20), ('NZ','Z',0x28),
+                                            ('C','NC',0x30), ('NC','C',0x38)):
+            source = ('SECTION "Code",ROM0[$100]\n_Fn::\n'
+                      f'\tjp {condition}, .l001\n\tjp .l002\n'
+                      '.l001:\n\tld a, 1\n\tret\n.l002:\n\tld a, 2\n\tret\n')
+            output = self.shorten(source)
+            self.assertIn('jr ' + inverse + ', .l002', output)
+            self.assertIn('.l001:', output) # other incoming branches retain their label
+            self.assertEqual(output.count('jr '), 1)
+            with tempfile.TemporaryDirectory() as folder:
+                asm = Path(folder) / 'fold.asm'; asm.write_text(output)
+                subprocess.run(['rgbasm','-o',folder+'/fold.o',str(asm)],check=True)
+                subprocess.run(['rgblink','-o',folder+'/fold.gb',folder+'/fold.o'],check=True)
+                data = (Path(folder)/'fold.gb').read_bytes()
+                self.assertEqual(data[0x100:0x108], bytes([opcode,3,0x3e,1,0xc9,0x3e,2,0xc9]))
+
+    def test_conditional_folding_stops_at_directives_and_labels(self):
+        for barrier in ('\tDB 0', '_Other::', '.extra:', '\tDS 0'):
+            source = '_Fn::\n\tjp Z, .l001\n\tjp .l002\n' + barrier + '\n.l001:\n\tret\n.l002:\n\tret\n'
+            self.assertIn('Z, .l001', self.shorten(source))
+
     def test_assembled_short_branch(self):
         source = 'SECTION "Code",ROM0[$100]\n_Fn::\n\tjp .end\n\tld [$c000], sp\n.end:\n\tret\n'
         output = self.shorten(source)

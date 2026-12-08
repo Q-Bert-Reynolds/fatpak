@@ -6,6 +6,7 @@
 #include "../modules/runtime.h"
 #include "../ui/text.h"
 #include "../editor/state.h"
+#include "../editor/build.h"
 #include "../fatfs/fatfs.h"
 
 extern unsigned char tile_buffer[];
@@ -22,7 +23,7 @@ typedef char BrowserResultOffset[offsetof(BrowseContext, result) == 274 ? 1 : -1
 typedef char BrowserTerminalOffset[offsetof(BrowseContext, terminal) == 282 ? 1 : -1];
 typedef char RequestCommandOffset[offsetof(TerminalCommandContext, command) == 6 ? 1 : -1];
 typedef char RequestDestinationOffset[offsetof(TerminalCommandContext, destination) == 10 ? 1 : -1];
-typedef char RequestSize[sizeof(TerminalCommandContext) == 14 ? 1 : -1];
+typedef char RequestSize[sizeof(TerminalCommandContext) == 46 ? 1 : -1];
 
 // Run only with page 13 restored. RunModule clears module_context each time.
 static unsigned char Dispatch(TerminalCommandContext* request) __naked {
@@ -112,6 +113,7 @@ static unsigned char Tools(TerminalCommandContext* request) __naked {
   (void)request;
   __asm
     push de
+.run:
     ld hl, _module_context
     ld [hl], e
     inc hl
@@ -129,6 +131,18 @@ static unsigned char Tools(TerminalCommandContext* request) __naked {
     jr .return
 .status:
     ld a, [_module_status]
+    cp a, TERMINAL_BUILD
+    jr nz, .info
+    pop de
+    push de
+    call _TerminalBuild
+    pop de
+    push de
+    ld hl, 6
+    add hl, de
+    ld [hl], TERMINAL_BUILD_RESULT
+    jr .run
+.info:
     cp a, BROWSE_INFO
     jr nz, .return
     pop hl
@@ -189,7 +203,58 @@ static unsigned char Tools(TerminalCommandContext* request) __naked {
   __endasm;
 }
 
-// DE = browser, A = command. A host-owned 14-byte request and one open-handle
+// A build's extended request borrows the browser's idle find buffer. Its
+// selection name is restored before returning; ordinary commands keep the
+// original 14-byte request and do not pay for a 32-byte command record.
+typedef char BrowserFindOffset[offsetof(BrowseContext, find) == 193 ? 1 : -1];
+typedef char BrowserFindSize[sizeof(((BrowseContext*)0)->find) == 65 ? 1 : -1];
+typedef char FindFitsRequest[sizeof(TerminalCommandContext) <= FS_NAME_SIZE ? 1 : -1];
+typedef char CommandScratchBlock[SORT_META == 0x3A7F ? 1 : -1];
+static unsigned char BuildRequest(TerminalCommandContext* base) __naked {
+  (void)base;
+  __asm
+    ld a, [de]
+    ld c, a
+    inc de
+    ld a, [de]
+    ld b, a
+    dec de
+    ld hl, 193
+    add hl, bc
+    push de                 ;// original request
+    push hl                 ;// browser find buffer
+    ld de, $3A7F            ;// SORT_META, guarded above
+    call _SetWindowBlock
+    pop hl
+    push hl
+    ld de, $BE80            ;// byte 128: leave sort/filter metadata intact
+    ld bc, 65
+    call mem_Copy
+    pop de
+    pop hl
+    push de                 ;// find buffer, for restoration
+    ld bc, 14
+    call mem_Copy           ;// base request -> borrowed find buffer
+    pop de
+    push de
+    call _Tools
+    push af
+    ld de, $3A7F
+    call _SetWindowBlock
+    ld hl, sp+2
+    ld e, [hl]
+    inc hl
+    ld d, [hl]
+    ld hl, $BE80
+    ld bc, 65
+    call mem_Copy
+    pop af
+    pop de
+    ret
+  __endasm;
+}
+
+// DE = browser, A = command. A host-owned 14-byte base request and one open-handle
 // flag stay on the stack; the 128-byte destination uses the console text cache.
 unsigned char TerminalCommand(void* browser, unsigned char command) __naked {
   (void)browser; (void)command;
@@ -209,7 +274,7 @@ unsigned char TerminalCommand(void* browser, unsigned char command) __naked {
     ld hl, 282
     add hl, de
     ld a, [hl]
-    or a, TERMINAL_WRITES | TERMINAL_COPY_HOST | TERMINAL_FILES_HOST | TERMINAL_TOOLS_HOST
+    or a, TERMINAL_WRITES | TERMINAL_COPY_HOST | TERMINAL_FILES_HOST | TERMINAL_TOOLS_HOST | TERMINAL_COMMANDS_HOST
     ld [hl], a
     ld hl, sp+8
     ld a, LOW(_file_dir)
@@ -243,6 +308,11 @@ unsigned char TerminalCommand(void* browser, unsigned char command) __naked {
     ld hl, sp+0
     ld d, h
     ld e, l
+    cp a, TERMINAL_BUILD
+    jr nz, .legacyTools
+    call _BuildRequest
+    jp .return
+.legacyTools:
     call _Tools
     jp .return
 .reader:

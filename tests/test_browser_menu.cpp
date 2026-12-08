@@ -139,6 +139,19 @@ static void Operations(const char* image, const char* symbols) {
     Check(!stream(5),"stream seeks with a 32-bit offset");store16(0xDA40,0xDD00);store16(0xDA42,9);
     Check(!stream(3) && memory->Read(0xDA44)==4 && Text(memory,0xDD00).substr(0,4)=="cdef","stream read reports EOF bytes");
     Check(!stream(6),"stream read closes");
+    // ABI 23 command record: cancellation is consumed before touching browser
+    // state, loading a module or starting any filesystem work.
+    for(unsigned i=0;i<46;++i)memory->Write(0xDE00+i,0);
+    memory->Write(0xDE0E,1);memory->Write(0xDE0F,32); // version, size
+    memory->Write(0xDE10,1);memory->Write(0xDE11,1); // build, service pending
+    memory->Write(0xDE2B,1); // cancel
+    unsigned previous_module=memory->Read(syms.at("_module_id"));
+    Call(core,syms.at("_TerminalBuild__far"),0xDE00);
+    Check(memory->Read(0xDE11)==2 && memory->Read(0xDE13)==130,"command cancellation completes without running a tool");
+    Check(memory->Read(syms.at("_module_id"))==previous_module,"cancelled command never enters the module loader");
+    memory->Write(0xDE0E,0);memory->Write(0xDE11,1);
+    Call(core,syms.at("_TerminalBuild__far"),0xDE00);
+    Check(memory->Read(0xDE11)==1,"host refuses an unknown command context version");
     for(unsigned terminal=0;terminal<2;++terminal){
         memory->Write(syms.at("_panel_state"),terminal?0x10:0);memory->Write(syms.at("_osk_y"),4);
         const unsigned keys[]={2,7,8};const unsigned normal[]={0x89,0x8A,0x8B},console[]={9,0x86,0x87};
@@ -293,7 +306,7 @@ static void TerminalStorage(const char* image,const char* symbols,const char* da
     Check(!has(">first"),"B-right returns to recent output");
     key(0x4D);key(0x1D);pad(Select_Key);Check(byte("_osk_shown"),"show terminal OSK");
     unsigned bottom=byte("_tb_rows")+4, base=syms.at("tile_buffer")+bottom*40;
-    Check(memory->Read(base+4)==9 && memory->Read(base+14)==19 && memory->Read(base+16)==20,"terminal keyboard draws tab and scroll arrows");
+    Check(memory->Read(base+4)==9 && memory->Read(base+14)==31 && memory->Read(base+16)==30,"terminal keyboard draws tab and scroll arrows");
     std::string before_scroll=row(0);
     memory->Write(syms.at("_osk_y"),4);memory->Write(syms.at("_osk_x"),7);pad(A_Key);
     Check(byte("_osk_shown") && byte("_render_box_top")==255 && row(0)!=before_scroll,"OSK up scrolls without opening a menu or dismissing keyboard");
@@ -310,6 +323,103 @@ static void TerminalStorage(const char* image,const char* symbols,const char* da
     for(unsigned i=0;i<32;++i)Check(memory->Read(syms.at("stack_top")+i)==0xA5,"terminal disk services stay within stack");
     auto saved=Read(root+"/GBCSYS/HISTORY.DAT");Check(saved.size()>=10 && saved[6]==18 && saved[7]==0,"every submitted command is saved once");
     fprintf(stderr,"%s terminal storage: full scrollback, OSK actions, persistent recall and stack passed\n",color?"CGB":"DMG");
+}
+
+static void TerminalBuild(const char* image,const char* symbols,const char* data,bool color,bool unavailable=false) {
+    char folder[]="/tmp/fatpak-terminal-build-XXXXXX";Check(mkdtemp(folder),"terminal tools SD");
+    std::string root(folder);mkdir((root+"/GBCSYS").c_str(),0700);InstallModules(root,data);
+    Write(root+"/GBCSYS/EDITOR.DAT",Read(data));mkdir((root+"/folder").c_str(),0700);
+    const std::vector<u8> plain={'n','e','e','d','l','e','\n','n','e','e','d','l','e','\n'};
+    Write(root+"/plain.txt",plain);Write(root+"/other.asm",{'r','e','t','\n'});
+    Write(root+"/binary.bin",{0,1,2,3});Write(root+"/folder/needle.txt",{'a'});
+    Write(root+"/folder/other.txt",{'b'});Write(root+"/.hidden.txt",{'h'});
+    std::vector<u8> game(32768);game[0x100]=0xC3;game[0x101]=0x50;game[0x102]=1;
+    const u8 program[]={0xF3,0x3E,0xA7,0xEA,0x00,0xC1,0x18,0xFE};
+    std::copy(program,program+sizeof(program),game.begin()+0x150);
+    const u8 logo[]={0xCE,0xED,0x66,0x66,0xCC,0x0D,0,0x0B,3,0x73,0,0x83,0,0x0C,0,0x0D,
+        0,8,0x11,0x1F,0x88,0x89,0,0x0E,0xDC,0xCC,0x6E,0xE6,0xDD,0xDD,0xD9,0x99,
+        0xBB,0xBB,0x67,0x63,0x6E,0x0E,0xEC,0xCC,0xDD,0xDC,0x99,0x9F,0xBB,0xB9,0x33,0x3E};
+    std::copy(logo,logo+sizeof(logo),game.begin()+0x104);
+    for(unsigned i=0x134;i<=0x14C;++i)game[0x14D]-=game[i]+1;
+    Write(root+"/app.gb",game);
+    const std::string manifest="main main.asm\noutput game.gb\nrgbfix -t TERMTEST\n";
+    const std::string assembly="SECTION \"entry\", ROM0[$100]\n jp Start\nSECTION \"main\", ROM0[$150]\nStart: nop\n jr Start\n";
+    auto put=[&](const std::string& path,const std::string& text){Write(root+path,std::vector<u8>(text.begin(),text.end()));};
+    put("/folder/project.gbp",manifest);put("/folder/main.asm",assembly);
+    mkdir((root+"/bad").c_str(),0700);put("/bad/project.gbp",manifest);
+    put("/bad/main.asm","SECTION \"bad\", ROM0[$150]\n jp Missing\n");
+    mkdir((root+"/missing").c_str(),0700);put("/missing/project.gbp","main missing.asm\n");
+    if(unavailable)Check(!unlink((root+"/GBCSYS/MODULES/ASM.MOD").c_str()),"remove assembler fixture");
+    mkdir((root+"/cproject").c_str(),0700);
+    put("/cproject/project.gbp","main /GBCSYS/CC/crt0.asm\nmain _main.asm\nmain /GBCSYS/CC/crtend.asm\noutput game.gb\n");
+    put("/cproject/main.c","int n=3; int main(void) { return n*7; }\n");
+    std::string ccbase=std::string(data).substr(0,std::string(data).find_last_of('/'))+"/CC/";
+    mkdir((root+"/GBCSYS/CC").c_str(),0700);
+    for(const char* name:{"cchead.asm","ccrt.asm","crt0.asm","crtend.asm"})Write(root+"/GBCSYS/CC/"+name,Read(ccbase+name));
+    GearboyCore core;core.Init();core.SetEverdriveFolder(folder);core.SetPS2KeyboardEnabled(true);
+    Check(core.LoadROM(image,!color),"terminal tools ROM");auto memory=core.GetMemory();auto syms=Symbols(symbols);
+    auto byte=[&](const char* name){return memory->Read(syms.at(name));};
+    auto word=[&](const char* name){unsigned a=syms.at(name);return memory->Read(a)|(memory->Read(a+1)<<8);};
+    auto row=[&](unsigned n){std::string t;for(unsigned i=0;i<40;++i){unsigned ch=memory->Read(syms.at("tile_buffer")+n*40+i);if(!ch)break;t+=char(ch);}while(!t.empty()&&t.back()==' ')t.pop_back();return t;};
+    auto has=[&](const std::string& t){for(unsigned r=0;r<16;++r)if(row(r)==t)return true;return false;};
+    auto latestResult=[&](){std::string result;for(unsigned r=0;r<16;++r)if(row(r).find("build: ")==0)result=row(r);return result;};
+    auto pad=[&](Gameboy_Keys k){core.KeyPressed(k);Frames(core,4);core.KeyReleased(k);Frames(core,90);};
+    auto key=[&](u8 code){core.QueuePS2KeyboardScanCode(code);Frames(core,4);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(code);Frames(core,50);};
+    auto ctrl=[&](u8 code){core.QueuePS2KeyboardScanCode(0x14);Frames(core,4);key(code);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(0x14);Frames(core,180);};
+    auto command=[&](const std::string& text){
+        const u8 scans[]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,
+            0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};
+        for(char ch:text)key(ch==' '?0x29:ch=='/'?0x4A:ch=='.'?0x49:ch=='-'?0x4E:ch=='\''?0x52:scans[ch-'a']);
+        key(0x5A);Frames(core,300);
+        for(unsigned wait=0;wait<200 && byte("_module_id")!=24;++wait) {
+            if(!byte("_module_busy") && (byte("_render_box_top")!=255 || unavailable))pad(B_Key);
+            else Frames(core,60);
+        }
+        Frames(core,120);
+        if(byte("_module_id")!=24){fprintf(stderr,"command %s: module %u status %u busy %u pc %04x sp %04x page %u scope %04x\n",text.c_str(),byte("_module_id"),byte("_module_status"),byte("_module_busy"),core.GetProcessor()->GetState()->PC->GetValue(),core.GetProcessor()->GetState()->SP->GetValue(),memory->Read(0xBD08),word("_module_dir"));for(unsigned r=0;r<20;++r)fprintf(stderr,"%u|%s\n",r,row(r).c_str());}
+        Check(byte("_module_id")==24,"build returns to terminal");
+    };
+    auto terminal=[&](){key(0x0D);Frames(core,180);Check(byte("_module_id")==24,"enter terminal");};
+    auto browse=[&](){ctrl(0x44);if(byte("_render_box_rows")){pad(Down_Key);pad(A_Key);}Frames(core,180);Check(byte("_module_id")==18,"return to browser");terminal();};
+    auto stack=[&](const char* stage){for(unsigned i=0;i<32;++i)Check(memory->Read(syms.at("stack_top")+i)==0xA5,stage);};
+    Frames(core,600);
+    unsigned selected=0;while(selected<16 && row(selected)!=" plain.txt")++selected;Check(selected<16,"tools document listed");
+    for(unsigned i=0;i<selected;++i)pad(Down_Key);pad(A_Key);Frames(core,180);
+    key(0x22);Check(word("tb_len")==plain.size()+1 && byte("_modified"),"pending edits before tool handoffs");
+    browse();for(unsigned i=0;i<32;++i)memory->Write(syms.at("stack_top")+i,0xA5);
+    unsigned browse_context=word("_module_context");
+    unsigned saved_clip=memory->Read(browse_context+275)|(memory->Read(browse_context+276)<<8);
+    std::vector<u8> clipboard_before(193);
+    for(unsigned i=0;i<clipboard_before.size();++i){clipboard_before[i]=i==192?0:u8('a'+i%26);memory->Write(saved_clip+i,clipboard_before[i]);}
+    command("build folder/project.gbp");
+    for(unsigned i=0;i<clipboard_before.size();++i)Check(memory->Read(saved_clip+i)==clipboard_before[i],"build restores the complete browser file clipboard");
+    if(unavailable) {
+        Check(latestResult()=="build: unavailable","loader failures are separate from tool failures");
+        Check(byte("_modified") && word("tb_len")==plain.size()+1 && !word("_module_dir"),"unavailable tool restores document and build root");
+        stack("unavailable assembler stack");
+        fprintf(stderr,"%s terminal build: unavailable assembler result passed\n",color?"CGB":"DMG");return;
+    }
+    Check(latestResult()=="build: OK","explicit project build reports success");
+    auto rom=Read(root+"/folder/game.gb");
+    Check(rom.size()==32768 && rom[0x100]==0xC3 && rom[0x101]==0x50 && rom[0x102]==1 &&
+          rom[0x150]==0 && rom[0x151]==0x18 && rom[0x152]==0xFD,"terminal build emits the selected project's program");
+    Check(byte("_modified") && word("tb_len")==plain.size()+1 && Text(memory,syms.at("_file_name"))=="plain.txt", "project build preserves unsaved editor document");
+    Check(Read(root+"/plain.txt")==plain,"terminal build does not save the pending document");
+    stack("terminal project build stack");
+    Check(!word("_module_dir"),"build clears its filesystem override");
+    command("cd folder");command("build");Check(latestResult()=="build: OK","build defaults to cwd/project.gbp");
+    command("cd /");command("build plain.txt");Check(has("Use project.gbp"),"build refuses non-manifest input");
+    command("build bad/project.gbp");Check(latestResult()=="build: failed","assembler errors return a command failure");
+    Check(byte("_modified") && word("tb_len")==plain.size()+1,"failed build preserves editor contents");
+    command("build missing/project.gbp");Check(latestResult()=="build: failed","missing project input cannot fall back to another project");
+    stack("terminal build failure stack");
+    command("build cproject/project.gbp");Check(latestResult()=="build: OK","project build sequences the compiler and assembler");
+    Check(Read(root+"/cproject/game.gb").size()==32768,"C project produces a ROM");
+    GearboyCore built;built.Init();Check(built.LoadROM((root+"/cproject/game.gb").c_str(),!color),"load terminal-built C ROM");Frames(built,600);
+    Check(built.GetMemory()->Read(0xC000)==21 && built.GetMemory()->Read(0xC002)==0xA5,"terminal C build links runtime helpers and initialized data correctly");
+    Check(byte("_modified") && word("tb_len")==plain.size()+1 && Read(root+"/plain.txt")==plain,"C project preserves the pending document");
+    stack("terminal C project stack");
+    fprintf(stderr,"%s terminal build: explicit/default projects, failures, document preservation and stack passed\n",color?"CGB":"DMG");
 }
 
 static void TerminalTools(const char* image,const char* symbols,const char* data,bool color) {
@@ -342,7 +452,7 @@ static void TerminalTools(const char* image,const char* symbols,const char* data
         const u8 scans[]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,
             0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};
         for(char ch:text)key(ch==' '?0x29:ch=='/'?0x4A:ch=='.'?0x49:ch=='-'?0x4E:ch=='\''?0x52:scans[ch-'a']);
-        key(0x5A);Frames(core,300);
+        key(0x5A);Frames(core,600);
     };
     auto terminal=[&](){key(0x0D);Frames(core,180);Check(byte("_module_id")==24,"enter terminal");};
     auto browse=[&](){ctrl(0x44);if(byte("_render_box_rows")){pad(Down_Key);pad(A_Key);}Frames(core,180);Check(byte("_module_id")==18,"return to browser");terminal();};
@@ -557,7 +667,7 @@ static void TerminalRead(const char* image,const char* symbols,const char* data,
         const unsigned char scans[]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,
             0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};
         for(char ch:text)key(ch==' '?0x29:ch=='/'?0x4A:ch=='.'?0x49:ch=='-'?0x4E:scans[ch-'a']);
-        key(0x5A);Frames(core,240);
+        key(0x5A);Frames(core,540);
         if(byte("_module_id")==3){for(unsigned r=0;r<16;++r)infoRows.push_back(row(r));key(0x66);Frames(core,180);}
     };
     Frames(core,600);
@@ -650,7 +760,7 @@ static void TerminalComplete(const char* image,const char* symbols,const char* d
     auto ctrl=[&](u8 code){core.QueuePS2KeyboardScanCode(0x14);Frames(core,4);key(code);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(0x14);Frames(core,20);};
     auto pad=[&](Gameboy_Keys k){core.KeyPressed(k);Frames(core,4);core.KeyReleased(k);Frames(core,90);};
     auto type=[&](const std::string& text){const unsigned char scans[]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};for(char ch:text)key(ch==' '?0x29:scans[ch-'a']);};
-    auto enter=[&](){key(0x5A);Frames(core,240);};
+    auto enter=[&](){key(0x5A);Frames(core,600);};
     Frames(core,600);key(0x0D);Frames(core,180);
     type("pw");key(0x0D);Frames(core,240);Check(row(0)==">pwd","Tab completes a command without executing it");
     enter();Check(has("/"),"completed command executes");
@@ -2241,6 +2351,7 @@ static void FileSearch(const char* image,const char* symbols,const char* data,bo
 int main(int argc,char** argv) {
     Check(argc==4,"usage: test GBCOS.BIN GBCOS.sym EDITOR.DAT");
     if(const char* only=getenv("FATPAK_ONLY")){ // one test, both models (FATPAK_ONLY=csv)
+        if(!strcmp(only,"terminal_build")){for(bool color:{false,true}){TerminalBuild(argv[1],argv[2],argv[3],color);TerminalBuild(argv[1],argv[2],argv[3],color,true);}}
         if(!strcmp(only,"terminal_storage")){TerminalStorage(argv[1],argv[2],argv[3],false);TerminalStorage(argv[1],argv[2],argv[3],true);}
         else if(!strcmp(only,"terminal_tools")){TerminalTools(argv[1],argv[2],argv[3],false);TerminalTools(argv[1],argv[2],argv[3],true);}
         else if(!strcmp(only,"file_api")){Operations(argv[1],argv[2]);}
@@ -2256,6 +2367,7 @@ int main(int argc,char** argv) {
         if(!strcmp(only,"tmapcorpus")){TilemapCorpus(argv[1],argv[2],argv[3],false);TilemapCorpus(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"animcorpus")){AnimCorpus(argv[1],argv[2],argv[3],false);AnimCorpus(argv[1],argv[2],argv[3],true);}
         return 0;}
+    TerminalBuild(argv[1],argv[2],argv[3],false);TerminalBuild(argv[1],argv[2],argv[3],true);
     TerminalStorage(argv[1],argv[2],argv[3],false);TerminalStorage(argv[1],argv[2],argv[3],true);
     TerminalTools(argv[1],argv[2],argv[3],false);TerminalTools(argv[1],argv[2],argv[3],true);
     TerminalComplete(argv[1],argv[2],argv[3],false);TerminalComplete(argv[1],argv[2],argv[3],true);

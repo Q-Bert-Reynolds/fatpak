@@ -127,6 +127,28 @@ class Module:
         self.output.write_text('\n'.join(shorten_local_jumps(out)) + '\n')
 
 
+def fold_conditional_jumps(lines):
+    """JP cc, yes / JP no / yes: becomes JP !cc, no / yes:.
+
+    SDCC emits these branch stubs frequently. Keep the destination label so
+    other incoming edges still work. Restrict the rule to compiler labels and
+    adjacent instructions: data, global labels and switch tables are barriers.
+    Always emit JP; the following pass proves whether JR can reach its target.
+    """
+    result = list(lines)
+    code = [(i, line.split(';', 1)[0].strip()) for i, line in enumerate(lines)
+            if line.split(';', 1)[0].strip()]
+    inverse = {'Z': 'NZ', 'NZ': 'Z', 'C': 'NC', 'NC': 'C'}
+    for n in range(len(code) - 2):
+        index, branch = code[n]
+        first = re.fullmatch(r'jp\s+(NZ|Z|NC|C),\s*(\.l\d+)', branch, re.I)
+        second = re.fullmatch(r'jp\s+(\.l\d+)', code[n + 1][1], re.I)
+        if first and second and code[n + 2][1] == first[2] + ':':
+            result[index] = '\tjp ' + inverse[first[1].upper()] + ', ' + second[1]
+            result[code[n + 1][0]] = ''
+    return result
+
+
 def shorten_local_jumps(lines):
     """Use JR only within one label scope and a proven 120-byte upper bound.
 
@@ -135,6 +157,7 @@ def shorten_local_jumps(lines):
     included in this estimate. The margin also covers JP's own size change.
     No instruction-size decoder or speculative linker retry is needed.
     """
+    lines = fold_conditional_jumps(lines)
     result = list(lines)
     labels, branches, position = {}, [], 0
     # SDCC switch tables contain consecutive three-byte JP entries; the

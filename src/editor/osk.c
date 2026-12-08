@@ -131,7 +131,7 @@ void OSKTerminalRow(char* row) __naked {
     ret z
     ld hl, 4
     add hl, de
-    ld [hl], '\t'
+    ld [hl], 9; //tab glyph (RGBDS character maps do not map a literal tab)
     ld hl, 14
     add hl, de
     ld [hl], 31; //up arrow

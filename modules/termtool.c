@@ -1,16 +1,15 @@
 // Prepare existing browser/editor actions. Return before the host invokes any
 // viewer, application, info or search module. No editor document is loaded here.
-#define TERMINAL_HISTORY_WRITER
-#define TERMINAL_HISTORY_READER
 #include "lib/terminal_console.h"
-#include "lib/terminal_history.h"
 #include "lib/terminal_path.h"
 #include "lib/terminal_commands.h"
 #include "lib/terminal_parse.h"
 #include "../src/browser/viewer.h"
 #include "../src/editor/find.h"
+#include <stddef.h>
+#include "lib/command_validate.h"
 
-static unsigned char Prepare(void) {
+static unsigned char Prepare(TerminalCommandContext* request) {
   char *command, *arg;
   unsigned char action, i, slash = 0;
   if (!state.histories) return 0;
@@ -45,6 +44,7 @@ static unsigned char Prepare(void) {
     Copy((char*)WINDOW + FILTER_TEXT, arg ? (const char*)arg : "");
     return BROWSE_TERMINAL;
   }
+  if (action == TERMINAL_BUILD && !arg) arg = (char*)"project.gbp";
   if (!arg || !*arg) { ModString(line, S_TERMINAL_PATH_REQUIRED); Print(line); return 0; }
   if (!Resolve(arg)) { Print("Invalid/long path"); return 0; }
   if (*path) {
@@ -67,6 +67,33 @@ static unsigned char Prepare(void) {
   if (c->entry->dir && action != TERMINAL_OPEN && action != TERMINAL_INFO) {
     ModString(line, S_TERMINAL_TOOL_DIRECTORY); Print(line); return 0;
   }
+  if (action == TERMINAL_BUILD) {
+    ModuleCommand* cmd = &request->invocation;
+    unsigned char n;
+    if (request->command != TERMINAL_BUILD) return 0;
+    for (n = 0; n < 12 && PathFold(c->entry->name[n]) == PathFold("project.gbp"[n]); ++n);
+    if (n != 12) { Print("Use project.gbp"); return 0; }
+    for (n = 0; n < sizeof(*cmd); ++n) ((unsigned char*)cmd)[n] = 0;
+    cmd->version = COMMAND_VERSION; cmd->size = COMMAND_SIZE;
+    cmd->id = COMMAND_BUILD; cmd->phase = COMMAND_SERVICE;
+    cmd->argc = 2; cmd->argv[1] = 6;
+    Copy(state.history[0], "build");
+    Copy(state.history[0] + 6, arg);
+    cmd->arena_bytes = 7 + Length(arg);
+    cmd->arena_block[0] = cmd->cwd_block[0] = TERMINAL_BLOCK & 255;
+    cmd->arena_block[1] = cmd->cwd_block[1] = TERMINAL_BLOCK >> 8;
+    cmd->arena_offset[0] = offsetof(TerminalState, history) & 255;
+    cmd->arena_offset[1] = offsetof(TerminalState, history) >> 8;
+    ++state.invocation;
+    cmd->invocation[0] = state.invocation; cmd->invocation[1] = state.invocation >> 8;
+    cmd->continuation[0] = 1;
+    cmd->output = cmd->diagnostic = COMMAND_CONSOLE;
+    cmd->capabilities = COMMAND_MUTATING | COMMAND_INTERACTIVE | COMMAND_RESUMABLE;
+    for (i = 0; path[i]; ++i) if (path[i] == '/') slash = i;
+    path[slash] = 0;
+    Copy(c->path, path);
+    return TERMINAL_BUILD;
+  }
   Copy(c->path, path);
   if (c->entry->dir && action == TERMINAL_OPEN) {
     c->length = Length(c->path);
@@ -82,41 +109,27 @@ static unsigned char Prepare(void) {
   return action == TERMINAL_INFO ? BROWSE_INFO : BROWSE_OPEN;
 }
 
+extern unsigned char TerminalHistory(TerminalCommandContext* request);
+
 unsigned char ModuleMain(TerminalCommandContext* request) {
   unsigned char action = 0;
-  unsigned int index;
+  if (request->command >= TERMINAL_HISTORY && request->command <= TERMINAL_EXECUTE)
+    return TerminalHistory(request);
   c = request->browser;
   Save(1);
-  if (request->command == TERMINAL_EXECUTE) {
-    HistoryAppend();
-    state.recalled = state.history_count;
-  }
-  else if (request->command == TERMINAL_HISTORY) {
-    for (index = 0; index < state.history_count; ++index)
-      if (!HistoryRead(index, line) || !Print(line)) break;
-  }
-  else if (request->command >= TERMINAL_HISTORY_INIT && request->command <= TERMINAL_HISTORY_DOWN) {
-    if (request->command == TERMINAL_HISTORY_INIT) {
-      HistoryLoad();
-      state.recalled = state.history_count;
+  if (request->command == TERMINAL_BUILD_RESULT) {
+    ModuleCommand* cmd = &request->invocation;
+    if (CommandValid(cmd) && cmd->phase == COMMAND_DONE && cmd->id == COMMAND_BUILD) {
+      state.last_status = cmd->status;
+      if ((cmd->status ? cmd->diagnostic : cmd->output) == COMMAND_CONSOLE)
+        Print(!cmd->status ? "build: OK" : cmd->status == COMMAND_UNAVAILABLE ? "build: unavailable" :
+        cmd->status == COMMAND_CANCELLED ? "build: cancelled" : "build: failed");
     }
-    else {
-      if (!state.input.length) state.recalled = state.history_count;
-      if (request->command == TERMINAL_HISTORY_UP && state.recalled) --state.recalled;
-      if (request->command == TERMINAL_HISTORY_DOWN && state.recalled < state.history_count) ++state.recalled;
-      if (state.recalled == state.history_count) line[0] = 0;
-      else if (!HistoryRead(state.recalled, line)) goto saved;
-      Copy(state.input.text, line);
-      state.input.length = state.input.caret = state.input.anchor = Length(line);
-      state.input.left = 0;
-    }
-    action = 0;
   }
   else {
-    action = Prepare();
+    action = Prepare(request);
     state.input.text[0] = 0;
   }
-saved:
   Save(0);
   return action;
 }

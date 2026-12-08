@@ -335,11 +335,23 @@ static unsigned char FileTry(unsigned char n, const char* name, ModuleLoad* load
   module_loading = 0;
   return i;
 }
+// Compiler-generated runtime/include paths name the OS namespace from SD root.
+// Keep this legacy spelling working without enabling general ancestor fallback.
+static unsigned char SystemPath(const char* name) {
+  unsigned char i;
+  for (i = 0; i < 7; ++i) if (name[i] != "GBCSYS/"[i]) return 0;
+  return 1;
+}
+extern unsigned char build_c; // bit 1: an explicit project build stays in its selected root
 unsigned char FileSearch(const char* path, ModuleLoad* load) { // also build.c's (is there a project.gbp?)
   const char *base = path, *p, *dir = module_dir ? module_dir : file_dir;
   unsigned char n = 0, end, result;
   while (dir[n]) ++n;
   end = n;
+  if (build_c & 2) {
+    file_level = n;
+    return FileTry(*path == '/' || SystemPath(path) ? 0 : n, path, load);
+  }
   if (file_level <= end && (result = FileTry(file_level, path, load)) != 1) return result;
   while (1) {
     if (n != file_level && (result = FileTry(n, path, load)) != 1) {

@@ -115,8 +115,8 @@ def sdk(output=OUTPUT):
     """Write the SDK and host headers. Returns {'_ModName': abi version that added it}."""
     entries = json.loads((ROOT / 'modules/abi.json').read_text())['entries']
     since = [entry[3] if len(entry) > 3 else 1 for entry in entries]
-    if since != sorted(since) or since[-1] != C['MODULE_ABI']:
-        raise ValueError('abi.json must be append-only and end at MODULE_ABI')
+    if since != sorted(since) or since[-1] > C['MODULE_ABI']:
+        raise ValueError('abi.json must be append-only and not exceed MODULE_ABI')
     if len(entries) > C['MODULE_SLOTS'] or C['MODULE_TABLE'] + 3 * C['MODULE_SLOTS'] > 0x8000:
         raise ValueError('module ABI table is full')
     output.mkdir(parents=True, exist_ok=True)
