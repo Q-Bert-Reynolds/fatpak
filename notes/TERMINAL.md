@@ -242,7 +242,7 @@ no whole-file compaction. Its format is `FTH1`, followed by little-endian
 16-bit capacity, count and next-record index, then up to 128 fixed 41-byte
 NUL-terminated command records. `history` prints this persistent history;
 Up/Down navigate it, and Down past the newest command clears the prompt.
-Install the updated OS and terminal modules together (ABI 23).
+Install the updated OS and terminal modules together (ABI 24).
 
 `ModStream` supplies independent caller-owned file handles: history/spool I/O
 cannot replace the editor's or `cat`'s open file. Every read/write checks its
@@ -302,8 +302,8 @@ on an SD card separately.
 - `modules/abi.json` exposes display/input, source/file reads, PSRAM loading,
   progress and other selected services. It has no general command arguments,
   general redirected standard streams. `ModStream` (ABI 22) provides independent
-  invocation-scoped read/write/seek handles; the first command record/adapter
-  is available with ABI 23.
+  invocation-scoped read/write/seek handles; the current command record and
+  output adapters require ABI 24.
 - `RunModule` is synchronous and rejects nesting. Modules have fixed entry
   points/IDs; they are not arbitrary executable files with a C `main(argc,argv)`.
 - The host already invokes `ASM.MOD`, then `LINK.MOD`, and writes build outputs.
@@ -464,10 +464,11 @@ Phase values are ready (0), host service pending (1), and done (2). Build comman
 ID 1 requests continuation 1; the completed record retains that token.
 
 Handle 0 is disconnected and 1 is the console. The build adapter uses no stdin
-and console output/diagnostics; it still uses existing progress/error UI and
-spools its terminal summary. Summary output honors disconnected stdout/stderr;
-interactive boxes remain part of the adapter UI. Redirected file handles and generic chunked output
-are not implemented yet. Cancellation is honored before a host build starts;
+and console output/diagnostics. Tool errors now enter scrollback before the result
+summary, without requiring dismissal of an error box. Progress and loader/I/O
+errors retain their existing UI. Both chunks and summaries honor disconnected
+stdout/stderr. Redirected file handles are not implemented yet.
+Cancellation is honored before a host build starts;
 mid-build cancellation needs safe checkpoints in the build pipeline.
 Command status is 0 success, 1 tool failure, 2 usage error, 126 filesystem error,
 127 unavailable module, or 130 cancelled. Raw loader/filesystem errors have
@@ -478,12 +479,38 @@ Build diagnostics and paths borrow the existing host buffer's two halves between
 module calls. The build context temporarily uses the browser's idle file-clipboard
 array; all 193 clipboard bytes are saved at `SORT_META + 256` in PSRAM and restored
 before reporting the result. Sort/filter metadata below that region stays intact.
-The 46-byte extended request similarly borrows the browser's 65-byte find buffer,
+The 54-byte extended request similarly borrows the browser's 65-byte find buffer,
 backed up at `SORT_META + 128`; ordinary commands retain the 14-byte base request.
 This keeps browser/build nesting within the 1 KB stack without modifying the
 editor's clipboard or document. The clock's complete FAT timestamp path is
 outside all borrowed wide-module pages, and the ABI checker follows it for
 writes rather than assuming all wide file access is read-only.
+
+The optional eight-byte `ModuleCommandOutput` follows the command record in
+`TerminalCommandContext`. Its little-endian block, offset and count pairs are
+followed by a channel (1 stdout, 2 stderr) and flags (bit 0 ends the message).
+The `TERMINAL_COMMAND_OUTPUT` entry consumes up to 256 bytes from the owned upper
+half of `SORT_META` (offsets 256–511), then acknowledges by clearing count.
+Invalid versions, channels, flags, unowned blocks or ranges leave count intact
+and set `request.error` to 1; successful consumption sets it to 0.
+The producer must finish the browser clipboard restoration before reusing this
+backup area for output, and must wait for acknowledgement before replacing it.
+
+Chunks may split logical lines and CRLF pairs. A bounded partial line and channel
+are saved in the final 35 bytes of the terminal state block across reloads;
+wrapping follows the ordinary console width. Only the consumer allocates a WRAM
+copy of that tail; the parser and other modules retain their previous BSS size.
+Newlines, tabs and CRLF are handled as text, while other control bytes are
+made visible rather than interpreted as renderer markup. Switching channels
+flushes an accepted partial line; end-of-message flushes the final partial line.
+A disconnected channel is discarded and acknowledged without adding scrollback.
+`TERMTOOL` performs consumption on its second page; the host re-enters it to print
+the final command result only after output has been consumed.
+
+Build uses one stderr chunk for the existing bounded compiler/assembler error
+text. This is the diagnostic summary, not a stream of every line in `build.log`.
+ABI 24 requires the OS and all terminal modules to be updated together for this
+request extension and the saved partial-line state.
 
 The broader target remains a context with these logical fields:
 

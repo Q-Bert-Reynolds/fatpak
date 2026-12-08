@@ -23,7 +23,8 @@ typedef char BrowserResultOffset[offsetof(BrowseContext, result) == 274 ? 1 : -1
 typedef char BrowserTerminalOffset[offsetof(BrowseContext, terminal) == 282 ? 1 : -1];
 typedef char RequestCommandOffset[offsetof(TerminalCommandContext, command) == 6 ? 1 : -1];
 typedef char RequestDestinationOffset[offsetof(TerminalCommandContext, destination) == 10 ? 1 : -1];
-typedef char RequestSize[sizeof(TerminalCommandContext) == 46 ? 1 : -1];
+typedef char OutputCountOffset[offsetof(TerminalCommandContext, output) + offsetof(ModuleCommandOutput, count) == 50 ? 1 : -1];
+typedef char RequestSize[sizeof(TerminalCommandContext) == 54 ? 1 : -1];
 
 // Run only with page 13 restored. RunModule clears module_context each time.
 static unsigned char Dispatch(TerminalCommandContext* request) __naked {
@@ -138,11 +139,28 @@ static unsigned char Tools(TerminalCommandContext* request) __naked {
     call _TerminalBuild
     pop de
     push de
+    ld hl, 50             ;// output.count: skip empty diagnostic chunks
+    add hl, de
+    ld a, [hl+]
+    or a, [hl]
     ld hl, 6
     add hl, de
     ld [hl], TERMINAL_BUILD_RESULT
+    jr z, .run
+    ld [hl], TERMINAL_COMMAND_OUTPUT
     jr .run
 .info:
+    pop de
+    push de
+    ld hl, 6
+    add hl, de
+    ld a, [hl]
+    cp a, TERMINAL_COMMAND_OUTPUT
+    jr nz, .infoStatus
+    ld [hl], TERMINAL_BUILD_RESULT
+    jr .run
+.infoStatus:
+    ld a, [_module_status]
     cp a, BROWSE_INFO
     jr nz, .return
     pop hl

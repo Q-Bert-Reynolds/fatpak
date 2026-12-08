@@ -36,6 +36,7 @@
 #define TERMINAL_GREP 26
 #define TERMINAL_BUILD 27
 #define TERMINAL_BUILD_RESULT 28
+#define TERMINAL_COMMAND_OUTPUT 29
 #define TERMINAL_NOT_DIRECTORY 0xFE
 #define TERMINAL_ALL 1
 #define TERMINAL_LONG 2
@@ -48,7 +49,8 @@ typedef struct {
   const char* document_dir; // present only when TERMINAL_WRITES is advertised
   char* destination; // host-owned PATH_SIZE bytes, with COPY_HOST or FILES_HOST
   const char* document_name; // present only with TERMINAL_FILES_HOST
-  ModuleCommand invocation; // present only with TERMINAL_COMMANDS_HOST
+  ModuleCommand invocation; // BUILD/BUILD_RESULT/COMMAND_OUTPUT with COMMANDS_HOST
+  ModuleCommandOutput output; // COMMAND_OUTPUT descriptor, host-owned
 } TerminalCommandContext;
 
 unsigned char TerminalCommand(void* browser, unsigned char command);

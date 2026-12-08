@@ -22,6 +22,9 @@
 #define COMMAND_RESUMABLE 4
 #define COMMAND_ARG_MAX 5
 #define COMMAND_ARENA_MAX 41
+#define COMMAND_STDOUT 1
+#define COMMAND_STDERR 2
+#define COMMAND_OUTPUT_END 1
 
 typedef struct {
   unsigned char version, size, id, phase;
@@ -32,6 +35,11 @@ typedef struct {
   unsigned char invocation[2], continuation[2];
   unsigned char input, output, diagnostic, cancel, capabilities, reserved;
 } ModuleCommand;
+// Optional output entry mode: a bounded chunk, acknowledged by clearing count.
+typedef struct {
+  unsigned char block[2], offset[2], count[2], channel, flags;
+} ModuleCommandOutput;
+typedef char ModuleCommandOutputSize[sizeof(ModuleCommandOutput) == 8 ? 1 : -1];
 typedef char ModuleCommandSize[sizeof(ModuleCommand) == COMMAND_SIZE ? 1 : -1];
 
 #endif

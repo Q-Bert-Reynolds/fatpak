@@ -24,7 +24,9 @@ typedef struct {
   unsigned int invocation;
   unsigned char last_status;
 } TerminalState;
-typedef char TerminalStateFitsBlock[sizeof(TerminalState) <= 512 ? 1 : -1];
+#define TERMINAL_OUTPUT_OFFSET 477 // the final 35 bytes hold partial command output
+#define TERMINAL_OUTPUT_BYTES 35
+typedef char TerminalStateFitsBlock[sizeof(TerminalState) <= TERMINAL_OUTPUT_OFFSET ? 1 : -1];
 
 static TerminalState state;
 static BrowseContext* c;

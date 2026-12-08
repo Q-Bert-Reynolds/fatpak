@@ -1,5 +1,6 @@
 // Independent console buffers on the history page; only PSRAM crosses phases.
 #ifndef HOST_TEST
+#define CommandValid history_CommandValid
 #define Copy history_Copy
 #define Equal history_Equal
 #define Length history_Length
@@ -55,6 +56,17 @@ unsigned char TerminalHistory(TerminalCommandContext* request) {
     }
   }
 saved:
+  Save(0);
+  return 0;
+}
+
+#include "lib/command_output.h"
+unsigned char TerminalOutput(TerminalCommandContext* request) {
+  c = request->browser;
+  Save(1);
+  OutputSave(1);
+  request->error = OutputChunk(request);
+  OutputSave(0);
   Save(0);
   return 0;
 }

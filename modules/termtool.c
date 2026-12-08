@@ -73,7 +73,8 @@ static unsigned char Prepare(TerminalCommandContext* request) {
     if (request->command != TERMINAL_BUILD) return 0;
     for (n = 0; n < 12 && PathFold(c->entry->name[n]) == PathFold("project.gbp"[n]); ++n);
     if (n != 12) { Print("Use project.gbp"); return 0; }
-    for (n = 0; n < sizeof(*cmd); ++n) ((unsigned char*)cmd)[n] = 0;
+    for (n = offsetof(TerminalCommandContext, invocation); n < sizeof(*request); ++n)
+      ((unsigned char*)request)[n] = 0;
     cmd->version = COMMAND_VERSION; cmd->size = COMMAND_SIZE;
     cmd->id = COMMAND_BUILD; cmd->phase = COMMAND_SERVICE;
     cmd->argc = 2; cmd->argv[1] = 6;
@@ -109,10 +110,12 @@ static unsigned char Prepare(TerminalCommandContext* request) {
   return action == TERMINAL_INFO ? BROWSE_INFO : BROWSE_OPEN;
 }
 
+extern unsigned char TerminalOutput(TerminalCommandContext* request);
 extern unsigned char TerminalHistory(TerminalCommandContext* request);
 
 unsigned char ModuleMain(TerminalCommandContext* request) {
   unsigned char action = 0;
+  if (request->command == TERMINAL_COMMAND_OUTPUT) return TerminalOutput(request);
   if (request->command >= TERMINAL_HISTORY && request->command <= TERMINAL_EXECUTE)
     return TerminalHistory(request);
   c = request->browser;

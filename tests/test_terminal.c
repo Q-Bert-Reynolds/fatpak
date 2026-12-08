@@ -86,6 +86,80 @@ static unsigned char ToolRun(TerminalCommandContext* request, const char* text) 
   assert(!state.input.length && !state.input.text[0]);
   return action;
 }
+static void TestOutput(TerminalCommandContext* request) {
+  memset(&state, 0, sizeof(state));
+  memset(&output_state, 0, sizeof(output_state)); OutputSave(0);
+  memset(&request->invocation, 0, sizeof(request->invocation));
+  request->invocation.version = COMMAND_VERSION;
+  request->invocation.size = COMMAND_SIZE;
+  request->invocation.output = request->invocation.diagnostic = COMMAND_CONSOLE;
+  ModuleCommandOutput* out = &request->output;
+  memset(out, 0, sizeof(*out));
+  out->block[0] = SORT_META & 255; out->block[1] = SORT_META >> 8;
+  out->offset[1] = 1; out->channel = COMMAND_STDOUT;
+  request->command = TERMINAL_COMMAND_OUTPUT;
+  const char* chunks[] = {"hel", "lo\r", "\nworld\n\n", "ab\tcd\1"};
+  for (unsigned i = 0; i < 4; ++i) {
+    Window(SORT_META); strcpy((char*)WINDOW + 256, chunks[i]);
+    out->count[0] = strlen(chunks[i]);
+    out->flags = i == 3 ? COMMAND_OUTPUT_END : 0;
+    Save(0); ToolMain(request); Save(1);
+    assert(!request->error && !out->count[0] && !out->count[1]);
+    if (!i) assert(!state.total && output_state.output_length == 3);
+  }
+  assert(state.total == 4 && !output_state.output_length);
+  assert(!strcmp(Slot(0), "hello") && !strcmp(Slot(1), "world"));
+  assert(!strcmp(Slot(2), "") && !strcmp(Slot(3), "ab  cd?"));
+  // Consecutive chunks form one wrapped line, regardless of their boundaries.
+  memset(&state, 0, sizeof(state));
+  memset(&output_state, 0, sizeof(output_state)); OutputSave(0);
+  for (unsigned i = 0; i < 73; ++i) {
+    Window(SORT_META); WINDOW[256] = 'x'; out->count[0] = 1;
+    out->flags = i == 72 ? COMMAND_OUTPUT_END : 0;
+    Save(0); ToolMain(request); Save(1); assert(!request->error);
+  }
+  assert(state.total == 3 && strlen(Slot(0)) == 30 && strlen(Slot(1)) == 30 && strlen(Slot(2)) == 13);
+  // Channel changes flush an accepted partial line; null output is discarded.
+  OutputChar('o'); output_state.output_channel = COMMAND_STDOUT; OutputSave(0);
+  Window(SORT_META); WINDOW[256] = 'e'; out->channel = COMMAND_STDERR;
+  out->count[0] = 1; Save(0); ToolMain(request); Save(1);
+  assert(state.total == 5 && !strcmp(Slot(3), "o") && !strcmp(Slot(4), "e"));
+  request->invocation.diagnostic = COMMAND_NULL;
+  out->count[0] = 1; Save(0); ToolMain(request); Save(1);
+  assert(state.total == 5 && !request->error && !out->count[0]);
+  // Invalid or unowned descriptors are never read or acknowledged.
+  out->count[0] = 1; out->count[1] = 1;
+  Save(0); ToolMain(request); Save(1);
+  assert(request->error && out->count[1] == 1 && state.total == 5);
+  out->count[1] = 0; out->offset[1] = 0;
+  Save(0); ToolMain(request); Save(1); assert(request->error && out->count[0] == 1);
+  out->offset[1] = 1; ++out->block[0];
+  Save(0); ToolMain(request); Save(1); assert(request->error);
+  --out->block[0]; out->flags = 2;
+  Save(0); ToolMain(request); Save(1); assert(request->error);
+  out->flags = 0; request->invocation.version = 0;
+  Save(0); ToolMain(request); Save(1); assert(request->error);
+  request->invocation.version = COMMAND_VERSION; out->channel = 3;
+  Save(0); ToolMain(request); Save(1); assert(request->error);
+  // A full 256-byte chunk and the exact end of the owned arena are valid.
+  memset(&state, 0, sizeof(state));
+  memset(&output_state, 0, sizeof(output_state)); OutputSave(0);
+  out->channel = COMMAND_STDOUT; out->flags = COMMAND_OUTPUT_END;
+  out->count[0] = 0; out->count[1] = 1;
+  Window(SORT_META); memset((char*)WINDOW + 256, 'z', 256);
+  Save(0); ToolMain(request); Save(1);
+  assert(!request->error && !out->count[1] && state.total == 9 && !output_state.output_length);
+  assert(strlen(Slot(8)) == 16);
+  out->count[0] = 1; out->offset[0] = 255; out->offset[1] = 1;
+  out->count[1] = 0; // last owned byte is readable
+  Window(SORT_META); WINDOW[511] = 'a';
+  Save(0); ToolMain(request); Save(1); assert(!request->error);
+  out->count[0] = 2;
+  Save(0); ToolMain(request); Save(1); assert(request->error && out->count[0] == 2);
+  memset(&state, 0, sizeof(state));
+  memset(&output_state, 0, sizeof(output_state)); OutputSave(0);
+}
+
 int main(void) {
   char *command, *arg;
   BrowseContext context = {0};
@@ -97,6 +171,8 @@ int main(void) {
   TerminalCommandContext copy_request = {0};char destination[PATH_SIZE];
   copy_request.document_name = "regular";
   copy_request.destination = destination;shell_request = &copy_request;
+  copy_request.browser = c;
+  TestOutput(&copy_request);
   // Versioned build adapter: guarded host context, parsed argument arena,
   // exact manifest validation, and completion without touching the document.
   copy_request.browser = c;

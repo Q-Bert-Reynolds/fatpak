@@ -255,6 +255,10 @@ static unsigned char BuildStart(AsmContext* c, char* text, const char* path) __n
     push bc
     call _ErrorCursor
     pop de
+    ld a, [_module_dir]
+    ld hl, _module_dir+1
+    or a, [hl]
+    jr nz, .stop
     call _ShowBox
 .stop:
     pop de
@@ -374,7 +378,7 @@ static unsigned char BuildAt(unsigned char run, char* path, AsmContext* context)
     *end++ = '\n';
     PutStr(end, S_ERR_SYNTAX + module_status - 1);
     ErrorCursor(context, path);
-    ShowBox(text);
+    if (run != 2) ShowBox(text);
     return COMMAND_FAILURE;
   }
   OutputPath(path, context);
@@ -417,9 +421,30 @@ static void BuildClipboard(char* data, unsigned char restore) {
     if (restore) data[i] = saved[i]; else saved[i] = data[i];
 }
 
+// The clipboard has been restored before its PSRAM backup becomes an output
+// arena. Only tool diagnostics use buffer here; loader/I/O errors have their
+// separate results and existing UI. At most one 256-byte chunk is needed.
+static unsigned char BuildOutput(ModuleCommand* command, unsigned char result) {
+  ModuleCommandOutput* out = (ModuleCommandOutput*)(command + 1);
+  unsigned int n = 0;
+  out->count[0] = out->count[1] = 0;
+  out->block[0] = SORT_META & 255; out->block[1] = SORT_META >> 8;
+  out->offset[0] = 0; out->offset[1] = 1;
+  out->channel = COMMAND_STDERR; out->flags = COMMAND_OUTPUT_END;
+  if (result != COMMAND_FAILURE || doc_large) return result;
+  SetWindowBlock(SORT_META);
+  while (n < 256 && buffer[n]) {
+    ((volatile unsigned char*)0xBF00)[n] = buffer[n];
+    ++n;
+  }
+  out->count[0] = n; out->count[1] = n >> 8;
+  return result;
+}
+
 // The caller has already resolved project.gbp using exact directory entries.
 // module_dir selects disk inputs and output paths; editor state is untouched.
 typedef char BrowserClipboardOffset[offsetof(BrowseContext, clipboard) == 275 ? 1 : -1];
+typedef char CommandOutputOffset[offsetof(TerminalCommandContext, output) == 14 + sizeof(ModuleCommand) ? 1 : -1];
 typedef char CommandRecordOffset[offsetof(TerminalCommandContext, invocation) == 14 ? 1 : -1];
 void TerminalBuild(void* opaque) __naked {
   (void)opaque;
@@ -483,6 +508,16 @@ void TerminalBuild(void* opaque) __naked {
     call _BuildClipboard
     pop af
     pop de
+    push af
+    ld hl, sp+2           ;// saved command.phase pointer
+    ld e, [hl]
+    inc hl
+    ld d, [hl]
+    dec de
+    dec de
+    dec de
+    pop af
+    call _BuildOutput
     ld b, a
     xor a, a
     ld [_module_dir], a

@@ -353,6 +353,9 @@ static void TerminalBuild(const char* image,const char* symbols,const char* data
     mkdir((root+"/cproject").c_str(),0700);
     put("/cproject/project.gbp","main /GBCSYS/CC/crt0.asm\nmain _main.asm\nmain /GBCSYS/CC/crtend.asm\noutput game.gb\n");
     put("/cproject/main.c","int n=3; int main(void) { return n*7; }\n");
+    mkdir((root+"/badc").c_str(),0700);
+    put("/badc/project.gbp","main /GBCSYS/CC/crt0.asm\nmain _main.asm\nmain /GBCSYS/CC/crtend.asm\noutput game.gb\n");
+    put("/badc/main.c","int main(void) { return missing; }\n");
     std::string ccbase=std::string(data).substr(0,std::string(data).find_last_of('/'))+"/CC/";
     mkdir((root+"/GBCSYS/CC").c_str(),0700);
     for(const char* name:{"cchead.asm","ccrt.asm","crt0.asm","crtend.asm"})Write(root+"/GBCSYS/CC/"+name,Read(ccbase+name));
@@ -410,6 +413,8 @@ static void TerminalBuild(const char* image,const char* symbols,const char* data
     command("cd folder");command("build");Check(latestResult()=="build: OK","build defaults to cwd/project.gbp");
     command("cd /");command("build plain.txt");Check(has("Use project.gbp"),"build refuses non-manifest input");
     command("build bad/project.gbp");Check(latestResult()=="build: failed","assembler errors return a command failure");
+    Check(has("main.asm") && has("UNKNOWN SYMBOL"),"assembler diagnostics remain in terminal scrollback");
+    Check(byte("_render_box_top")==255,"terminal tool errors do not leave a modal box");
     Check(byte("_modified") && word("tb_len")==plain.size()+1,"failed build preserves editor contents");
     command("build missing/project.gbp");Check(latestResult()=="build: failed","missing project input cannot fall back to another project");
     stack("terminal build failure stack");
@@ -419,6 +424,11 @@ static void TerminalBuild(const char* image,const char* symbols,const char* data
     Check(built.GetMemory()->Read(0xC000)==21 && built.GetMemory()->Read(0xC002)==0xA5,"terminal C build links runtime helpers and initialized data correctly");
     Check(byte("_modified") && word("tb_len")==plain.size()+1 && Read(root+"/plain.txt")==plain,"C project preserves the pending document");
     stack("terminal C project stack");
+    command("build badc/project.gbp");
+    Check(latestResult()=="build: failed" && has("main.c"),"compiler diagnostics are spooled through the same output channel");
+    Check(byte("_modified") && word("tb_len")==plain.size()+1,"compiler errors preserve pending edits");
+    stack("terminal C diagnostic stack");
+    for(unsigned i=0;i<clipboard_before.size();++i)Check(memory->Read(saved_clip+i)==clipboard_before[i],"diagnostic output does not overwrite the restored browser clipboard");
     fprintf(stderr,"%s terminal build: explicit/default projects, failures, document preservation and stack passed\n",color?"CGB":"DMG");
 }
 

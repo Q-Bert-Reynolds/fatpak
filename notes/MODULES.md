@@ -36,11 +36,11 @@ ASM's three-page version work on hardware; HELP, THEME, ASM's four-page version
 | `BROWSER.MOD` | 18 | 17 | The file browser's list (`browser/browser.c`'s `Browse`, at boot and FILE > OPEN; `src/browser/browse.h`): it asks the host for whatever runs another module or needs page 13 (opening, viewers, the menu, INFO, help, renaming) and runs again in the same place. The OS can't browse without it on the card. While it runs `module_busy` is 2: mouse clicks are the browser's, fullscreen shows no BUSY, the SGB log flushes. SETTINGS > SORT is sorted here (`Sort`: records at `SORT_BLOCK`, kept between runs in the same folder) | 7,054 B + 327 B BSS |
 | `CCC.MOD` | 15 | 14 | After `CCB.MOD`: code generation; fills in the `AsmContext` for `ASM.MOD` (`ASM_TEXT`) | wide, 3 pages: 6,454 + 7,283 + 7,087 B, 147 B BSS |
 | `CCERR.MOD` | 16 | 9 | After a C pass stops on an error: the box's text (file, line, `C ERROR <n>`, name) and the cursor's place | 1,103 B + 48 B BSS |
-| `TERMINAL.MOD` | 24 | 23 | Browser Select/Tab opens the console; prompt, input selection and shared clipboard, cwd/history and menu, terminal OSK actions and complete session scrollback. Enter saves and yields to the host parser ([TERMINAL.md](TERMINAL.md)) | 6,279 B + 737 B BSS |
-| `TERMREAD.MOD` | 25 | 23 | Host-dispatched read-only terminal commands: raw paged `ls -a/-l`, legacy metadata reads, streaming `cat`/`more`, ten-line `head`, `hexdump`, and registered module discovery. Uses `ModRead` on the host's read-only handle; shares only the console's reserved PSRAM state, returns before another module runs | 6,511 B + 751 B BSS |
-| `TERMEDIT.MOD` | 26 | 23 | Host-dispatched command/path completion, shared-prefix expansion and paged candidates; checked forty-byte input replacement with filename escaping | 6,410 B + 835 B BSS |
-| `TERMCMD.MOD` | 27 | 23 | Host-dispatched bounded parser, `ls` options, strict paths, builtins and checked `mkdir/rmdir`, single-file `cp/rm/touch` and file/directory `mv` requests; host writes between invocations, then returns errors for reporting | 6,722 B + 685 B BSS |
-| `TERMTOOL.MOD` | 28 | 23 | Host-dispatched adapters for `edit/open/run/stat/find/grep`: validate paths, seed existing search fields, and return before the host enters an editor/viewer/application/info/search; persists and recalls bounded command history on its second page; prepares versioned `build` requests and reports host results | wide, 2 pages: 6,442 + 2,668 B, 1,318 B BSS |
+| `TERMINAL.MOD` | 24 | 24 | Browser Select/Tab opens the console; prompt, input selection and shared clipboard, cwd/history and menu, terminal OSK actions and complete session scrollback. Enter saves and yields to the host parser ([TERMINAL.md](TERMINAL.md)) | 6,353 B + 737 B BSS |
+| `TERMREAD.MOD` | 25 | 24 | Host-dispatched read-only terminal commands: raw paged `ls -a/-l`, legacy metadata reads, streaming `cat`/`more`, ten-line `head`, `hexdump`, and registered module discovery. Uses `ModRead` on the host's read-only handle; shares only the console's reserved PSRAM state, returns before another module runs | 6,511 B + 751 B BSS |
+| `TERMEDIT.MOD` | 26 | 24 | Host-dispatched command/path completion, shared-prefix expansion and paged candidates; checked forty-byte input replacement with filename escaping | 6,410 B + 835 B BSS |
+| `TERMCMD.MOD` | 27 | 24 | Host-dispatched bounded parser, `ls` options, strict paths, builtins and checked `mkdir/rmdir`, single-file `cp/rm/touch` and file/directory `mv` requests; host writes between invocations, then returns errors for reporting | 6,722 B + 685 B BSS |
+| `TERMTOOL.MOD` | 28 | 24 | Host-dispatched adapters for `edit/open/run/stat/find/grep`: validate paths, seed existing search fields, and return before the host enters an editor/viewer/application/info/search; persists and recalls bounded command history on its second page; prepares versioned `build` requests and reports host results and consumes bounded stdout/stderr chunks | wide, 2 pages: 6,489 + 3,758 B, 1,353 B BSS |
 
 ## Rules
 
@@ -279,12 +279,13 @@ around `tb_Read`, since the module may have moved the window.
 ### ABI
 
 The table at `MODULE_TABLE` (`$7F00`, bank 1) reserves `MODULE_SLOTS` (51)
-entries, all assigned as of ABI 22. The host is ABI 23 for the new private
-command/session layout. Entries are append-only; changing one's
+entries, all assigned as of ABI 22. The host is ABI 24 for the private
+command/output/session layout. Entries are append-only; changing one's
 meaning needs a new entry. A manifest `min_abi` can raise the requirement above
 SDK imports when a module relies on a changed private host context. The five
-terminal modules require ABI 23 together for the command record and compact
-session layout. This version changes private contexts without adding an SDK
+terminal modules require ABI 24 together for the command/output records and partial-line
+session layout. ABI 24 extends the command context with a bounded output descriptor and saves
+partial output lines across reloads. This version changes private contexts without adding an SDK
 jump-table entry; the latest service entry remains ABI 22.
 Directory writes additionally require the host's `TERMINAL_WRITES` capability
 bit; only then may `TERMCMD` read the appended document-folder context pointer.
@@ -294,7 +295,7 @@ the appended host destination-buffer pointer. `mv/rm/touch` require
 pointer; active documents and occupied directories remain protected.
 `TERMINAL_TOOLS_HOST` advertises the editor/browser/application
 adapters. The host runs them between module invocations. Install the terminal
-modules together with an ABI 23 or newer host.
+modules together with an ABI 24 or newer host.
 The directory stub uses `FAR_THUNK`, which preserves stack arguments; the legacy
 `BANKED_C` wrapper pushes onto that stack and is limited to register arguments.
 

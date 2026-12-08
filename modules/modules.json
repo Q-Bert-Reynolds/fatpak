@@ -24,10 +24,10 @@
     {"name": "CSVVIEW", "id": 21, "sources": ["csvview.c", "lib/text.c"]},
     {"name": "ANIMVIEW", "id": 22, "sources": ["animview.c", "lib/text.c"]},
     {"name": "TMAPVIEW", "id": 23, "sources": ["tmapview.c", "lib/text.c"]},
-    {"name": "TERMINAL", "allocs": 25000, "min_abi": 23, "id": 24, "sources": ["terminal.c", "lib/field_edit.c"]},
-    {"name": "TERMREAD", "min_abi": 23, "id": 25, "sources": ["termread.c", "lib/text.c", "lib/digits.c"]},
-    {"name": "TERMEDIT", "min_abi": 23, "id": 26, "sources": ["termedit.c"]},
-    {"name": "TERMCMD", "allocs": 25000, "min_abi": 23, "id": 27, "sources": ["termcmd.c"]},
-    {"name": "TERMTOOL", "allocs": 25000, "min_abi": 23, "id": 28, "sources": ["termtool.c"], "sources2": ["termhistory.c"]}
+    {"name": "TERMINAL", "allocs": 25000, "min_abi": 24, "id": 24, "sources": ["terminal.c", "lib/field_edit.c"]},
+    {"name": "TERMREAD", "min_abi": 24, "id": 25, "sources": ["termread.c", "lib/text.c", "lib/digits.c"]},
+    {"name": "TERMEDIT", "min_abi": 24, "id": 26, "sources": ["termedit.c"]},
+    {"name": "TERMCMD", "allocs": 25000, "min_abi": 24, "id": 27, "sources": ["termcmd.c"]},
+    {"name": "TERMTOOL", "allocs": 25000, "min_abi": 24, "id": 28, "sources": ["termtool.c"], "sources2": ["termhistory.c"]}
   ]
 }

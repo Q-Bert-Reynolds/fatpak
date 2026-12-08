@@ -94,6 +94,8 @@ unsigned char ModuleMain(BrowseContext* context) {
   if (c->terminal & 1) Save(1);
   else {
     request = TERMINAL_HISTORY_INIT;
+    Window(TERMINAL_BLOCK);
+    for (i = 0; i < TERMINAL_OUTPUT_BYTES; ++i) WINDOW[TERMINAL_OUTPUT_OFFSET + i] = 0;
     Copy(state.cwd, c->path);
     state.spool = !OpenStream(TERMINAL_SPOOL, STREAM_REPLACE_OPEN);
     if (state.spool && ModStream(STREAM_CLOSE, &stream)) state.spool = 0;
