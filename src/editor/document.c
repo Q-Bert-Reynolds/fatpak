@@ -55,13 +55,15 @@ unsigned char FileLanguage(const char* name) __naked {
 .compare:
     ld a, [de]
     inc de
+    or a, a
+    jr z, .end                ;// only the name's end (not a space) can meet the LANG byte
     or a, 32
     cp a, [hl]
     inc hl
     jr z, .compare
     dec hl
-    cp a, 32
-    jr nz, .skip
+    jr .skip
+.end:
     ld a, [hl]
     cp a, 32
     ret c

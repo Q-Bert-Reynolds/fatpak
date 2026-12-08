@@ -12,6 +12,11 @@ browser/editor, not a requirement to build a UNIX kernel.
 
 ## Starter implementation
 
+The modules' sources are in `modules/terminal/` (`terminal.c`, `termcmd.c`,
+`termread.c`, `termedit.c`, `termtool.c` with its `termhistory.c`,
+`termredirect.c` and `termasm.c` pages, and their `terminal_*.h` headers).
+The command protocol and stream headers shared with the host stay in `modules/lib/`.
+
 Select (or Tab on a keyboard) opens `TERMINAL.MOD` from the browser.
 In the terminal, Start opens its menu; CLOSE returns to the browser.
 File details remain under FILE > INFO. The terminal starts in the browser's
@@ -95,7 +100,8 @@ synthetic folder entry without timestamps.
 file directly in the text editor, including files that normally use viewers.
 `open file` uses the browser's normal type detection (text, binary and asset
 viewers, or Game Boy applications). Closing a viewer returns to the terminal.
-`open directory` navigates the browser to that folder. File replacement checks
+A viewer's OPEN AS lists the file's folder without the browser's previous sort
+or filter. `open directory` navigates the browser to that folder. File replacement checks
 for unsaved editor changes at the time of loading; cancelling returns to the
 terminal with the document intact.
 
@@ -212,7 +218,9 @@ or multiline contents without replacing any input. Multiple carets are disabled.
 SETTINGS uses the host preferences menu and restores the console on return;
 HELP shows terminal commands and controls.
 Up/Down recall the newest 128 submitted commands, including previous sessions;
-Page Up/Page Down scroll through the current session's complete output.
+Page Up/Page Down scroll through the current session's complete output: a
+keyboard's keys move a screen, keeping one row of context; the OSK's arrows
+and B + Up/Down move one row.
 With the OSK hidden, B + Up/Down scrolls output; B + Left/Right jumps
 to the oldest/newest visible results. B alone leaves the command intact.
 Full screen hides the bars and adds their rows to the console.
@@ -253,7 +261,9 @@ errors are also reported; an unreadable file is not silently truncated.
 Filesystem names retain their bytes.
 
 Tool handoffs, session storage and basic file/folder CRUD are implemented.
-Build output redirection is implemented. Redirection for the remaining commands,
+Build output redirection is implemented. `build` refuses a `.gb`/`.gbc` target
+and `build.log`, `build.cache` or `build.obj` in the project's folder: the build
+writes those after the sink opens, and installing the log would replace them. Redirection for the remaining commands,
 recursive copying, a standalone compiler adapter, scripts and Git remain
 future milestones. Command modules never invoke another module directly.
 
@@ -475,7 +485,9 @@ assembler output.
 Cancellation is honored before a host build starts and at completed module
 boundaries. Hold B during a terminal build to stop after the current PREP, C
 compiler, assembler or linker phase; queued Escape and Ctrl+C events are also
-recognized when the host decodes input at a checkpoint. The completed module's
+recognized when the host decodes input at a checkpoint. Only the key at the
+head of the queue is checked; other keys stay queued for the prompt (a plain `c`
+there is consumed). The completed module's
 pages, buffers and file handles are restored before input is read. A wide phase
 cannot poll the keyboard itself, so holding B is the reliable way to request
 cancellation during a long phase.

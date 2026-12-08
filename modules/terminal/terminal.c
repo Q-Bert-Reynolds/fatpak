@@ -1,7 +1,7 @@
 // Foreground console. Its PSRAM state belongs to the current Browse session;
 // no module-owned pointer survives return. File arguments/entries use host WRAM.
 #define TERMINAL_PROMPT
-#include "lib/terminal_console.h"
+#include "terminal_console.h"
 
 #define words piece // clipboard scratch is unused while rows are wrapped
 static char menu_lines[BOX_STRIDE * 5];
@@ -153,11 +153,16 @@ unsigned char ModuleMain(BrowseContext* context) {
       offset = (state.spool ? state.total : state.count) > visible ? (state.spool ? state.total : state.count) - visible : 0;
     }
     else if ((mods & KB_MOD_PAD) && key == KEY_END) offset = 0;
-    else if (key == KEY_PAGE_UP) {
-      state.cleared = 0;
-      if (offset + visible < (state.spool ? state.total : state.count)) ++offset;
+    else if (key == KEY_PAGE_UP || key == KEY_PAGE_DOWN) {
+      // The pad and OSK step one row; a keyboard's Page keys keep one row of context.
+      i = (mods & KB_MOD_PAD) || visible < 3 ? 1 : visible - 1;
+      if (key == KEY_PAGE_UP) {
+        unsigned long total = state.spool ? state.total : state.count;
+        state.cleared = 0;
+        offset = offset + visible + i <= total ? offset + i : total > visible ? total - visible : 0;
+      }
+      else offset = offset > i ? offset - i : 0;
     }
-    else if (key == KEY_PAGE_DOWN && offset) --offset;
     else if (FieldKey(&state.input, key, mods)) offset = 0;
   }
 finished:

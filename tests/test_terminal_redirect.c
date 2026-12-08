@@ -135,6 +135,11 @@ int main(void) {
   Reset();Make("/out","edits");request.document_name="out";ParseRedirect("build > out");assert(!TerminalRedirectStart(&request,"/project.gbp",0));Contents("/out","edits");assert(!write_opens);
   Reset();ParseRedirect("build > /GBCSYS/TERM.TMP");assert(!TerminalRedirectStart(&request,"/project.gbp",0));assert(!write_opens);
   Reset();ParseRedirect("build > /gbcsys/history.dat");assert(!TerminalRedirectStart(&request,"/project.gbp",0));assert(!write_opens);
+  // The build writes these after the sink opens: ROMs anywhere, build files beside project.gbp.
+  { static const char* const outputs[]={"build > game.gb","build > OUT.GBC","build 2>> build.log","build > BUILD.CACHE","build > build.obj"};
+    unsigned i;for(i=0;i<sizeof(outputs)/sizeof(outputs[0]);++i){Reset();ParseRedirect(outputs[i]);assert(redirect.mode);assert(!TerminalRedirectStart(&request,"/project.gbp",0));assert(!write_opens);} }
+  Reset();ParseRedirect("build > build.log");assert(TerminalRedirectStart(&request,"/game/project.gbp",0)); // another folder's build.log
+  Reset();ParseRedirect("build > game.gbx");assert(TerminalRedirectStart(&request,"/project.gbp",0));
   Reset();alias_disk=Make("/long filename.txt","untouched");alias_name="/LONGFI~1.TXT";request.document_name="long filename.txt";ParseRedirect("build >> LONGFI~1.TXT");assert(!TerminalRedirectStart(&request,"/project.gbp",0));Contents("/long filename.txt","untouched");assert(!write_opens);
   Reset();alias_disk=Make("/long temp file.tmp","recover");alias_name="/~t0007.tmp";ParseRedirect("build > out");assert(!TerminalRedirectStart(&request,"/project.gbp",0));Contents("/long temp file.tmp","recover");assert(!write_opens);
   Reset();Make("/~t0007.bak","backup");ParseRedirect("build > out");assert(!TerminalRedirectStart(&request,"/project.gbp",0));Contents("/~t0007.bak","backup");assert(!write_opens);

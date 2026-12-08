@@ -293,7 +293,7 @@ static void TerminalStorage(const char* image,const char* symbols,const char* da
     auto key=[&](u8 code){core.QueuePS2KeyboardScanCode(code);Frames(core,4);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(code);Frames(core,70);};
     auto extended=[&](u8 code){core.QueuePS2KeyboardScanCode(0xE0);core.QueuePS2KeyboardScanCode(code);Frames(core,4);core.QueuePS2KeyboardScanCode(0xE0);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(code);Frames(core,200);};
     auto command=[&](const std::string& text){const u8 scans[]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};for(char ch:text)key(scans[ch-'a']);key(0x5A);Frames(core,300);Check(byte("_module_id")==24,"storage command resumes terminal");};
-    Frames(core,600);key(0x0D);Frames(core,240);Check(byte("_module_id")==24,"storage terminal opens");
+    Frames(core,600);key(0x0D);for(unsigned wait=0;wait<2400 && !(byte("_module_id")==24 && byte("_module_busy") && row(0).find(">")==0);++wait)Frames(core,1);Frames(core,20);Check(byte("_module_id")==24,"storage terminal opens");
     for(unsigned i=0;i<32;++i)memory->Write(syms.at("stack_top")+i,0xA5);
     command("first");command("clear");Check(!has(">first"),"clear hides the current output");
     core.KeyPressed(B_Key);pad(Left_Key);core.KeyReleased(B_Key);Frames(core,180);
@@ -318,7 +318,7 @@ static void TerminalStorage(const char* image,const char* symbols,const char* da
     for(unsigned wait=0;wait<1200 && (byte("_module_busy") || !byte("_render_text"));++wait)Frames(core,1);
     Check(!byte("_module_busy") && byte("_render_text"),"edit ends the browser session");
     core.QueuePS2KeyboardScanCode(0x14);Frames(core,4);key(0x44);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(0x14);Frames(core,180);
-    key(0x0D);Frames(core,240);extended(0x75);Frames(core,180);
+    key(0x0D);for(unsigned wait=0;wait<2400 && !(byte("_module_id")==24 && byte("_module_busy") && row(0).find(">")==0);++wait)Frames(core,1);Frames(core,20);extended(0x75);Frames(core,180);
     Check(has(">edit"),"new terminal recalls the last session command");extended(0x75);Frames(core,180);
     Check(has(">pwd"),"new terminal continues backwards through persisted commands");
     for(unsigned i=0;i<32;++i)Check(memory->Read(syms.at("stack_top")+i)==0xA5,"terminal disk services stay within stack");
@@ -406,7 +406,7 @@ static void TerminalBuild(const char* image,const char* symbols,const char* data
             const unsigned keys[]={27,'c','C','c','x','a'},mods[]={0,0x20,0x20,0,0x20,0};
             event(keys[i],mods[i]);
             Check(!!Call(probe,ps.at("_src_editor_build_c_BuildPoll__far"))==(i<3),"Escape and Ctrl+C cancel; ordinary typing does not");
-            Check(pm->Read(ps.at("kb_event_read"))==pm->Read(ps.at("kb_event_write")),"build checkpoints consume busy input");
+            Check((pm->Read(ps.at("kb_event_read"))==pm->Read(ps.at("kb_event_write")))==(i<4),"checkpoints consume Escape and c, leave other typing queued");
         }
         probe.KeyPressed(B_Key);
         Check(Call(probe,ps.at("_src_editor_build_c_BuildPoll__far")),"held B cancels at a restored host checkpoint");
@@ -445,7 +445,8 @@ static void TerminalBuild(const char* image,const char* symbols,const char* data
         if(byte("_module_id")!=24){fprintf(stderr,"command %s: module %u status %u busy %u pc %04x sp %04x page %u scope %04x\n",text.c_str(),byte("_module_id"),byte("_module_status"),byte("_module_busy"),core.GetProcessor()->GetState()->PC->GetValue(),core.GetProcessor()->GetState()->SP->GetValue(),memory->Read(0xBD08),word("_module_dir"));for(unsigned r=0;r<20;++r)fprintf(stderr,"%u|%s\n",r,row(r).c_str());}
         Check(byte("_module_id")==24,"build returns to terminal");
     };
-    auto terminal=[&](){key(0x0D);Frames(core,180);Check(byte("_module_id")==24,"enter terminal");};
+    auto terminal=[&](){key(0x0D);for(unsigned wait=0;wait<2400 && !(byte("_module_id")==24 && byte("_module_busy") && row(0).find(">")==0);++wait)Frames(core,1);Frames(core,20); // TERMINAL, history, TERMINAL's prompt
+    Check(byte("_module_id")==24,"enter terminal");};
     auto browse=[&](){ctrl(0x44);if(byte("_render_box_rows")){pad(Down_Key);pad(A_Key);}Frames(core,180);Check(byte("_module_id")==18,"return to browser");terminal();};
     auto stack=[&](const char* stage){for(unsigned i=0;i<32;++i)Check(memory->Read(syms.at("stack_top")+i)==0xA5,stage);};
     Frames(core,600);
@@ -580,7 +581,9 @@ static void TerminalAsm(const char* image,const char* symbols,const char* data,b
     for(unsigned i=0;i<selected;++i)pad(Down_Key);pad(A_Key);Frames(core,180);key(0x22);
     Check(byte("_modified") && word("tb_len")==9,"pending edits before standalone assembly");
     core.QueuePS2KeyboardScanCode(0x14);Frames(core,4);key(0x44);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(0x14);Frames(core,240);
-    key(0x0D);Frames(core,240);Check(byte("_module_id")==24,"standalone terminal opens");
+    // OpenFile asks before browsing an edited document; approve, keeping its edits live.
+    pad(Down_Key);pad(A_Key);Frames(core,180);
+    key(0x0D);for(unsigned wait=0;wait<2400 && !(byte("_module_id")==24 && byte("_module_busy") && row(0).find(">")==0);++wait)Frames(core,1);Frames(core,20);Check(byte("_module_id")==24,"standalone terminal opens");
     unsigned browser=word("_module_context"),clipboard=memory->Read(browser+275)|(memory->Read(browser+276)<<8);
     std::vector<u8> saved(193),find(65);
     for(unsigned i=0;i<193;++i){saved[i]=i==192?0:'a'+i%26;memory->Write(clipboard+i,saved[i]);}
@@ -642,7 +645,8 @@ static void TerminalTools(const char* image,const char* symbols,const char* data
         for(char ch:text)key(ch==' '?0x29:ch=='/'?0x4A:ch=='.'?0x49:ch=='-'?0x4E:ch=='\''?0x52:scans[ch-'a']);
         key(0x5A);Frames(core,600);
     };
-    auto terminal=[&](){key(0x0D);Frames(core,180);Check(byte("_module_id")==24,"enter terminal");};
+    auto terminal=[&](){key(0x0D);for(unsigned wait=0;wait<2400 && !(byte("_module_id")==24 && byte("_module_busy") && row(0).find(">")==0);++wait)Frames(core,1);Frames(core,20); // TERMINAL, history, TERMINAL's prompt
+    Check(byte("_module_id")==24,"enter terminal");};
     auto browse=[&](){ctrl(0x44);if(byte("_render_box_rows")){pad(Down_Key);pad(A_Key);}Frames(core,180);Check(byte("_module_id")==18,"return to browser");terminal();};
     auto stack=[&](const char* stage){for(unsigned i=0;i<32;++i)Check(memory->Read(syms.at("stack_top")+i)==0xA5,stage);};
     auto cancelPanel=[&](){pad(Start_Key);pad(Up_Key);pad(A_Key);Frames(core,180);};
@@ -730,7 +734,8 @@ static void TerminalFiles(const char* image,const char* symbols,const char* data
     // chooser; no new file is loaded, so its buffer and dirty flag stay live.
     pad(Down_Key);pad(A_Key);Frames(core,180);
     Check(byte("_modified") && byte("tb_len")==4,"browsing keeps pending document edits live");
-    key(0x0D);Frames(core,180);Check(row(0)==">","file mutation terminal prompt");
+    key(0x0D);for(unsigned wait=0;wait<2400 && !(byte("_module_id")==24 && byte("_module_busy") && row(0).find(">")==0);++wait)Frames(core,1);Frames(core,20); // TERMINAL, history, TERMINAL's prompt
+    Check(row(0)==">","file mutation terminal prompt");
     for(unsigned i=0;i<32;++i)memory->Write(syms.at("stack_top")+i,0xA5);
     command("touch new.txt");Check(exists("/new.txt") && Read(root+"/new.txt").empty(),"touch creates an empty file");
     command("clear");command("stat existing.bin");
@@ -805,7 +810,8 @@ static void TerminalCopy(const char* image,const char* symbols,const char* data,
     // chooser; no new file is loaded, so its buffer and dirty flag stay live.
     pad(Down_Key);pad(A_Key);Frames(core,180);
     Check(byte("_modified") && byte("tb_len")==4,"browsing keeps pending document edits live");
-    key(0x0D);Frames(core,180);Check(row(0)==">","copy terminal prompt");
+    key(0x0D);for(unsigned wait=0;wait<2400 && !(byte("_module_id")==24 && byte("_module_busy") && row(0).find(">")==0);++wait)Frames(core,1);Frames(core,20); // TERMINAL, history, TERMINAL's prompt
+    Check(row(0)==">","copy terminal prompt");
     for(unsigned i=0;i<32;++i)memory->Write(syms.at("stack_top")+i,0xA5);
     command("cp plain.txt copy.txt");Check(Read(root+"/copy.txt")==plain,"cp copies disk bytes without saving unsaved edits");
     command("cp big.bin copied.bin");Check(Read(root+"/copied.bin")==binary,"cp preserves every binary byte past 64 KB");
@@ -867,7 +873,8 @@ static void TerminalRead(const char* image,const char* symbols,const char* data,
     Check(byte("_render_text")==0,"browser retains the existing document");
     unsigned length=byte("tb_len");
     std::string browser_header=row(18), browser_first=row(0), browser_second=row(1);
-    key(0x0D);Frames(core,180);Check(row(0)==">","keyboard opens read-only command session");
+    key(0x0D);for(unsigned wait=0;wait<2400 && !(byte("_module_id")==24 && byte("_module_busy") && row(0).find(">")==0);++wait)Frames(core,1);Frames(core,20); // TERMINAL, history, TERMINAL's prompt
+    Check(row(0)==">","keyboard opens read-only command session");
     command("cat plain.txt");Check(has("hi") && byte("_module_id")==24,"cat streams the exact file and restores the console");
     command("stat plain.txt");Check(infoRows.size()>8 && infoRows[1]==" Size: 3B" && infoRows[8]==" Lines: 1","stat reports full file info");
     command("stat /");Check(!infoRows.empty() && infoRows[0]==" Type: Folder","stat handles the mounted root");
@@ -949,7 +956,8 @@ static void TerminalComplete(const char* image,const char* symbols,const char* d
     auto pad=[&](Gameboy_Keys k){core.KeyPressed(k);Frames(core,4);core.KeyReleased(k);Frames(core,90);};
     auto type=[&](const std::string& text){const unsigned char scans[]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};for(char ch:text)key(ch==' '?0x29:scans[ch-'a']);};
     auto enter=[&](){key(0x5A);Frames(core,600);};
-    Frames(core,600);key(0x0D);Frames(core,180);
+    Frames(core,600);key(0x0D);for(unsigned wait=0;wait<2400 && !(byte("_module_id")==24 && byte("_module_busy") && row(0).find(">")==0);++wait)Frames(core,1);Frames(core,20); // TERMINAL, history, TERMINAL's prompt
+    
     type("pw");key(0x0D);Frames(core,240);Check(row(0)==">pwd","Tab completes a command without executing it");
     enter();Check(has("/"),"completed command executes");
     type("cat spa");key(0x0D);Frames(core,240);Check(has(">cat space\\ name.txt"),"Tab escapes a filename containing spaces");
@@ -990,8 +998,8 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     Frames(core,600);
     for(unsigned i=0;i<32;++i) memory->Write(syms.at("stack_top")+i,0xA5);
     pad(Down_Key); // select Document.txt
-    Check(row(19).find(" \001Open \003Term \004Menu")==0,"browser footer shows button shortcuts");
-    pad(Select_Key);Frames(core,180);
+    Check(row(19).find(" \001Open \003Shell \004Menu")==0,"browser footer shows button shortcuts");
+    pad(Select_Key);for(unsigned wait=0;wait<2400 && !(byte("_module_id")==24 && byte("_module_busy") && row(0).find(">")==0);++wait)Frames(core,1);Frames(core,20);
     Check(row(0)==">" && row(1).empty(),"terminal launches with an empty sprite-cursor prompt");
     Check(byte("_osk_shown") && byte("_tb_rows")==11 && !(byte("_panel_state")&3),"pad entry opens OSK without a field row");
     Check(byte("_field_caret")==2 && memory->Read(syms.at("_field_caret")+1)>0,"sprite caret belongs to prompt");
@@ -1039,17 +1047,23 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     Check(byte("_bars") && byte("_tb_rows")==11,"terminal returns from fullscreen with OSK");
     pad(Select_Key); // Settings return used the pad and opened the OSK; hide it again.
     closeTerminal();settle();
-    Check(row(19).find(" \001Open \003Term \004Menu")==0,"Menu > Close returns to browser");
+    Check(row(19).find(" \001Open \003Shell \004Menu")==0,"Menu > Close returns to browser");
     for(unsigned i=0;i<16;++i)Check(memory->GetVRAMBank0()[i]==0x80,"closing terminal restores the editor cursor tile");
-    key(0x0D);Frames(core,180); // keyboard Tab opens terminal
+    key(0x0D);for(unsigned wait=0;wait<2400 && !(byte("_module_id")==24 && byte("_module_busy") && row(0).find(">")==0);++wait)Frames(core,1);Frames(core,20); // TERMINAL, history, TERMINAL's prompt
+     // keyboard Tab opens terminal
     Check(row(0)==">pw" && !byte("_osk_shown") && byte("_tb_rows")==16,"keyboard entry preserves input and leaves OSK hidden");
-    key(0x23);key(0x5A);Frames(core,180); // pwd, Enter
+    key(0x23);key(0x5A); // pwd, Enter: TERMTOOL (history), TERMCMD, then the prompt again
+    for(unsigned wait=0;wait<2400 && !(byte("_module_id")==24 && byte("_module_busy") && row(2)==">");++wait)Frames(core,1);Frames(core,20);
     Check(row(0)==">pwd" && row(1)=="/" && row(2)==">","sprite prompt follows command output");
     auto command=[&](const std::string& text){
         const unsigned char scans[]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,
             0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};
         for(char ch:text)key(ch==' '?0x29:ch=='/'?0x4A:ch=='.'?0x49:scans[ch-'a']);
-        key(0x5A);Frames(core,180);
+        key(0x5A); // Enter: the prompt yields to TERMTOOL/TERMCMD, then returns
+        for(unsigned wait=0;wait<600 && byte("_module_id")==24;++wait)Frames(core,1);
+        auto prompt=[&](){for(unsigned r=0;r<18;++r)if(row(r)==">")return true;return false;}; // the cleared input, redrawn
+        for(unsigned wait=0;wait<2400 && !(byte("_module_id")==24 && byte("_module_busy") && prompt());++wait)Frames(core,1);
+        Frames(core,20);
     };
     command("cd gbcsys");Check(row(18)==" /gbcsys","terminal has its own cwd");
     command("cd /..");Check(row(18)==" /gbcsys","failed root traversal retains cwd");
@@ -1081,7 +1095,7 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     info();
     Check(row(18).find("Document.txt")!=std::string::npos,"File > Info opens selected file details");
     Check(row(19).find(" \001Open \002Exit \004Menu")==0,"info footer: A, B and Start");
-    pad(B_Key);settle();Check(row(0)!=" Type: Plain Text" && row(19).find(" \001Open \003Term \004Menu")==0,"B leaves the info page");
+    pad(B_Key);settle();Check(row(0)!=" Type: Plain Text" && row(19).find(" \001Open \003Shell \004Menu")==0,"B leaves the info page");
     info();
     pad(Start_Key);Check(byte("_render_box_rows")==7 && Text(memory,syms.at("tile_buffer")+20*40)==" FILE",
         "the info page's Start: the standard menu");
@@ -1265,7 +1279,8 @@ static void GameProperties(const char* image,const char* symbols,const char* dat
     Frames(core,600);info();
     Check(row(0)==" Type: Folder" && row(1)==" Size: --","folder properties avoid misleading total size");
     close();pad(A_Key); // enter GBCSYS, select its parent row
-    pad(Select_Key);Frames(core,180);Check(row(18).find("GBCSYS")!=std::string::npos && row(0).find(">")!=std::string::npos,"Select opens terminal on parent navigation row");
+    pad(Select_Key);for(unsigned wait=0;wait<2400 && !(memory->Read(syms.at("_module_id"))==24 && memory->Read(syms.at("_module_busy")) && row(0).find(">")==0);++wait)Frames(core,1);Frames(core,20);
+    Check(row(18).find("GBCSYS")!=std::string::npos && row(0).find(">")!=std::string::npos,"Select opens terminal on parent navigation row");
     pad(Start_Key);pad(Up_Key);pad(A_Key);Frames(core,180);
     pad(B_Key);pad(Down_Key);info();
     Check(row(18)==" Crystal.gbc" && row(0)==" Type: Game Boy ROM" && row(1)==" Size: 1.5KB","game properties filename, type and scaled size");
@@ -2471,10 +2486,12 @@ static void FileSearch(const char* image,const char* symbols,const char* data,bo
     expect(all,"the whole folder");
     unsigned rows=byte("_tb_rows");
     auto footer=[&](const char* want,const char* message){if(row(19).find(want)==std::string::npos){dump(message);for(char ch:row(19))fprintf(stderr,"%02x ",(unsigned char)ch);fprintf(stderr,"keys %u\n",byte("input_keys"));}Check(row(19).find(want)!=std::string::npos,message);};
-    footer("\x01Open \x03Info \x04Menu","the browser's hints: the pad's buttons");
-    for(unsigned i=0;i<4;++i)pad(Down_Key);key(0x0D);Frames(core,120); // Tab: apple.txt's INFO
-    footer("\x0DOpen \x08" "Exit \x1BMenu","Tab: INFO, its hints in the keyboard's keys");
-    pad(B_Key);Frames(core,120);footer("\x01Open \x03Info \x04Menu","B leaves INFO; the pad's hints again");
+    footer("\x01Open \x03Shell \x04Menu","the browser's hints: the pad's buttons");
+    for(unsigned i=0;i<4;++i)pad(Down_Key);key(0x0D); // Tab: the shell, after TERMTOOL loads its history
+    for(unsigned wait=0;wait<2400 && !(byte("_module_id")==24 && byte("_module_busy") && row(0).find(">")==0);++wait)Frames(core,1);Frames(core,20);
+    footer("\x0DRun \x90Menu","Tab: the shell, its hints in the keyboard's keys");
+    pad(Start_Key);pad(Up_Key);pad(A_Key);Frames(core,180); // its menu's CLOSE
+    footer("\x01Open \x03Shell \x04Menu","CLOSE leaves the shell; the pad's hints again");
     for(unsigned i=0;i<4;++i)pad(Up_Key);
     key(0x34);Frames(core,120);shot("g"); // g
     Check(byte("_tb_rows")==rows-1,"typing opens the bar under the list (a keyboard: no OSK)");

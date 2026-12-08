@@ -1,9 +1,9 @@
 // Completion runs between terminal invocations, keeping parsing and directory
 // work out of the prompt module. No input/history changes occur until it fits.
 #define TERMINAL_READER
-#include "lib/terminal_console.h"
-#include "lib/terminal_path.h"
-#include "lib/terminal_commands.h"
+#include "terminal_console.h"
+#include "terminal_path.h"
+#include "terminal_commands.h"
 
 static char command_word[FIELD_MAX + 1], token[FIELD_MAX + 1];
 static char common[FS_NAME_SIZE], edited[FIELD_MAX + 1];

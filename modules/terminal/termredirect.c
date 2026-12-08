@@ -27,13 +27,13 @@
 #define spelling_error redirect_spelling_error
 #define CommandValid redirect_CommandValid
 #endif
-#include "lib/terminal_console.h"
-#include "lib/terminal_path.h"
+#include "terminal_console.h"
+#include "terminal_path.h"
 #ifndef HOST_TEST
 static unsigned char spelling_error;
 #endif
-#include "lib/terminal_spelling.h"
-#include "lib/command_validate.h"
+#include "terminal_spelling.h"
+#include "../lib/command_validate.h"
 #define REDIRECT_OFFSET 400
 // mode: 1 replace, 2 append. stage: ready, backup, install, remove backup,
 // rollback, remove temp, done. Never overwrite recovery files from an old run.
@@ -126,6 +126,8 @@ static unsigned char RedirectDocument(TerminalCommandContext* request) {
   while (*b && PathFold(*a) == PathFold(*b)) { ++a; ++b; }
   return !*b && *a == '/' && RedirectSame(a + 1, request->document_name);
 }
+// TERMTOOL's history page has room for the build-output guard (termhistory.c).
+extern unsigned char TerminalBuildOutput(const char* target, const char* manifest);
 // Derive a same-directory 8.3 recovery name from the invocation. Return failure
 // before creating anything when the directory leaves insufficient path space.
 static unsigned char RedirectName(unsigned char backup) {
@@ -163,7 +165,7 @@ unsigned char TerminalRedirectStart(TerminalCommandContext* request, const char*
   if (!redirect.mode) return 1;
   redirect.invocation[0] = request->invocation.invocation[0];
   redirect.invocation[1] = request->invocation.invocation[1];
-  if (!Resolve(redirect.name) || !*path || RedirectSame(path, manifest) || (output && RedirectSame(path, output)) || RedirectDocument(request) ||
+  if (!Resolve(redirect.name) || !*path || RedirectSame(path, manifest) || (output ? RedirectSame(path, output) : TerminalBuildOutput(path, manifest)) || RedirectDocument(request) ||
       RedirectSame(path, TERMINAL_SPOOL) || RedirectSame(path, TERMINAL_HISTORY_FILE)) goto invalid;
   found = Spelled(path, 1);
   if (!found || (found == 1 && c->entry->dir)) goto invalid;

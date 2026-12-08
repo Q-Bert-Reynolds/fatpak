@@ -1,6 +1,6 @@
 #ifndef FATPAK_TERMINAL_STORAGE_H
 #define FATPAK_TERMINAL_STORAGE_H
-#include "stream.h"
+#include "../lib/stream.h"
 #define TERMINAL_SPOOL "/GBCSYS/TERM.TMP"
 #define TERMINAL_HISTORY_FILE "/GBCSYS/HISTORY.DAT"
 #define HISTORY_LIMIT 128

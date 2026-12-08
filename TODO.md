@@ -146,4 +146,8 @@ Plan: [ANIMATION.md](notes/ANIMATION.md). `ANIM.MOD`, opened on a `.gbms`; the m
 - Build supports `>`, `>>`, `2>` and `2>>`, including checked temporary replacement, rollback and recovery-file reporting.
 - Standalone `asm source.asm [-o output.gb]` now uses saved-source ASM/LINK phases, checked new-file output, command streams and cancellation.
 - Next: a standalone compiler adapter, command results and redirection for legacy builtins.
+- Build redirection refuses `.gb`/`.gbc` targets and `build.log`/`.cache`/`.obj` beside `project.gbp`; a project whose `output` uses another extension isn't caught. Read `output` from `project.gbp` instead.
+- Build checkpoints look only at the head of the keyboard queue: an Escape or Ctrl+C behind other typed keys isn't seen, and a plain `c` there is consumed (the queue peeks keys, not modifiers).
+- Spanish browser footer still says `Term` for SELECT; English says `Shell`. Needs a confident translation.
+- Sources moved to `modules/terminal/` (shared command/stream headers stay in `modules/lib/`).
 - Hardware: verify SD-backed session/history persistence, long scrollback and SGB OSK rendering.

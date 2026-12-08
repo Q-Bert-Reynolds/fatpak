@@ -1,9 +1,9 @@
 // Parse/execute only after the prompt yields; substantial shell work stays off
 // the prompt page. Return before the host dispatches any reader or tool module.
-#include "lib/terminal_console.h"
-#include "lib/terminal_path.h"
-#include "lib/terminal_commands.h"
-#include "lib/terminal_shell.h"
+#include "terminal_console.h"
+#include "terminal_path.h"
+#include "terminal_commands.h"
+#include "terminal_shell.h"
 
 unsigned char ModuleMain(TerminalCommandContext* request) {
   unsigned char action;

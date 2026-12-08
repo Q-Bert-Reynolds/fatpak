@@ -27,14 +27,14 @@
 #define spelling_error asm_spelling_error
 #define CommandValid asm_CommandValid
 #endif
-#include "lib/terminal_console.h"
-#include "lib/terminal_path.h"
+#include "terminal_console.h"
+#include "terminal_path.h"
 #ifndef HOST_TEST
 static unsigned char spelling_error;
 #endif
-#include "lib/terminal_spelling.h"
-#include "lib/command_validate.h"
-#include "assembler/asm.h"
+#include "terminal_spelling.h"
+#include "../lib/command_validate.h"
+#include "../assembler/asm.h"
 #include <stddef.h>
 
 // Shared viewer scratch, below the assembler image and outside its source at

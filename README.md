@@ -6,6 +6,7 @@ FatPak is an operating system for the Game Boy that runs on the EverDrive GB X7.
 - Write text with the on-screen keyboard or a PS/2 keyboard
 - Markdown is styled; C and RGBDS assembly are syntax highlighted
 - Assemble an `.asm` file into a `.gb` ROM on the Game Boy, and run it
+- A UNIX-style shell: `ls`, `cat`, `cp`, `mv`, `mkdir` and more, `build` and `asm` with `>` redirection, history and Tab completion
 - Launch games with battery saves, RTC, save states and cheats compatible with the stock EverDrive OS
 - View binary files as hex, `.tiles`, `.tile` and `.2bpp` files as tiles, `.csv` files as a spreadsheet, Beisbol `.gbms` metasprite animations (played, stepped a frame at a time), Beisbol `.tilemap` images (with their `.asm`'s size, tiles and colours), and Beisbol `.gbmap` maps (assembled on the device, cached, scrolled like the game)
 - Themes (`/GBCSYS/THEMES/*.json`): light, dark, pink, high contrast, pastel, sepia, toybox and arcade, and an editor for every palette and each style's look
@@ -41,8 +42,8 @@ Each theme sets the palettes and the look of every style (SETTINGS > THEME, whic
 FatPak reopens whatever you had open when the power went off. HELP in either menu (or F1) shows the
 controls on the Game Boy.
 
-**File browser.** The D-pad moves, A opens a file or folder, B goes up a folder, SELECT (Tab) shows file
-info (B goes back) and START opens the menu (rename, cut, copy, paste, find, settings, help, restart). The footer's
+**File browser.** The D-pad moves, A opens a file or folder, B goes up a folder, SELECT (Tab) opens the
+shell and START opens the menu (FILE > INFO shows a file's details) (rename, cut, copy, paste, find, settings, help, restart). The footer's
 hints show the pad's buttons or, after a key, the keyboard's. EDIT > FIND, or typing a letter on a keyboard,
 filters the list as you type to the names with the text in them (any case; the on-screen keyboard comes up if the
 pad opened it, SELECT hides it). Enter keeps the filter (the footer shows it) until B or another folder; START
@@ -50,6 +51,15 @@ pad opened it, SELECT hides it). Enter keeps the filter (the footer shows it) un
 one, or on the card: a list of the matches with their paths, A goes to one) and CANCEL, which Escape does at once. Text files open in
 the editor, `.gb` and `.gbc` files launch, `.tiles`, `.tile` and `.2bpp` files open in the tile viewer, `.gbmap` maps in the map viewer (the
 D-pad scrolls, B held runs, the header and footer say where you are, START opens its menu: Rebuild, Full screen, Close; in SGB fullscreen the SNES draws it at 256x224, or 512x448 with the menu's Hi-res) other binary files in the hex viewer, `.csv` tables in the spreadsheet viewer (a frozen header row of column letters, the record numbers at the right; A held or Shift selects a range, B held pages; editing comes later), `.gbms` metasprite libraries in the animation viewer (a list of the animations; A plays or pauses, Left/Right step a frame, Up/Down change the animation, B goes back to the list; not yet in SGB fullscreen), and `.tilemap` images in the tilemap viewer (its `.asm` gives the size, the tiles and the GBC colours; the D-pad scrolls one bigger than the screen, B held runs). The viewers are read only; B goes back (from a map, its menu's Close). On a keyboard, Escape is START everywhere.
+
+**Shell.** SELECT (Tab) in the browser opens a command line in its folder; CLOSE in its menu goes back.
+`help` lists the commands: `cd`, `ls [-al]`, `stat`, `cat`/`more`, `head`, `hexdump`, `mkdir`, `rmdir`, `cp`,
+`mv`, `rm`, `touch`, `edit`, `open`, `run`, `find`, `grep`, `build [project.gbp]`, `asm source.asm [-o out.gb]`,
+`history`, `modules` and `clear`. `build` and `asm` accept `>`, `>>`, `2>` and `2>>`. Up/Down recall earlier
+commands (kept on the card), Tab completes commands and paths, and long output pauses a page at a time (A goes
+on, B stops). Page Up/Down scroll back through the session; on the pad, B + Up/Down scroll a row, and SELECT shows
+the on-screen keyboard, whose bottom row has Tab and the scroll arrows. Hold B (or press Escape or Ctrl+C) to stop
+a build. See [Terminal](notes/TERMINAL.md).
 
 **Text editor.**
 

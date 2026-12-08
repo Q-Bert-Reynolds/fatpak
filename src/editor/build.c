@@ -32,8 +32,8 @@ extern unsigned char build_c;
 // Only the explicit terminal build polls input. All module pages and buffers
 // have been restored before this runs; never abort from ModProgress or SD I/O.
 static unsigned char BuildPoll(void) {
-  unsigned int event, window;
-  unsigned char stopped;
+  unsigned int window;
+  unsigned char stopped, key;
   if (!(build_c & 2)) return 0;
   window = *(volatile unsigned int*)0xBD02;
   // Wait for input without FooterTick's redraw: the shared buffer may still
@@ -42,11 +42,12 @@ static unsigned char BuildPoll(void) {
     call gbdk_WaitVBL
     call UpdateInput
   __endasm;
+  // Held B is the reliable request: a wide phase cannot poll input itself.
   stopped = (PadPressed() | button_state) & PADF_B;
-  while ((event = KBPopEvent())) {
-    unsigned char key = event;
-    if (key == KEY_ESCAPE || ((event >> 8) & KB_MOD_CTRL && (key == 'c' || key == 'C'))) stopped = 1;
-  }
+  // Only Escape or Ctrl+C is consumed: other type-ahead stays queued for the prompt.
+  key = KBPeekKey();
+  if (key == KEY_ESCAPE) { KBPopEvent(); stopped = 1; }
+  else if ((key | 0x20) == 'c' && (KBPopEvent() >> 8) & KB_MOD_CTRL) stopped = 1;
   SetWindowBlock(window);
   return stopped;
 }

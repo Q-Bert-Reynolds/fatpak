@@ -3,19 +3,19 @@
 #include <string.h>
 #include <stdio.h>
 #define HOST_TEST
-#include "../modules/terminal.c"
-#include "../modules/lib/terminal_path.h"
-#include "../modules/lib/terminal_commands.h"
-#include "../modules/lib/terminal_shell.h"
+#include "../modules/terminal/terminal.c"
+#include "../modules/terminal/terminal_path.h"
+#include "../modules/terminal/terminal_commands.h"
+#include "../modules/terminal/terminal_shell.h"
 #define ModuleMain CommandMain
-#include "../modules/termcmd.c"
+#include "../modules/terminal/termcmd.c"
 #undef ModuleMain
-#include "../modules/termhistory.c"
+#include "../modules/terminal/termhistory.c"
 #define ModuleMain ToolMain
-#include "../modules/termtool.c"
+#include "../modules/terminal/termtool.c"
 #undef ModuleMain
-#include "../modules/termredirect.c"
-#include "../modules/termasm.c"
+#include "../modules/terminal/termredirect.c"
+#include "../modules/terminal/termasm.c"
 
 #ifndef TERMINAL_STORAGE_TEST
 unsigned char ModStream(unsigned char op, void* request) { static unsigned char scratch[512]; if(op==STREAM_SCRATCH) { *(ModuleStream**)request=(ModuleStream*)scratch; return 0; } return 4; }
@@ -393,7 +393,14 @@ int main(void) {
     assert(c->length==7 && !strcmp(c->entry->name,"regular") && !strcmp(c->find,"regular"));
     assert(ToolRun(&request,"open /Folder")==BROWSE_TERMINAL && !strcmp(c->path,"/Folder") && c->length==7);
     assert(!ToolRun(&request,"open missing"));
-    assert(ToolRun(&request,"open regular")==BROWSE_OPEN && c->view==VIEW_AUTO);
+    c->sorted=SORTED_VALID|SORTED_FILTER|1; // the browser's order and filter belong to its own folder
+    assert(ToolRun(&request,"open regular")==BROWSE_OPEN && c->view==VIEW_AUTO && !c->sorted);
+    { unsigned char* raw=(unsigned char*)&request;unsigned n; // asm needs BuildRequest's full record
+      for(n=offsetof(TerminalCommandContext,invocation);n<sizeof(request);++n)raw[n]=0xEE;
+      Save(1);strcpy(state.history[0],"asm a.asm");state.histories=1;Save(0);
+      request.command=TERMINAL_OPEN;assert(!ToolMain(&request));
+      for(n=offsetof(TerminalCommandContext,invocation);n<sizeof(request);++n)assert(raw[n]==0xEE);
+      memset(raw+offsetof(TerminalCommandContext,invocation),0,sizeof(request)-offsetof(TerminalCommandContext,invocation)); }
     assert(ToolRun(&request,"stat regular")==BROWSE_INFO && !c->entry->dir);
     assert(ToolRun(&request,"stat /")==BROWSE_INFO && c->entry->dir && !strcmp(c->entry->name,"/"));
     assert(!ToolRun(&request,"stat missing"));

@@ -2,7 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #define HOST_TEST
-#include "../modules/termedit.c"
+#include "../modules/terminal/termedit.c"
 
 unsigned char ModStream(unsigned char op, void* request) { static unsigned char scratch[512]; if(op==STREAM_SCRATCH) { *(ModuleStream**)request=(ModuleStream*)scratch; return 0; } return 4; }
 

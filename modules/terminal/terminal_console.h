@@ -5,8 +5,8 @@
 #include "../../src/browser/browse.h"
 #include "../../src/browser/terminal.h"
 #include "../../src/ui/panel.h"
-#include "field.h"
-#include "psram.h"
+#include "../lib/field.h"
+#include "../lib/psram.h"
 
 #define LINES 16
 #define WIDTH 64

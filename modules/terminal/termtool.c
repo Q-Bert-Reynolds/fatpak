@@ -1,13 +1,13 @@
 // Prepare existing browser/editor actions. Return before the host invokes any
 // viewer, application, info or search module. No editor document is loaded here.
-#include "lib/terminal_console.h"
-#include "lib/terminal_path.h"
-#include "lib/terminal_commands.h"
-#include "lib/terminal_parse.h"
-#include "../src/browser/viewer.h"
-#include "../src/editor/find.h"
+#include "terminal_console.h"
+#include "terminal_path.h"
+#include "terminal_commands.h"
+#include "terminal_parse.h"
+#include "../../src/browser/viewer.h"
+#include "../../src/editor/find.h"
 #include <stddef.h>
-#include "lib/command_validate.h"
+#include "../lib/command_validate.h"
 
 extern unsigned char TerminalRedirectStart(TerminalCommandContext* request, const char* manifest, const char* output);
 extern unsigned char TerminalRedirectFinish(TerminalCommandContext* request, const char* summary);
@@ -19,7 +19,11 @@ static unsigned char Prepare(TerminalCommandContext* request) {
   if (!state.histories) return 0;
   Copy(state.input.text, state.history[state.histories - 1]);
   if (!Parse(&command, &arg)) return 0; // TERMCMD already checked syntax.
-  if (Equal(command, "asm")) { Save(0); action = TerminalAsmStart(request); Save(1); return action; }
+  if (Equal(command, "asm")) {
+    // Only BuildRequest's full record has room for the invocation AsmInit writes.
+    if (request->command != TERMINAL_BUILD) return 0;
+    Save(0); action = TerminalAsmStart(request); Save(1); return action;
+  }
   action = Command(command);
   if (action == TERMINAL_GREP) {
     c->view = arg ? FIND_SEEDED : FIND_SEARCH;
@@ -118,6 +122,8 @@ static unsigned char Prepare(TerminalCommandContext* request) {
   }
   for (i = 0; path[i]; ++i) if (path[i] == '/') slash = i;
   c->length = slash;
+  // A viewer's OPEN AS lists this folder: the browser's order and filter belong to another.
+  c->sorted = 0;
   Copy(c->find, c->entry->name);
   c->view = action == TERMINAL_EDIT ? VIEW_TEXT : VIEW_AUTO;
   c->terminal |= TERMINAL_RETURN | TERMINAL_RESUME;
