@@ -42,7 +42,7 @@ static unsigned char Lex(void) {
       continue;
     }
     if (!active) {
-      if (have_arg >= (PairCommand(command_word) ? 2 : 1) || ++word > 5) return 0;
+      if (have_arg >= (Equal(command_word, "asm") ? 3 : PairCommand(command_word) ? 2 : 1) || ++word > 5) return 0;
       start = i;
       n = 0;
       active = 1;
@@ -58,7 +58,7 @@ static unsigned char Lex(void) {
     else if (!quote && (ch == ';' || ch == '|' || ch == '&' || ch == '<' || ch == '>' || ch == '$')) return 0;
     token[n++] = ch;
   }
-  if (!active) { if (have_arg >= (PairCommand(command_word) ? 2 : 1) || ++word > 5) return 0; start = state.input.length; n = 0; }
+  if (!active) { if (have_arg >= (Equal(command_word, "asm") ? 3 : PairCommand(command_word) ? 2 : 1) || ++word > 5) return 0; start = state.input.length; n = 0; }
   token[n] = 0;
   return 1;
 }
@@ -129,7 +129,7 @@ static void Complete(void) {
   else {
     action = Command(command_word);
     if (action == TERMINAL_FIND || action == TERMINAL_GREP) return; // query text, not a path
-    if (!PathOptions(command_word) && action != COMMAND_CD && (action < TERMINAL_LIST || action > TERMINAL_HEX)) {
+    if (!PathOptions(command_word) && !Equal(command_word, "asm") && action != COMMAND_CD && (action < TERMINAL_LIST || action > TERMINAL_HEX)) {
       Message(S_TERMINAL_NO_MATCH); return;
     }
     only_dirs = DirectoryWrite(command_word) || action == COMMAND_CD || action == TERMINAL_LIST;

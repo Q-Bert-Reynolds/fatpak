@@ -144,5 +144,6 @@ Plan: [ANIMATION.md](notes/ANIMATION.md). `ANIM.MOD`, opened on a `.gbms`; the m
 - Bounded stdout/stderr chunks now preserve partial lines across module returns; build tool errors are retained in scrollback.
 - Terminal builds now cancel safely between module phases (hold B, or queued Escape/Ctrl+C); no forced unload during filesystem I/O.
 - Build supports `>`, `>>`, `2>` and `2>>`, including checked temporary replacement, rollback and recovery-file reporting.
-- Next: standalone assembler/compiler adapters, command results and redirection for legacy builtins.
+- Standalone `asm source.asm [-o output.gb]` now uses saved-source ASM/LINK phases, checked new-file output, command streams and cancellation.
+- Next: a standalone compiler adapter, command results and redirection for legacy builtins.
 - Hardware: verify SD-backed session/history persistence, long scrollback and SGB OSK rendering.

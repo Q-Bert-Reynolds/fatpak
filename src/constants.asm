@@ -193,7 +193,7 @@ DEF ASM_PREP_BLOCK   EQU $3A00;LINK.MOD's check of build.obj before ASM.MOD runs
 DEF ASM_SECTOR_BLOCK EQU $3A03;a directory sector LINK.MOD reads (ModSector)
 DEF ASM_OLD_BLOCK    EQU $307E;the last build.obj, loaded at the files' end (up to ASM_FILE_END) while it's used
 DEF ASM_BUILD_BLOCK  EQU $2130;the new build.obj, put together over the files after the link (FileWriteImage $2000)
-DEF MODULE_ABI     EQU 25;newest ABI the host provides, modules built for older ones still load
+DEF MODULE_ABI     EQU 26;newest ABI the host provides, modules built for older ones still load
 DEF MODULE_TABLE   EQU $7F00;ABI jump table in resident bank 1, 3 bytes per entry
 DEF MODULE_SLOTS   EQU 51;entries reserved for it
 DEF MODULE_FORMAT  EQU 1;one page, BSS after the code

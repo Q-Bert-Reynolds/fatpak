@@ -23,7 +23,8 @@ The commands are `help`, `pwd`, `cd [directory]`, `ls [-al] [--] [directory]`,
 `history`, `modules`, `mkdir [--] directory`, `rmdir [--] directory`,
 `cp [--] source destination`, `mv [--] source destination`, `rm [--] file`,
 `touch [--] file`, `edit [--] [file]`, `open [--] path`, `run [--] application`,
-`find [--] [text]`, `grep [--] [text]` and `build [--] [project.gbp]`. Commands accept a path word with quotes and backslash
+`find [--] [text]`, `grep [--] [text]`, `build [--] [project.gbp]` and
+`asm source.asm [-o output.gb]`. Commands accept a path word with quotes and backslash
 escapes; `ls` additionally accepts `-a`, `-l`, `-al`/`-la` and `--` (end of
 options). Up to five words fit within the forty-byte input limit. Unsupported
 options, composition and excess arguments are rejected before directory I/O.
@@ -242,7 +243,7 @@ no whole-file compaction. Its format is `FTH1`, followed by little-endian
 16-bit capacity, count and next-record index, then up to 128 fixed 41-byte
 NUL-terminated command records. `history` prints this persistent history;
 Up/Down navigate it, and Down past the newest command clears the prompt.
-Install the updated OS and terminal modules together (ABI 25).
+Install the updated OS and terminal modules together (ABI 26).
 
 `ModStream` supplies independent caller-owned file handles: history/spool I/O
 cannot replace the editor's or `cat`'s open file. Every read/write checks its
@@ -253,7 +254,7 @@ Filesystem names retain their bytes.
 
 Tool handoffs, session storage and basic file/folder CRUD are implemented.
 Build output redirection is implemented. Redirection for the remaining commands,
-recursive copying, standalone assembler/compiler adapters, scripts and Git remain
+recursive copying, a standalone compiler adapter, scripts and Git remain
 future milestones. Command modules never invoke another module directly.
 
 The useful first target is a foreground shell, streaming file commands, command
@@ -304,7 +305,7 @@ on an SD card separately.
   progress and other selected services. It has no general command arguments,
   general redirected standard streams. `ModStream` (ABI 22) provides independent
   invocation-scoped read/write/seek handles; the current command record and
-  output adapters require ABI 25.
+  output adapters require ABI 26.
 - `RunModule` is synchronous and rejects nesting. Modules have fixed entry
   points/IDs; they are not arbitrary executable files with a C `main(argc,argv)`.
 - The host already invokes `ASM.MOD`, then `LINK.MOD`, and writes build outputs.
@@ -463,12 +464,14 @@ handles, offsets and terminated words; callers additionally restrict descriptors
 to their owned PSRAM allocations. Loader checks/approved module IDs still apply.
 Phase values are ready (0), host service pending (1), and done (2). Build command
 ID 1 requests continuation 1; the completed record retains that token.
+Standalone assembler ID 2 uses host phase requests between ASM and LINK.
 
 Handle 0 is disconnected and 1 is the console. The build adapter uses no stdin
 and console output/diagnostics. Tool errors now enter scrollback before the result
 summary, without requiring dismissal of an error box. Progress and loader/I/O
 errors retain their existing UI. Both chunks and summaries honor disconnected
-stdout/stderr. Redirected file handles are not implemented yet.
+stdout/stderr. Handle 2 is a file sink, implemented for build and standalone
+assembler output.
 Cancellation is honored before a host build starts and at completed module
 boundaries. Hold B during a terminal build to stop after the current PREP, C
 compiler, assembler or linker phase; queued Escape and Ctrl+C events are also
@@ -484,7 +487,7 @@ cancellation, not rollback. Once output writes have started, they finish normall
 The menu's build/run flow keeps its existing input behavior.
 Command status is 0 success, 1 tool failure, 2 usage error, 126 filesystem error,
 127 unavailable module, or 130 cancelled. Raw loader/filesystem errors have
-separate bytes. Only the new adapter populates these command results so far;
+separate bytes. The project-build and standalone-assembler adapters populate these command results;
 legacy shell commands keep their existing reporting.
 
 Build diagnostics and paths borrow the existing host buffer's two halves between
@@ -524,6 +527,57 @@ text. This is the diagnostic summary, not a stream of every line in `build.log`.
 ABI 24 requires the OS and all terminal modules to be updated together for this
 request extension and the saved partial-line state.
 
+### Standalone assembler (implemented)
+
+`asm source.asm` assembles the saved file to the same path with `.asm` replaced
+by `.gb`. `asm source.asm -o output.gb` selects another output relative to the
+terminal cwd. Both operands support quotes and escapes, within the normal
+forty-byte input limit. `-o` is the only option; other assembler/linker switches
+and object-file output are not implemented. Command and path completion work
+for the source and explicit output operands.
+
+The input must be an existing `.asm` file of at most 65,535 bytes. Its spelling
+is checked against raw directory entries. The source is loaded at viewer scratch
+`$0200-$027f`, then passed as `ASM_DOC | ASM_TEXT`, so the editor is never opened,
+saved or substituted for the disk file. Nearby `project.gbp` files are ignored.
+Relative INCLUDE/INCBIN paths resolve from the source folder, with the same
+strict lookup and reserved `/GBCSYS/` runtime namespace as terminal builds.
+A large document must be closed before the assembler can use its add-buffer
+scratch; the host rejects the phase before loading ASM in that case.
+
+This first adapter creates new outputs only. Existing outputs, directories and
+FAT short aliases are refused before assembly; choose another `-o` path or remove
+the old output explicitly. Output cannot coincide with the diagnostic destination
+or its temporary/backup paths. Both phases must complete successfully before ROM
+publication starts. Every write count and close is checked; an incomplete new
+output is deleted through the restored host. A failed cleanup reports the retained
+path. Existing output bytes are never truncated. Once writing begins it completes
+before returning, as with project builds.
+
+The command supports `>`, `>>`, `2>` and `2>>` for its result/diagnostics. Tool
+failures report the source/include name, line and existing translated error text.
+The assembler/linker status, loader error, filesystem error and cancellation
+remain separate. Hold B, or queue Escape/Ctrl+C, to cancel at a completed phase;
+cancellation after LINK still prevents ROM publication.
+
+`TERMTOOL`'s fourth page prepares and resumes the adapter. Bounded arguments,
+paths, stage and invocation ID live in the shared viewer state block `$03ff`.
+Its `AsmContext` borrows the browser's WRAM0 clipboard only after all 193 bytes
+are backed up, and restores them before the output arena is used. Service action
+30 adds continuation operation 4: continuation byte 1 is 1 for ASM or 0 for LINK;
+the host returns the raw loader/cancel result in `request.error` and the tool
+status in continuation byte 1. No module invokes another module or retains a FIL
+across entries. Completed ID-2 records reuse the existing chunk/result drain.
+The request stays 54 bytes; this private host service requires ABI 26, with no
+new SDK jump-table slot.
+
+`bash tests/run_terminal_asm.sh` tests preparation, arguments, emitted bytes,
+existing-file protection, loader/tool failures, cancellation, short writes, close
+errors, cleanup and clipboard restoration. `FATPAK_ONLY=terminal_asm bash
+tests/run_browser_menu.sh` tests the actual ASM/LINK modules on DMG/CGB, including
+strict includes, ignored projects, quoted output, redirected diagnostics,
+cancellation and pending-editor/clipboard/find-buffer ownership.
+
 ### Build file redirection (implemented)
 
 `build [project.gbp] > file` replaces stdout's destination; `>>` appends.
@@ -538,7 +592,7 @@ build ../project/project.gbp 2>> errors.txt
 build > 'build output.txt'
 ```
 
-Only `build` currently produces command streams. Other commands still reject
+`build` and `asm` currently produce command streams. Other commands still reject
 unquoted redirection operators before filesystem work; input redirection,
 combined stdout/stderr destinations and pipes are not implemented. Build stdout
 contains its success result; stderr contains bounded tool diagnostics and a
@@ -570,7 +624,7 @@ I/O failures keep count intact, fail the command and prevent replacement.
 module phases: source in browser WRAM0, destination in the owned output arena,
 operation in `invocation.continuation[0]` (2 rename, 3 unlink), result in
 `request.error`. The host copies the destination into its own WRAM before I/O.
-The request remains 54 bytes. Install all terminal modules with an ABI 25 host;
+The request remains 54 bytes. Install all terminal modules with an ABI 26 host;
 there is no new SDK jump-table entry.
 
 `bash tests/run_terminal_redirect.sh` exercises parsing, original history/echo,
@@ -614,7 +668,7 @@ Examples of adapters:
 | Command | Dispatch |
 | --- | --- |
 | `build [project.gbp]` | Implemented: existing project pipeline with explicit project selection |
-| `asm file.asm -o game.gb` | Host prepares assembler context, runs ASM then LINK and persists outputs |
+| `asm file.asm [-o game.gb]` | Implemented: saved-source ASM_TEXT context, ASM then LINK; new output only |
 | `cc file.c -S -o file.asm` | Planned compiler with explicit arguments and diagnostics |
 | `image inspect art.png` / `image export ...` | Planned image converter command modes |
 | `edit-asset map world` | Planned application session handoff, then restoration of terminal state |
@@ -847,7 +901,8 @@ cooperative cancellation before any irreversible publication step.
    Independent writable streaming handles, a versioned build command adapter,
    separate build results and cancellation between module phases are implemented.
    Build stdout/stderr redirection, append and safe replacement writes are implemented.
-   Next: recursive copying, standalone assembler/compiler adapters and results for
+   Standalone `asm` is implemented with saved-source input, explicit output,
+   result streams and cancellation. Next: recursive copying, a standalone compiler adapter and results for
    the remaining commands. Existing editor/viewer,
    application, info and search adapters are implemented.
    Keep existing menu/module callers working.

@@ -375,6 +375,6 @@
 #define S_TERMINAL_TOOL_PATH 364 // /GBCSYS/MODULES/TERMTOOL.MOD
 #define S_TERMINAL_TOOL_DIRECTORY 365 // A file is required
 #define S_TERMINAL_TOOL_APPLICATION 366 // Use a .gb or .gbc application
-#define S_TERMINAL_HELP_TOOLS 367 // edit open run find grep
+#define S_TERMINAL_HELP_TOOLS 367 // edit open run find grep build asm
 #define S_TERMINAL_STORAGE_ERROR 368 // Terminal storage error
 #endif

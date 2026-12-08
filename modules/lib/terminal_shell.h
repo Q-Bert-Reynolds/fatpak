@@ -116,7 +116,7 @@ file_path_error:
     Print("stat cat more head hexdump");
     Print("edit open run [--] path");
     Print("find grep [--] [text]");
-    Print("build [--] [project.gbp]");
+    Print("build [project.gbp], asm");
     Print("clear history modules");
     Print("mkdir rmdir [--] dir");
     Print("touch [--] file");

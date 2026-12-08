@@ -53,6 +53,9 @@ int main(void) {
   Reset("he");Complete();assert(!strcmp(state.input.text,"he") && state.count==3); // help/head/hexdump, no common extension
   Reset("h");Complete();assert(!strcmp(state.input.text,"h") && state.count==4); // also history
   Reset("");Complete();assert(state.count==16 && pages==3 && !*state.input.text);
+  Reset("as");Complete();assert(!strcmp(state.input.text,"asm "));
+  Reset("asm oth");names=files;dirs=folders;counts[0]=6;Complete();assert(!strcmp(state.input.text,"asm Other.txt "));
+  Reset("asm main.asm -o oth");names=files;dirs=folders;counts[0]=6;Complete();assert(!strcmp(state.input.text,"asm main.asm -o Other.txt "));
   Reset("modules ");Complete();assert(!strcmp(Last(),"no match") && !*listed);
   Reset("cat spa");names=files;dirs=folders;counts[0]=6;Complete();
   assert(!strcmp(state.input.text,"cat space\\ n") && !*listed && !state.count);

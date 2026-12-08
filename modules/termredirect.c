@@ -61,10 +61,11 @@ unsigned char TerminalRedirectParse(TerminalCommandContext* request) {
   RedirectSave(0);
   // Other builtins still reject operators, without performing filesystem I/O.
   while (state.input.text[i] == ' ' || state.input.text[i] == '\t') ++i;
-  if (state.input.text[i++] != 'b' || state.input.text[i++] != 'u' ||
-      state.input.text[i++] != 'i' || state.input.text[i++] != 'l' ||
-      state.input.text[i++] != 'd' || (state.input.text[i] && state.input.text[i] != ' ' &&
-      state.input.text[i] != '\t' && state.input.text[i] != '>')) return 0;
+  if (state.input.text[i] == 'a' && state.input.text[i+1] == 's' && state.input.text[i+2] == 'm') i += 3;
+  else if (state.input.text[i] == 'b' && state.input.text[i+1] == 'u' &&
+      state.input.text[i+2] == 'i' && state.input.text[i+3] == 'l' && state.input.text[i+4] == 'd') i += 5;
+  else return 0;
+  if (state.input.text[i] && state.input.text[i] != ' ' && state.input.text[i] != '\t' && state.input.text[i] != '>') return 0;
   for (; (ch = state.input.text[i]); ++i) {
     if (ch == '\\' && quote != '\'') { if (state.input.text[i + 1]) ++i; continue; }
     if (ch == '\'' || ch == '"') {
@@ -156,21 +157,21 @@ static unsigned char RedirectMissing(const char* name) {
 }
 // Open and close even an empty sink up front. The build never runs on a failed
 // preflight, and a failed replacement never truncates the old destination.
-unsigned char TerminalRedirectStart(TerminalCommandContext* request, const char* manifest) {
+unsigned char TerminalRedirectStart(TerminalCommandContext* request, const char* manifest, const char* output) {
   unsigned char error, found;
   c = request->browser; Save(1); RedirectSave(1);
   if (!redirect.mode) return 1;
   redirect.invocation[0] = request->invocation.invocation[0];
   redirect.invocation[1] = request->invocation.invocation[1];
-  if (!Resolve(redirect.name) || !*path || RedirectSame(path, manifest) || RedirectDocument(request) ||
+  if (!Resolve(redirect.name) || !*path || RedirectSame(path, manifest) || (output && RedirectSame(path, output)) || RedirectDocument(request) ||
       RedirectSame(path, TERMINAL_SPOOL) || RedirectSame(path, TERMINAL_HISTORY_FILE)) goto invalid;
   found = Spelled(path, 1);
   if (!found || (found == 1 && c->entry->dir)) goto invalid;
   if (found == 2 && !RedirectMissing(path)) goto invalid;
   redirect.exists = found == 1;
   if (redirect.mode == 1) {
-    if (!RedirectName(1) || RedirectSame(path, redirect_other) || Spelled(redirect_other, 1) != 2 || !RedirectMissing(redirect_other) ||
-        !RedirectName(0) || RedirectSame(path, redirect_other) || Spelled(redirect_other, 1) != 2 || !RedirectMissing(redirect_other)) goto invalid;
+    if (!RedirectName(1) || RedirectSame(path, redirect_other) || (output && RedirectSame(output, redirect_other)) || Spelled(redirect_other, 1) != 2 || !RedirectMissing(redirect_other) ||
+        !RedirectName(0) || RedirectSame(path, redirect_other) || (output && RedirectSame(output, redirect_other)) || Spelled(redirect_other, 1) != 2 || !RedirectMissing(redirect_other)) goto invalid;
   }
   error = OpenStream(redirect.mode == 1 ? redirect_other : path,
     redirect.mode == 1 ? STREAM_REPLACE_OPEN : STREAM_APPEND_OPEN);
@@ -195,7 +196,7 @@ failed:
   RedirectSave(0); Save(0); return 0;
 }
 static unsigned char RedirectBound(TerminalCommandContext* request) {
-  return CommandValid(&request->invocation) && request->invocation.id == COMMAND_BUILD &&
+  return CommandValid(&request->invocation) && (request->invocation.id == COMMAND_BUILD || request->invocation.id == COMMAND_ASM) &&
     redirect.mode && redirect.mode <= 2 && redirect.stage == 1 &&
     redirect.invocation[0] == request->invocation.invocation[0] &&
     redirect.invocation[1] == request->invocation.invocation[1];
@@ -260,7 +261,7 @@ unsigned char TerminalRedirectFinish(TerminalCommandContext* request, const char
   unsigned char error = request->error;
   ModuleCommand* cmd = &request->invocation;
   c = request->browser; Save(1); RedirectSave(1);
-  if (!CommandValid(cmd) || cmd->id != COMMAND_BUILD || cmd->phase != COMMAND_DONE ||
+  if (!CommandValid(cmd) || (cmd->id != COMMAND_BUILD && cmd->id != COMMAND_ASM) || cmd->phase != COMMAND_DONE ||
       !redirect.mode || redirect.mode > 2 || !redirect.stage || redirect.stage > 6) return 0;
   if (redirect.invocation[0] != cmd->invocation[0] || redirect.invocation[1] != cmd->invocation[1]) return 0;
   if (!Resolve(redirect.name)) return 0;

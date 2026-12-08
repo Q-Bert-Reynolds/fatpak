@@ -130,6 +130,90 @@ static void RedirectFile(TerminalCommandContext* request) {
   request->error = i == PATH_SIZE ? 6 : FileRename(browser->path, (char*)buffer + 256);
 }
 
+// One approved assembler phase at a time; the adapter owns the live context in
+// browser WRAM0. Restore the host before polling input or invoking another module.
+static void TerminalService(TerminalCommandContext* request) __naked {
+  (void)request;
+  __asm
+    ld hl, 38              ;// command.continuation[0]
+    add hl, de
+    ld a, [hl+]
+    cp a, 4
+    jr nc, .assemble
+    call _RedirectFile
+    ret
+.assemble:
+    push de
+    ld a, 19
+    jr nz, .result         ;// operation 4 only
+    ld hl, 14
+    add hl, de
+    ld a, [hl+]
+    cp a, COMMAND_VERSION
+    ld a, 19
+    jr nz, .result
+    ld a, [hl+]
+    cp a, COMMAND_SIZE
+    ld a, 19
+    jr nz, .result
+    ld a, [hl+]
+    cp a, COMMAND_ASM
+    ld a, 19
+    jr nz, .result
+    ld a, [hl]
+    cp a, COMMAND_SERVICE
+    ld a, 19
+    jr nz, .result
+    ld hl, 39
+    add hl, de
+    ld a, [_doc_large]
+    or a, a
+    ld a, $FE
+    jr nz, .result
+    ld a, [hl]             ;// only BUILD_ASM (1) and BUILD_LINK (0)
+    cp a, 2
+    ld b, a
+    ld a, 19
+    jr nc, .result
+    ld a, [de]
+    ld l, a
+    inc de
+    ld a, [de]
+    ld d, a
+    ld e, l
+    ld a, e
+    ld [_module_dir], a
+    ld a, d
+    ld [_module_dir+1], a
+    ld a, 2                ;// strict include roots and cooperative cancellation
+    ld [_build_c], a
+    ld hl, 275
+    add hl, de
+    ld a, [hl+]
+    ld d, [hl]
+    ld e, a
+    ld a, b
+    call _BuildModule
+    push af
+    call _HideBox
+    pop af
+.result:
+    pop de
+    ld hl, 7
+    add hl, de
+    ld [hl], a
+    ld hl, 39
+    add hl, de
+    ld a, [_module_status]
+    ld [hl], a
+    xor a, a
+    ld [_module_dir], a
+    ld [_module_dir+1], a
+    ld [_build_c], a
+    ret
+  __endasm;
+}
+
 static unsigned char Tools(TerminalCommandContext* request) __naked {
   (void)request;
   __asm
@@ -156,7 +240,7 @@ static unsigned char Tools(TerminalCommandContext* request) __naked {
     jr nz, .build
     pop de
     push de
-    call _RedirectFile
+    call _TerminalService
     pop de
     push de
     jr .run

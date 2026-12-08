@@ -6,6 +6,7 @@
 #define COMMAND_VERSION 1
 #define COMMAND_SIZE 32
 #define COMMAND_BUILD 1
+#define COMMAND_ASM 2
 #define COMMAND_READY 0
 #define COMMAND_SERVICE 1
 #define COMMAND_DONE 2

@@ -9,14 +9,17 @@
 #include <stddef.h>
 #include "lib/command_validate.h"
 
-extern unsigned char TerminalRedirectStart(TerminalCommandContext* request, const char* manifest);
+extern unsigned char TerminalRedirectStart(TerminalCommandContext* request, const char* manifest, const char* output);
 extern unsigned char TerminalRedirectFinish(TerminalCommandContext* request, const char* summary);
+extern unsigned char TerminalAsmStart(TerminalCommandContext* request);
+extern unsigned char TerminalAsmStep(TerminalCommandContext* request);
 static unsigned char Prepare(TerminalCommandContext* request) {
   char *command, *arg;
   unsigned char action, i, slash = 0;
   if (!state.histories) return 0;
   Copy(state.input.text, state.history[state.histories - 1]);
   if (!Parse(&command, &arg)) return 0; // TERMCMD already checked syntax.
+  if (Equal(command, "asm")) { Save(0); action = TerminalAsmStart(request); Save(1); return action; }
   action = Command(command);
   if (action == TERMINAL_GREP) {
     c->view = arg ? FIND_SEEDED : FIND_SEARCH;
@@ -93,7 +96,7 @@ static unsigned char Prepare(TerminalCommandContext* request) {
     cmd->output = cmd->diagnostic = COMMAND_CONSOLE;
     cmd->capabilities = COMMAND_MUTATING | COMMAND_INTERACTIVE | COMMAND_RESUMABLE;
     Save(0);
-    if (!TerminalRedirectStart(request, path)) {
+    if (!TerminalRedirectStart(request, path, 0)) {
       Save(1);
       Copy(line, "build: failed\n");
       n = TerminalRedirectFinish(request, line);
@@ -126,7 +129,11 @@ extern unsigned char TerminalHistory(TerminalCommandContext* request);
 
 unsigned char ModuleMain(TerminalCommandContext* request) {
   unsigned char action = 0;
-  if (request->command == TERMINAL_COMMAND_FILE) return TerminalRedirectFinish(request, 0);
+  if (request->command == TERMINAL_COMMAND_FILE) {
+    if (request->invocation.id == COMMAND_ASM && request->invocation.phase == COMMAND_SERVICE)
+      return TerminalAsmStep(request);
+    return TerminalRedirectFinish(request, 0);
+  }
   if (request->command == TERMINAL_COMMAND_OUTPUT) return TerminalOutput(request);
   if (request->command >= TERMINAL_HISTORY && request->command <= TERMINAL_EXECUTE)
     return TerminalHistory(request);
@@ -134,10 +141,11 @@ unsigned char ModuleMain(TerminalCommandContext* request) {
   Save(1);
   if (request->command == TERMINAL_BUILD_RESULT) {
     ModuleCommand* cmd = &request->invocation;
-    if (CommandValid(cmd) && cmd->phase == COMMAND_DONE && cmd->id == COMMAND_BUILD) {
+    if (CommandValid(cmd) && cmd->phase == COMMAND_DONE && (cmd->id == COMMAND_BUILD || cmd->id == COMMAND_ASM)) {
       state.last_status = cmd->status;
-      Copy(line, !cmd->status ? "build: OK" : cmd->status == COMMAND_UNAVAILABLE ? "build: unavailable" :
-        cmd->status == COMMAND_CANCELLED ? "build: cancelled" : "build: failed");
+      Copy(line, cmd->id == COMMAND_ASM ? "asm" : "build");
+      Copy(line + Length(line), !cmd->status ? ": OK" : cmd->status == COMMAND_UNAVAILABLE ? ": unavailable" :
+        cmd->status == COMMAND_CANCELLED ? ": cancelled" : ": failed");
       if ((cmd->status ? cmd->diagnostic : cmd->output) == COMMAND_CONSOLE) Print(line);
       if ((cmd->status ? cmd->diagnostic : cmd->output) != COMMAND_FILE) line[0] = 0;
       else Copy(line + Length(line), "\n");

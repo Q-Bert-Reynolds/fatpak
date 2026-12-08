@@ -523,6 +523,93 @@ static void TerminalBuild(const char* image,const char* symbols,const char* data
     fprintf(stderr,"%s terminal build: explicit/default projects, failures, document preservation and stack passed\n",color?"CGB":"DMG");
 }
 
+// Standalone assembler uses saved sources and never discovers project.gbp.
+static void TerminalAsm(const char* image,const char* symbols,const char* data,bool color,bool unavailable=false) {
+    char folder[]="/tmp/fatpak-terminal-asm-XXXXXX";Check(mkdtemp(folder),"standalone assembler SD");
+    std::string root(folder);mkdir((root+"/GBCSYS").c_str(),0700);InstallModules(root,data);
+    Write(root+"/GBCSYS/EDITOR.DAT",Read(data));mkdir((root+"/folder").c_str(),0700);
+    auto put=[&](const std::string& path,const std::string& text){Write(root+path,std::vector<u8>(text.begin(),text.end()));};
+    const std::string assembly="SECTION \"entry\", ROM0[$100]\n jp Start\nSECTION \"main\", ROM0[$150]\nStart:\n INCLUDE \"bytes.inc\"\n jr Start\n";
+    const std::string small="SECTION \"entry\", ROM0[$100]\n jp Start\nSECTION \"main\", ROM0[$150]\nStart: DB $42\n jr Start\n";
+    put("/folder/one.asm",assembly);put("/folder/bytes.inc"," DB $A7\n");put("/bytes.inc"," DB $33\n");
+    put("/folder/project.gbp","main missing.asm\n");put("/project.gbp","main missing.asm\n");
+    put("/small.asm",small);put("/space name.asm",small);put("/cancel.asm",small);
+    put("/bad.asm","SECTION \"bad\", ROM0[$150]\n jp Missing\n");
+    put("/plain.txt","pending\n");put("/keep.gb","keep");
+    if(unavailable)Check(!unlink((root+"/GBCSYS/MODULES/ASM.MOD").c_str()),"remove standalone assembler fixture");
+    if(!unavailable) {
+        char probeFolder[]="/tmp/fatpak-asm-service-XXXXXX";Check(mkdtemp(probeFolder),"assembler service guard SD");
+        std::string probeRoot(probeFolder);mkdir((probeRoot+"/GBCSYS").c_str(),0700);InstallModules(probeRoot,data);Write(probeRoot+"/GBCSYS/EDITOR.DAT",Read(data));
+        GearboyCore probe;probe.Init();probe.SetEverdriveFolder(probeFolder);Check(probe.LoadROM(image,!color),"assembler service guard ROM");Frames(probe,600);
+        auto pm=probe.GetMemory();auto ps=Symbols(symbols);unsigned before=pm->Read(ps.at("_module_id"));
+        auto reset=[&](){for(unsigned i=0;i<54;++i)pm->Write(0xDE00+i,0);pm->Write(0xDE0E,1);pm->Write(0xDE0F,32);pm->Write(0xDE10,2);pm->Write(0xDE11,1);pm->Write(0xDE26,4);pm->Write(0xDE27,1);};
+        reset();pm->Write(ps.at("_doc_large"),1);Call(probe,ps.at("_src_browser_terminal_c_TerminalService__far"),0xDE00);
+        Check(pm->Read(0xDE07)==0xFE && pm->Read(ps.at("_module_id"))==before,"large document blocks assembly before module/context access");
+        pm->Write(ps.at("_doc_large"),0);
+        for(unsigned field:{14u,15u,16u,17u,38u,39u}) {
+            reset();pm->Write(0xDE00+field,field>=38?5:0);Call(probe,ps.at("_src_browser_terminal_c_TerminalService__far"),0xDE00);
+            Check(pm->Read(0xDE07)==19 && pm->Read(ps.at("_module_id"))==before,"assembler service rejects unknown versions, modes and phases before context access");
+        }
+    }
+    GearboyCore core;core.Init();core.SetEverdriveFolder(folder);core.SetPS2KeyboardEnabled(true);
+    Check(core.LoadROM(image,!color),"standalone assembler ROM");auto memory=core.GetMemory();auto syms=Symbols(symbols);
+    auto byte=[&](const char* name){return memory->Read(syms.at(name));};
+    auto word=[&](const char* name){unsigned a=syms.at(name);return memory->Read(a)|(memory->Read(a+1)<<8);};
+    auto row=[&](unsigned n){std::string t;for(unsigned i=0;i<40;++i){unsigned ch=memory->Read(syms.at("tile_buffer")+n*40+i);if(!ch)break;t+=char(ch);}while(!t.empty()&&t.back()==' ')t.pop_back();return t;};
+    auto latest=[&](){std::string t;for(unsigned r=0;r<16;++r)if(row(r).find("asm: ")==0)t=row(r);return t;};
+    auto pad=[&](Gameboy_Keys k){core.KeyPressed(k);Frames(core,4);core.KeyReleased(k);Frames(core,90);};
+    auto key=[&](u8 code){core.QueuePS2KeyboardScanCode(code);Frames(core,4);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(code);Frames(core,50);};
+    unsigned cancel=0;
+    auto command=[&](const std::string& text){
+        Check(text.size()<=40,"standalone command fits input");
+        const u8 scans[]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};
+        for(char ch:text) {
+            if(ch=='>'){core.QueuePS2KeyboardScanCode(0x12);Frames(core,4);key(0x49);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(0x12);Frames(core,4);}
+            else key(ch==' '?0x29:ch=='/'?0x4A:ch=='.'?0x49:ch=='-'?0x4E:ch=='\''?0x52:ch=='2'?0x1E:scans[ch-'a']);
+        }
+        key(0x5A);
+        if(cancel){for(unsigned n=0;n<6000 && (byte("_module_id")!=cancel || !byte("_module_busy"));++n)Frames(core,1);Check(byte("_module_id")==cancel && byte("_module_busy"),"standalone cancellation enters phase");core.KeyPressed(B_Key);}
+        Frames(core,400);
+        for(unsigned n=0;n<300 && byte("_module_id")!=24;++n)Frames(core,60);
+        if(cancel){core.KeyReleased(B_Key);cancel=0;}
+        Frames(core,150);
+        if(byte("_module_id")!=24){fprintf(stderr,"asm command %s module %u busy %u status %u\n",text.c_str(),byte("_module_id"),byte("_module_busy"),byte("_module_status"));for(unsigned r=0;r<20;++r)fprintf(stderr,"%u|%s\n",r,row(r).c_str());}
+        Check(byte("_module_id")==24,"standalone command returns to terminal");
+    };
+    Frames(core,600);unsigned selected=0;while(selected<16 && row(selected)!=" plain.txt")++selected;Check(selected<16,"assembler pending document fixture");
+    for(unsigned i=0;i<selected;++i)pad(Down_Key);pad(A_Key);Frames(core,180);key(0x22);
+    Check(byte("_modified") && word("tb_len")==9,"pending edits before standalone assembly");
+    core.QueuePS2KeyboardScanCode(0x14);Frames(core,4);key(0x44);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(0x14);Frames(core,240);
+    key(0x0D);Frames(core,240);Check(byte("_module_id")==24,"standalone terminal opens");
+    unsigned browser=word("_module_context"),clipboard=memory->Read(browser+275)|(memory->Read(browser+276)<<8);
+    std::vector<u8> saved(193),find(65);
+    for(unsigned i=0;i<193;++i){saved[i]=i==192?0:'a'+i%26;memory->Write(clipboard+i,saved[i]);}
+    for(unsigned i=0;i<65;++i)find[i]=memory->Read(browser+193+i);
+    for(unsigned i=0;i<32;++i)memory->Write(syms.at("stack_top")+i,0xA5);
+    auto preserved=[&](){
+        Check(byte("_modified") && word("tb_len")==9 && Text(memory,syms.at("_file_name"))=="plain.txt" && Read(root+"/plain.txt")==std::vector<u8>({'p','e','n','d','i','n','g','\n'}),"standalone assembly preserves pending editor document");
+        Check(!word("_module_dir") && !byte("_build_c"),"standalone assembly restores host scope");
+        for(unsigned i=0;i<193;++i)Check(memory->Read(clipboard+i)==saved[i],"standalone assembly preserves browser clipboard");
+        for(unsigned i=0;i<65;++i)Check(memory->Read(browser+193+i)==find[i],"standalone assembly restores browser find buffer");
+        for(unsigned i=0;i<32;++i)Check(memory->Read(syms.at("stack_top")+i)==0xA5,"standalone assembly stays within stack");
+    };
+    command("asm folder/one.asm");
+    if(unavailable){Check(latest()=="asm: unavailable","standalone missing assembler reports loader result");preserved();fprintf(stderr,"%s standalone asm: unavailable module passed\n",color?"CGB":"DMG");return;}
+    if(latest()!="asm: OK"){for(unsigned r=0;r<20;++r)fprintf(stderr,"%u|%s\n",r,row(r).c_str());}
+    Check(latest()=="asm: OK","standalone source ignores nearby broken project");
+    auto rom=Read(root+"/folder/one.gb");Check(rom.size()==32768 && rom[0x100]==0xC3 && rom[0x150]==0xA7 && rom[0x151]==0x18 && rom[0x152]==0xFD,"standalone includes resolve from source folder and emit ROM");preserved();
+    command("asm folder/one.asm");Check(latest()=="asm: failed" && Read(root+"/folder/one.gb")==rom,"standalone default output never overwrites existing ROM");
+    command("asm 'space name.asm' -o 'out file.gb'");auto quoted=Read(root+"/out file.gb");Check(latest()=="asm: OK" && quoted.size()==32768 && quoted[0x150]==0x42,"standalone quoted source and output");preserved();
+    command("asm folder/one.asm -o ok.gb > log");command("cp log log.txt");Check(Read(root+"/log.txt")==std::vector<u8>({'a','s','m',':',' ','O','K','\n'}) && Read(root+"/ok.gb")==rom,"standalone stdout redirection");
+    command("asm bad.asm 2> errors.txt");command("cp errors.txt report.txt");auto report=Read(root+"/report.txt");std::string errors(report.begin(),report.end());Check(errors.find("UNKNOWN SYMBOL")!=std::string::npos && errors.find("asm: failed\n")!=std::string::npos && Read(root+"/bad.gb").empty(),"standalone linker diagnostics redirect without creating a ROM");preserved();
+    command("asm small.asm -o clash.gb >clash.gb");struct stat st;Check(stat((root+"/clash.gb").c_str(),&st)!=0,"standalone ROM cannot alias redirected output");
+    command("asm small.asm -o keep.gb");Check(Read(root+"/keep.gb")==std::vector<u8>({'k','e','e','p'}),"standalone explicit output never overwrites existing bytes");
+    command("asm /missing/one.asm");Check(latest()=="asm: failed","standalone exact source never falls back to a basename");
+    cancel=6;command("asm cancel.asm");Check(latest()=="asm: cancelled" && Read(root+"/cancel.gb").empty(),"standalone cancellation stops before link and publication");preserved();
+    cancel=10;command("asm cancel.asm -o other2.gb");Check(latest()=="asm: cancelled" && Read(root+"/other2.gb").empty(),"standalone cancellation after linking preserves output");preserved();
+    fprintf(stderr,"%s standalone asm: saved sources, includes, explicit/quoted outputs, streams, failures, cancellation and ownership passed\n",color?"CGB":"DMG");
+}
+
 static void TerminalTools(const char* image,const char* symbols,const char* data,bool color) {
     char folder[]="/tmp/fatpak-terminal-tools-XXXXXX";Check(mkdtemp(folder),"terminal tools SD");
     std::string root(folder);mkdir((root+"/GBCSYS").c_str(),0700);InstallModules(root,data);
@@ -2452,6 +2539,7 @@ static void FileSearch(const char* image,const char* symbols,const char* data,bo
 int main(int argc,char** argv) {
     Check(argc==4,"usage: test GBCOS.BIN GBCOS.sym EDITOR.DAT");
     if(const char* only=getenv("FATPAK_ONLY")){ // one test, both models (FATPAK_ONLY=csv)
+        if(!strcmp(only,"terminal_asm")){for(bool color:{false,true}){TerminalAsm(argv[1],argv[2],argv[3],color);TerminalAsm(argv[1],argv[2],argv[3],color,true);}}
         if(!strcmp(only,"terminal_build")){for(bool color:{false,true}){TerminalBuild(argv[1],argv[2],argv[3],color);TerminalBuild(argv[1],argv[2],argv[3],color,true);}}
         if(!strcmp(only,"terminal_storage")){TerminalStorage(argv[1],argv[2],argv[3],false);TerminalStorage(argv[1],argv[2],argv[3],true);}
         else if(!strcmp(only,"terminal_tools")){TerminalTools(argv[1],argv[2],argv[3],false);TerminalTools(argv[1],argv[2],argv[3],true);}
@@ -2469,6 +2557,7 @@ int main(int argc,char** argv) {
         if(!strcmp(only,"animcorpus")){AnimCorpus(argv[1],argv[2],argv[3],false);AnimCorpus(argv[1],argv[2],argv[3],true);}
         return 0;}
     TerminalBuild(argv[1],argv[2],argv[3],false);TerminalBuild(argv[1],argv[2],argv[3],true);
+    TerminalAsm(argv[1],argv[2],argv[3],false);TerminalAsm(argv[1],argv[2],argv[3],true);
     TerminalStorage(argv[1],argv[2],argv[3],false);TerminalStorage(argv[1],argv[2],argv[3],true);
     TerminalTools(argv[1],argv[2],argv[3],false);TerminalTools(argv[1],argv[2],argv[3],true);
     TerminalComplete(argv[1],argv[2],argv[3],false);TerminalComplete(argv[1],argv[2],argv[3],true);

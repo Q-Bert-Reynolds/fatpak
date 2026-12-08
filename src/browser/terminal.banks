@@ -5,3 +5,5 @@ THUNKS: ROM0
 12: BuildRequest
 
 4: RedirectFile
+
+5: TerminalService

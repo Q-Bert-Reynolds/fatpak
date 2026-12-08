@@ -27,6 +27,7 @@
 #define TERMINAL_HISTORY_READER
 #include "lib/terminal_console.h"
 #include "lib/terminal_history.h"
+extern unsigned char TerminalAsmParse(TerminalCommandContext* request);
 extern unsigned char TerminalRedirectParse(TerminalCommandContext* request);
 extern unsigned char TerminalRedirectOutput(TerminalCommandContext* request);
 unsigned char TerminalHistory(TerminalCommandContext* request) {
@@ -59,7 +60,10 @@ unsigned char TerminalHistory(TerminalCommandContext* request) {
   }
 saved:
   Save(0);
-  if (request->command == TERMINAL_EXECUTE) return TerminalRedirectParse(request);
+  if (request->command == TERMINAL_EXECUTE) {
+    TerminalRedirectParse(request);
+    return TerminalAsmParse(request);
+  }
   return 0;
 }
 
