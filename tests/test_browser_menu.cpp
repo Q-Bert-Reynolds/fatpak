@@ -356,9 +356,37 @@ static void TerminalBuild(const char* image,const char* symbols,const char* data
     mkdir((root+"/badc").c_str(),0700);
     put("/badc/project.gbp","main /GBCSYS/CC/crt0.asm\nmain _main.asm\nmain /GBCSYS/CC/crtend.asm\noutput game.gb\n");
     put("/badc/main.c","int main(void) { return missing; }\n");
+    mkdir((root+"/cancelasm").c_str(),0700);
+    put("/cancelasm/project.gbp",manifest);put("/cancelasm/main.asm",assembly);
+    mkdir((root+"/cancelc").c_str(),0700);
+    put("/cancelc/project.gbp","main /GBCSYS/CC/crt0.asm\nmain _main.asm\nmain /GBCSYS/CC/crtend.asm\noutput game.gb\n");
+    put("/cancelc/main.c","int main(void) { return 7; }\n");
     std::string ccbase=std::string(data).substr(0,std::string(data).find_last_of('/'))+"/CC/";
     mkdir((root+"/GBCSYS/CC").c_str(),0700);
     for(const char* name:{"cchead.asm","ccrt.asm","crt0.asm","crtend.asm"})Write(root+"/GBCSYS/CC/"+name,Read(ccbase+name));
+    if(!unavailable) {
+        char probeFolder[]="/tmp/fatpak-cancel-input-XXXXXX";Check(mkdtemp(probeFolder),"cancellation input SD");
+        std::string probeRoot(probeFolder);mkdir((probeRoot+"/GBCSYS").c_str(),0700);
+        Write(probeRoot+"/GBCSYS/EDITOR.DAT",Read(data));InstallModules(probeRoot,data);
+        GearboyCore probe;probe.Init();probe.SetEverdriveFolder(probeFolder);probe.SetPS2KeyboardEnabled(true);
+        Check(probe.LoadROM(image,!color),"cancellation input ROM");Frames(probe,600);
+        auto pm=probe.GetMemory();auto ps=Symbols(symbols);
+        auto event=[&](unsigned key,unsigned mods){
+            pm->Write(ps.at("kb_event_read"),0);pm->Write(ps.at("kb_event_write"),1);
+            pm->Write(ps.at("kb_event_buffer"),key);pm->Write(ps.at("kb_event_buffer")+1,mods);
+        };
+        pm->Write(ps.at("_build_c"),0);event(27,0);
+        Check(!Call(probe,ps.at("_src_editor_build_c_BuildPoll__far")) && !pm->Read(ps.at("kb_event_read")),"menu builds leave keyboard input untouched");
+        pm->Write(ps.at("_build_c"),2);
+        for(unsigned i=0;i<6;++i) {
+            const unsigned keys[]={27,'c','C','c','x','a'},mods[]={0,0x20,0x20,0,0x20,0};
+            event(keys[i],mods[i]);
+            Check(!!Call(probe,ps.at("_src_editor_build_c_BuildPoll__far"))==(i<3),"Escape and Ctrl+C cancel; ordinary typing does not");
+            Check(pm->Read(ps.at("kb_event_read"))==pm->Read(ps.at("kb_event_write")),"build checkpoints consume busy input");
+        }
+        probe.KeyPressed(B_Key);
+        Check(Call(probe,ps.at("_src_editor_build_c_BuildPoll__far")),"held B cancels at a restored host checkpoint");
+    }
     GearboyCore core;core.Init();core.SetEverdriveFolder(folder);core.SetPS2KeyboardEnabled(true);
     Check(core.LoadROM(image,!color),"terminal tools ROM");auto memory=core.GetMemory();auto syms=Symbols(symbols);
     auto byte=[&](const char* name){return memory->Read(syms.at(name));};
@@ -369,15 +397,23 @@ static void TerminalBuild(const char* image,const char* symbols,const char* data
     auto pad=[&](Gameboy_Keys k){core.KeyPressed(k);Frames(core,4);core.KeyReleased(k);Frames(core,90);};
     auto key=[&](u8 code){core.QueuePS2KeyboardScanCode(code);Frames(core,4);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(code);Frames(core,50);};
     auto ctrl=[&](u8 code){core.QueuePS2KeyboardScanCode(0x14);Frames(core,4);key(code);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(0x14);Frames(core,180);};
+    unsigned cancelStage=0;
     auto command=[&](const std::string& text){
         const u8 scans[]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,
             0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};
         for(char ch:text)key(ch==' '?0x29:ch=='/'?0x4A:ch=='.'?0x49:ch=='-'?0x4E:ch=='\''?0x52:scans[ch-'a']);
-        key(0x5A);Frames(core,300);
+        key(0x5A);
+        if(cancelStage) {
+            for(unsigned wait=0;wait<6000 && (byte("_module_id")!=cancelStage || !byte("_module_busy"));++wait)Frames(core,1);
+            Check(byte("_module_id")==cancelStage && byte("_module_busy"),"cancellation reaches the requested build phase");
+            core.KeyPressed(B_Key); // held through the phase, sampled after its pages are restored
+        }
+        Frames(core,300);
         for(unsigned wait=0;wait<200 && byte("_module_id")!=24;++wait) {
-            if(!byte("_module_busy") && (byte("_render_box_top")!=255 || unavailable))pad(B_Key);
+            if(!byte("_module_busy") && unavailable)pad(B_Key);
             else Frames(core,60);
         }
+        if(cancelStage) { core.KeyReleased(B_Key); cancelStage=0; }
         Frames(core,120);
         if(byte("_module_id")!=24){fprintf(stderr,"command %s: module %u status %u busy %u pc %04x sp %04x page %u scope %04x\n",text.c_str(),byte("_module_id"),byte("_module_status"),byte("_module_busy"),core.GetProcessor()->GetState()->PC->GetValue(),core.GetProcessor()->GetState()->SP->GetValue(),memory->Read(0xBD08),word("_module_dir"));for(unsigned r=0;r<20;++r)fprintf(stderr,"%u|%s\n",r,row(r).c_str());}
         Check(byte("_module_id")==24,"build returns to terminal");
@@ -402,6 +438,7 @@ static void TerminalBuild(const char* image,const char* symbols,const char* data
         stack("unavailable assembler stack");
         fprintf(stderr,"%s terminal build: unavailable assembler result passed\n",color?"CGB":"DMG");return;
     }
+    if(latestResult()!="build: OK"){fprintf(stderr,"build result [%s] scope %u buttons %u module %u status %u\n",latestResult().c_str(),word("_module_dir"),byte("_button_state"),byte("_module_id"),byte("_module_status"));for(unsigned r=0;r<20;++r)fprintf(stderr,"%u|%s\n",r,row(r).c_str());}
     Check(latestResult()=="build: OK","explicit project build reports success");
     auto rom=Read(root+"/folder/game.gb");
     Check(rom.size()==32768 && rom[0x100]==0xC3 && rom[0x101]==0x50 && rom[0x102]==1 &&
@@ -428,6 +465,15 @@ static void TerminalBuild(const char* image,const char* symbols,const char* data
     Check(latestResult()=="build: failed" && has("main.c"),"compiler diagnostics are spooled through the same output channel");
     Check(byte("_modified") && word("tb_len")==plain.size()+1,"compiler errors preserve pending edits");
     stack("terminal C diagnostic stack");
+    cancelStage=6;command("build cancelasm/project.gbp");
+    Check(latestResult()=="build: cancelled","B cancels after the assembler returns");
+    Check(Read(root+"/cancelasm/game.gb").empty(),"cancelled assembly does not commit a ROM");
+    Check(Read(root+"/folder/game.gb")==rom,"cancellation preserves existing build outputs");
+    cancelStage=13;command("build cancelc/project.gbp");
+    Check(latestResult()=="build: cancelled","B cancels between compiler passes");
+    Check(Read(root+"/cancelc/_main.asm").empty() && Read(root+"/cancelc/game.gb").empty(),"cancelled compilation stops before generated assembly or ROM writes");
+    Check(byte("_modified") && word("tb_len")==plain.size()+1 && !word("_module_dir"),"cancellation restores the pending document and build scope");
+    stack("terminal build cancellation stack");
     for(unsigned i=0;i<clipboard_before.size();++i)Check(memory->Read(saved_clip+i)==clipboard_before[i],"diagnostic output does not overwrite the restored browser clipboard");
     fprintf(stderr,"%s terminal build: explicit/default projects, failures, document preservation and stack passed\n",color?"CGB":"DMG");
 }

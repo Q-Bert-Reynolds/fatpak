@@ -468,8 +468,19 @@ and console output/diagnostics. Tool errors now enter scrollback before the resu
 summary, without requiring dismissal of an error box. Progress and loader/I/O
 errors retain their existing UI. Both chunks and summaries honor disconnected
 stdout/stderr. Redirected file handles are not implemented yet.
-Cancellation is honored before a host build starts;
-mid-build cancellation needs safe checkpoints in the build pipeline.
+Cancellation is honored before a host build starts and at completed module
+boundaries. Hold B during a terminal build to stop after the current PREP, C
+compiler, assembler or linker phase; queued Escape and Ctrl+C events are also
+recognized when the host decodes input at a checkpoint. The completed module's
+pages, buffers and file handles are restored before input is read. A wide phase
+cannot poll the keyboard itself, so holding B is the reliable way to request
+cancellation during a long phase.
+
+A cancelled build reports status 130, marks the command's cancel byte and skips
+subsequent phases and the final output commit. Existing ROMs are preserved;
+generated assembly from units already completed can remain. This is cooperative
+cancellation, not rollback. Once output writes have started, they finish normally.
+The menu's build/run flow keeps its existing input behavior.
 Command status is 0 success, 1 tool failure, 2 usage error, 126 filesystem error,
 127 unavailable module, or 130 cancelled. Raw loader/filesystem errors have
 separate bytes. Only the new adapter populates these command results so far;
@@ -777,8 +788,9 @@ cooperative cancellation before any irreversible publication step.
 2. **File operations and tool commands (in progress).** Strict paths and raw
    directory iteration, single-directory `mkdir/rmdir`, no-overwrite single-file
    `cp`, file/directory `mv`, permanent single-file `rm` and `touch` are implemented.
-   Independent writable streaming handles, a versioned build command adapter
-   and separate build results are implemented. Next: safe replacement writes,
+   Independent writable streaming handles, a versioned build command adapter,
+   separate build results and cancellation between module phases are implemented.
+   Next: safe replacement writes,
    recursive copying, standalone assembler/compiler adapters and results for
    the remaining commands. Existing editor/viewer,
    application, info and search adapters are implemented.

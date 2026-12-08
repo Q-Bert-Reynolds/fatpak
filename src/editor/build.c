@@ -14,13 +14,42 @@
 #include "../fatfs/file_api.h"
 #include "../game/loader.h"
 #include "../modules/runtime.h"
+#include "../input.h"
+#include "../keyboard/keyboard.h"
 #include "../ui/dialogs.h"
 #include "../ui/text.h"
 #include "../ui/render.h"
 #include "../../modules/assembler/asm.h"
 #include "../../modules/cc/cc_ctx.h"
 extern unsigned char buffer[];
+extern void SetWindowBlock(unsigned int block);
 typedef char BuildTextFitsScratch[FS_NAME_SIZE + 3 * LANG_MAX <= 256 ? 1 : -1];
+
+// Internal host result, outside FRESULT/loader errors and their encoded forms.
+// Do not use public 130 here: it collides with 0x80 | FR_INT_ERR.
+#define BUILD_STOP 32
+extern unsigned char build_c;
+// Only the explicit terminal build polls input. All module pages and buffers
+// have been restored before this runs; never abort from ModProgress or SD I/O.
+static unsigned char BuildPoll(void) {
+  unsigned int event, window;
+  unsigned char stopped;
+  if (!(build_c & 2)) return 0;
+  window = *(volatile unsigned int*)0xBD02;
+  // Wait for input without FooterTick's redraw: the shared buffer may still
+  // contain CCERR's diagnostic until the host copies it to the output arena.
+  __asm
+    call gbdk_WaitVBL
+    call UpdateInput
+  __endasm;
+  stopped = (PadPressed() | button_state) & PADF_B;
+  while ((event = KBPopEvent())) {
+    unsigned char key = event;
+    if (key == KEY_ESCAPE || ((event >> 8) & KB_MOD_CTRL && (key == 'c' || key == 'C'))) stopped = 1;
+  }
+  SetWindowBlock(window);
+  return stopped;
+}
 
 // ASM_ERR_*'s names are the strings from S_ERR_SYNTAX, shown on their own line in the result box
 typedef char error_names_match[S_ERR_OVERLAP - S_ERR_SYNTAX + 1 == ASM_ERR_COUNT ? 1 : -1];
@@ -190,7 +219,7 @@ static unsigned char BuildStart(AsmContext* c, char* text, const char* path) __n
     ld [hl], c
     inc hl
     ld [hl], b
-    jr .assemble
+    jp .assemble
 .compile:
     ld hl, 36               ;// the CcContext's text (the caller sets its name and source)
     add hl, de
@@ -223,6 +252,11 @@ static unsigned char BuildStart(AsmContext* c, char* text, const char* path) __n
     push de
     or a, a
     jr nz, .done            ;// it didn't load: a = the FRESULT
+    call _BuildPoll         ;// completed compiler phase, pages and handles restored
+    or a, a
+    jr nz, .cancel
+    pop de
+    push de
     ld a, [de]              ;// next
     or a, a
     jr z, .done
@@ -240,6 +274,11 @@ static unsigned char BuildStart(AsmContext* c, char* text, const char* path) __n
     pop af
     or a, $80
     pop de
+    ret
+.cancel:
+    call _HideBox
+    pop de
+    ld a, BUILD_STOP
     ret
 .compiled:
     ld a, [_module_status]
@@ -326,7 +365,8 @@ static unsigned char CompileUnit(AsmContext* c, char* text, char* path, unsigned
 unsigned char BuildModule(AsmContext* c, unsigned char which) {
   module_context = c;
   module_progress = BuildProgress;
-  return which == 2 ? RUN_MODULE(PREP) : which ? RUN_MODULE(ASM) : RUN_MODULE(LINK);
+  unsigned char result = which == 2 ? RUN_MODULE(PREP) : which ? RUN_MODULE(ASM) : RUN_MODULE(LINK);
+  return !result && BuildPoll() ? BUILD_STOP : result;
 }
 static unsigned char BuildAt(unsigned char run, char* path, AsmContext* context) {
   // Diagnostics are scratch until a module returns. ModProgress may reuse the
@@ -368,6 +408,7 @@ static unsigned char BuildAt(unsigned char run, char* path, AsmContext* context)
   }
   file_level = level;
   HideBox();
+  if (result == BUILD_STOP) return BUILD_STOP;
   if (result) { ShowModuleError(result); return 0x80 | result; }
   if (module_status == ASM_NOT_ASM) { ShowMessage(Str(S_NOT_ASM_FILE)); return COMMAND_USAGE; }
   WriteOutputs(context, path);
@@ -528,6 +569,15 @@ void TerminalBuild(void* opaque) __naked {
     inc hl
     inc hl
     ld [hl], b
+    ld a, b
+    cp a, BUILD_STOP
+    jr nz, .result
+    ld [hl], COMMAND_CANCELLED
+    ld de, 24             ;// cancel (29) from status (5)
+    add hl, de
+    ld [hl], 1
+    ret
+.result:
     bit 7, b
     jr z, .io
     ld [hl], COMMAND_UNAVAILABLE
