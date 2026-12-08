@@ -8,6 +8,7 @@
 #include "../editor/state.h"
 #include "../editor/build.h"
 #include "../fatfs/fatfs.h"
+#include "../fatfs/file_api.h"
 
 extern unsigned char tile_buffer[];
 extern unsigned char fs_AppendText(const char* path, const char* text, unsigned int n);
@@ -110,6 +111,25 @@ static unsigned char Dispatch(TerminalCommandContext* request) __naked {
   __endasm;
 }
 
+// Only runs with host pages restored. A module stages the destination in the
+// owned output arena; copy it to host WRAM before invoking filesystem helpers.
+extern unsigned char buffer[];
+extern void SetWindowBlock(unsigned int block);
+static void RedirectFile(TerminalCommandContext* request) {
+  unsigned char i;
+  BrowseContext* browser = request->browser;
+  if (request->invocation.continuation[0] == 3) {
+    request->error = FileDelete(browser->path);
+    return;
+  }
+  SetWindowBlock(SORT_META);
+  for (i = 0; i < PATH_SIZE; ++i) {
+    buffer[256 + i] = ((volatile unsigned char*)0xBF00)[i];
+    if (!buffer[256 + i]) break;
+  }
+  request->error = i == PATH_SIZE ? 6 : FileRename(browser->path, (char*)buffer + 256);
+}
+
 static unsigned char Tools(TerminalCommandContext* request) __naked {
   (void)request;
   __asm
@@ -129,9 +149,18 @@ static unsigned char Tools(TerminalCommandContext* request) __naked {
     jr z, .status
     call _ShowModuleError
     xor a, a
-    jr .return
+    jp .return
 .status:
     ld a, [_module_status]
+    cp a, TERMINAL_COMMAND_FILE
+    jr nz, .build
+    pop de
+    push de
+    call _RedirectFile
+    pop de
+    push de
+    jr .run
+.build:
     cp a, TERMINAL_BUILD
     jr nz, .info
     pop de

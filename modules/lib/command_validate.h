@@ -8,8 +8,8 @@ static unsigned char CommandValid(const ModuleCommand* c) {
   if (c->version != COMMAND_VERSION || c->size != COMMAND_SIZE ||
       c->argc > COMMAND_ARG_MAX || c->arena_bytes > COMMAND_ARENA_MAX ||
       c->phase > COMMAND_DONE || c->reserved || c->cancel > 1 ||
-      c->input > COMMAND_CONSOLE || c->output > COMMAND_CONSOLE ||
-      c->diagnostic > COMMAND_CONSOLE || c->capabilities & ~7 ||
+      c->input > COMMAND_CONSOLE || c->output > COMMAND_FILE ||
+      c->diagnostic > COMMAND_FILE || c->capabilities & ~7 ||
       c->arena_offset[1] > 1 || c->cwd_offset[1] > 1 ||
       ((unsigned int)c->arena_offset[1] << 8) + c->arena_offset[0] + c->arena_bytes > 512) return 0;
   for (i = 0; i < c->argc; ++i) if (c->argv[i] >= c->arena_bytes) return 0;

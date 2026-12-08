@@ -57,6 +57,7 @@ static unsigned char OutputChunk(TerminalCommandContext* request) {
       (out->channel != COMMAND_STDOUT && out->channel != COMMAND_STDERR) ||
       out->flags & ~COMMAND_OUTPUT_END) return 1;
   handle = out->channel == COMMAND_STDOUT ? cmd->output : cmd->diagnostic;
+  if (handle == COMMAND_FILE) return 1; // the file consumer owns this sink
   if (handle == COMMAND_CONSOLE) {
     if (output_state.output_channel != out->channel) {
       if (output_state.output_length) OutputFlush();

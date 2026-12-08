@@ -14,6 +14,7 @@
 #define ModuleMain ToolMain
 #include "../modules/termtool.c"
 #undef ModuleMain
+#include "../modules/termredirect.c"
 
 #ifndef TERMINAL_STORAGE_TEST
 unsigned char ModStream(unsigned char op, void* request) { static unsigned char scratch[512]; if(op==STREAM_SCRATCH) { *(ModuleStream**)request=(ModuleStream*)scratch; return 0; } return 4; }
@@ -62,6 +63,7 @@ unsigned char ModEntry(unsigned int index, void* entry) {
 }
 static unsigned char directory_index, directory_error, directory_closes;
 static const char* directory_names[] = {"Folder", "Browser", "Document", "Documentary", "Child", "Nested", "Space name", "regular", "game.gb", "project.gbp", ""};
+#ifndef TERMINAL_REDIRECT_TEST
 unsigned char ModDirectory(unsigned char mode, const char* path, void* entry) {
   (void)path;
   if (mode == FS_DIR_CLOSE) ++directory_closes;
@@ -70,6 +72,7 @@ unsigned char ModDirectory(unsigned char mode, const char* path, void* entry) {
   if (mode == FS_DIR_NEXT) { FileEntry* e = entry; strcpy(e->name,directory_names[directory_index++]); e->dir=strcmp(e->name,"regular") && strcmp(e->name,"game.gb") && strcmp(e->name,"project.gbp"); }
   return 0;
 }
+#endif
 static unsigned char Run(const char* text) {
   strcpy(state.input.text, text);
   return Execute();

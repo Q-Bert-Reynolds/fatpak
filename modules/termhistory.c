@@ -27,6 +27,8 @@
 #define TERMINAL_HISTORY_READER
 #include "lib/terminal_console.h"
 #include "lib/terminal_history.h"
+extern unsigned char TerminalRedirectParse(TerminalCommandContext* request);
+extern unsigned char TerminalRedirectOutput(TerminalCommandContext* request);
 unsigned char TerminalHistory(TerminalCommandContext* request) {
   unsigned int index;
   c = request->browser;
@@ -57,11 +59,14 @@ unsigned char TerminalHistory(TerminalCommandContext* request) {
   }
 saved:
   Save(0);
+  if (request->command == TERMINAL_EXECUTE) return TerminalRedirectParse(request);
   return 0;
 }
 
 #include "lib/command_output.h"
 unsigned char TerminalOutput(TerminalCommandContext* request) {
+  if ((request->output.channel == COMMAND_STDOUT ? request->invocation.output :
+      request->invocation.diagnostic) == COMMAND_FILE) return TerminalRedirectOutput(request);
   c = request->browser;
   Save(1);
   OutputSave(1);

@@ -24,8 +24,10 @@ static unsigned char DocumentFile(void) {
 static unsigned char Execute(void) {
   char *command, *arg;
   unsigned char i, action;
-  Copy(Copy(line, ">"), state.input.text);
-  Print(line);
+  if (!(state.options & 128)) {
+    Copy(Copy(line, ">"), state.input.text);
+    Print(line);
+  }
   if (!Parse(&command, &arg)) { Print("Syntax: command [word]"); return 0; }
   if (!*command) return 0;
   action = Command(command);

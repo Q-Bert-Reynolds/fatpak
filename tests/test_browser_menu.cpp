@@ -314,7 +314,8 @@ static void TerminalStorage(const char* image,const char* symbols,const char* da
     memory->Write(syms.at("_osk_x"),2);pad(A_Key);Frames(core,240);
     Check(byte("_module_id")==24 && has(">pwd") && byte("_render_box_top")==255,"OSK tab completes the pending command");
     pad(Select_Key);key(0x5A);Frames(core,300);
-    key(0x24);key(0x23);key(0x43);key(0x2C);key(0x5A);Frames(core,300);
+    key(0x24);key(0x23);key(0x43);key(0x2C);key(0x5A);
+    for(unsigned wait=0;wait<1200 && (byte("_module_busy") || !byte("_render_text"));++wait)Frames(core,1);
     Check(!byte("_module_busy") && byte("_render_text"),"edit ends the browser session");
     core.QueuePS2KeyboardScanCode(0x14);Frames(core,4);key(0x44);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(0x14);Frames(core,180);
     key(0x0D);Frames(core,240);extended(0x75);Frames(core,180);
@@ -345,6 +346,7 @@ static void TerminalBuild(const char* image,const char* symbols,const char* data
     const std::string manifest="main main.asm\noutput game.gb\nrgbfix -t TERMTEST\n";
     const std::string assembly="SECTION \"entry\", ROM0[$100]\n jp Start\nSECTION \"main\", ROM0[$150]\nStart: nop\n jr Start\n";
     auto put=[&](const std::string& path,const std::string& text){Write(root+path,std::vector<u8>(text.begin(),text.end()));};
+    put("/out.txt","old output\n");put("/append.txt","prefix\n");
     put("/folder/project.gbp",manifest);put("/folder/main.asm",assembly);
     mkdir((root+"/bad").c_str(),0700);put("/bad/project.gbp",manifest);
     put("/bad/main.asm","SECTION \"bad\", ROM0[$150]\n jp Missing\n");
@@ -371,6 +373,28 @@ static void TerminalBuild(const char* image,const char* symbols,const char* data
         GearboyCore probe;probe.Init();probe.SetEverdriveFolder(probeFolder);probe.SetPS2KeyboardEnabled(true);
         Check(probe.LoadROM(image,!color),"cancellation input ROM");Frames(probe,600);
         auto pm=probe.GetMemory();auto ps=Symbols(symbols);
+        auto output=[&](unsigned result) {
+            unsigned previous=pm->Read(ps.at("loaded_bank"));
+            pm->Write(ps.at("loaded_bank"),12);pm->Write(0xBD08,12);
+            unsigned status=Call(probe,ps.at("_src_editor_build_c_BuildOutput"),0xDE00,result);
+            pm->Write(ps.at("loaded_bank"),previous);pm->Write(0xBD08,previous);
+            return status;
+        };
+        for(unsigned length:{0u,1u,254u,255u,256u}) {
+            for(unsigned i=0;i<=256;++i)pm->Write(ps.at("_buffer")+i,i<length?'x':0);
+            Check(output(1)==1,"diagnostic producer keeps command failure status");
+            unsigned expected=length+(length && length<256);
+            Check((pm->Read(0xDE24)|(pm->Read(0xDE25)<<8))==expected,"diagnostic producer bounds and newline byte count");
+            Check(pm->Read(0xDE20)==0x7F && pm->Read(0xDE21)==0x3A && pm->Read(0xDE23)==1 && pm->Read(0xDE26)==2 && pm->Read(0xDE27)==1,"diagnostic descriptor owns stderr arena");
+            for(unsigned i=0;i<length;++i)Check(pm->Read(0xBF00+i)=='x',"diagnostic producer preserves bounded payload");
+            if(expected>length)Check(pm->Read(0xBF00+length)==10,"diagnostic producer separates file summary with newline");
+        }
+        Text(pm,ps.at("_buffer"),"error\n");
+        output(1);
+        Check(pm->Read(0xDE24)==6,"diagnostic producer retains an existing final newline");
+        for(unsigned result:{0u,32u,0x84u}) {
+            Check(output(result)==result && !pm->Read(0xDE24) && !pm->Read(0xDE25),"non-tool failures do not publish stale diagnostics");
+        }
         auto event=[&](unsigned key,unsigned mods){
             pm->Write(ps.at("kb_event_read"),0);pm->Write(ps.at("kb_event_write"),1);
             pm->Write(ps.at("kb_event_buffer"),key);pm->Write(ps.at("kb_event_buffer")+1,mods);
@@ -401,7 +425,10 @@ static void TerminalBuild(const char* image,const char* symbols,const char* data
     auto command=[&](const std::string& text){
         const u8 scans[]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,
             0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};
-        for(char ch:text)key(ch==' '?0x29:ch=='/'?0x4A:ch=='.'?0x49:ch=='-'?0x4E:ch=='\''?0x52:scans[ch-'a']);
+        for(char ch:text) {
+            if(ch=='>') {core.QueuePS2KeyboardScanCode(0x12);Frames(core,4);key(0x49);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(0x12);Frames(core,4);}
+            else key(ch==' '?0x29:ch=='/'?0x4A:ch=='.'?0x49:ch=='-'?0x4E:ch=='\''?0x52:ch=='2'?0x1E:scans[ch-'a']);
+        }
         key(0x5A);
         if(cancelStage) {
             for(unsigned wait=0;wait<6000 && (byte("_module_id")!=cancelStage || !byte("_module_busy"));++wait)Frames(core,1);
@@ -447,7 +474,25 @@ static void TerminalBuild(const char* image,const char* symbols,const char* data
     Check(Read(root+"/plain.txt")==plain,"terminal build does not save the pending document");
     stack("terminal project build stack");
     Check(!word("_module_dir"),"build clears its filesystem override");
-    command("cd folder");command("build");Check(latestResult()=="build: OK","build defaults to cwd/project.gbp");
+    command("build folder/project.gbp > out.txt");
+    command("cp out.txt verified.txt");
+    Check(Read(root+"/verified.txt")==std::vector<u8>({'b','u','i','l','d',':',' ','O','K','\n'}),"redirected stdout replaces existing output through closed temporary files");
+    command("build folder/project.gbp >> append.txt");
+    Check(Read(root+"/append.txt")==std::vector<u8>({'p','r','e','f','i','x','\n','b','u','i','l','d',':',' ','O','K','\n'}),"append redirection preserves existing bytes");
+    command("build folder/project.gbp > 'space out'");command("cp 'space out' quoted.txt");
+    Check(Read(root+"/quoted.txt")==Read(root+"/verified.txt"),"quoted redirection destination");
+    command("build bad/project.gbp 2> err.txt");command("cp err.txt errors.txt");
+    auto errors=Read(root+"/errors.txt");std::string errorText(errors.begin(),errors.end());
+    Check(errorText.find("UNKNOWN SYMBOL")!=std::string::npos && errorText.find("build: failed\n")!=std::string::npos,"stderr redirection includes raw diagnostics and final status");
+    command("build folder/project.gbp > plain.txt");
+    Check(has("Invalid/busy output path") && Read(root+"/plain.txt")==plain,"redirection protects the pending editor document");
+    command("build cancelasm/project.gbp > folder");
+    Check(Read(root+"/cancelasm/game.gb").empty(),"a failed output preflight prevents the build");
+    Check(byte("_modified") && word("tb_len")==plain.size()+1 && !word("_module_dir"),"redirection preserves editor and build scope");
+    auto historyBytes=Read(root+"/GBCSYS/HISTORY.DAT");std::string historyText(historyBytes.begin(),historyBytes.end());
+    Check(historyText.find("build folder/project.gbp > out.txt")!=std::string::npos,"persistent history keeps original redirection syntax");
+    stack("terminal redirection stack");
+    command("cd folder");command("build > project.gbp");Check(has("Invalid/busy output path"),"redirection protects its manifest");command("build");Check(latestResult()=="build: OK","build defaults to cwd/project.gbp");
     command("cd /");command("build plain.txt");Check(has("Use project.gbp"),"build refuses non-manifest input");
     command("build bad/project.gbp");Check(latestResult()=="build: failed","assembler errors return a command failure");
     Check(has("main.asm") && has("UNKNOWN SYMBOL"),"assembler diagnostics remain in terminal scrollback");

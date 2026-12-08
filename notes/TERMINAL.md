@@ -242,7 +242,7 @@ no whole-file compaction. Its format is `FTH1`, followed by little-endian
 16-bit capacity, count and next-record index, then up to 128 fixed 41-byte
 NUL-terminated command records. `history` prints this persistent history;
 Up/Down navigate it, and Down past the newest command clears the prompt.
-Install the updated OS and terminal modules together (ABI 24).
+Install the updated OS and terminal modules together (ABI 25).
 
 `ModStream` supplies independent caller-owned file handles: history/spool I/O
 cannot replace the editor's or `cat`'s open file. Every read/write checks its
@@ -252,7 +252,8 @@ errors are also reported; an unreadable file is not silently truncated.
 Filesystem names retain their bytes.
 
 Tool handoffs, session storage and basic file/folder CRUD are implemented.
-Shell redirection, recursive copying, standalone assembler/compiler adapters, scripts and Git remain
+Build output redirection is implemented. Redirection for the remaining commands,
+recursive copying, standalone assembler/compiler adapters, scripts and Git remain
 future milestones. Command modules never invoke another module directly.
 
 The useful first target is a foreground shell, streaming file commands, command
@@ -303,7 +304,7 @@ on an SD card separately.
   progress and other selected services. It has no general command arguments,
   general redirected standard streams. `ModStream` (ABI 22) provides independent
   invocation-scoped read/write/seek handles; the current command record and
-  output adapters require ABI 24.
+  output adapters require ABI 25.
 - `RunModule` is synchronous and rejects nesting. Modules have fixed entry
   points/IDs; they are not arbitrary executable files with a C `main(argc,argv)`.
 - The host already invokes `ASM.MOD`, then `LINK.MOD`, and writes build outputs.
@@ -522,6 +523,61 @@ Build uses one stderr chunk for the existing bounded compiler/assembler error
 text. This is the diagnostic summary, not a stream of every line in `build.log`.
 ABI 24 requires the OS and all terminal modules to be updated together for this
 request extension and the saved partial-line state.
+
+### Build file redirection (implemented)
+
+`build [project.gbp] > file` replaces stdout's destination; `>>` appends.
+`2>` and `2>>` do the same for stderr (`1>` and `1>>` explicitly select stdout).
+There is one destination per command, after its arguments. Quotes and escapes
+follow the ordinary word rules, and paths resolve from the terminal cwd.
+For example:
+
+```text
+build > build.txt
+build ../project/project.gbp 2>> errors.txt
+build > 'build output.txt'
+```
+
+Only `build` currently produces command streams. Other commands still reject
+unquoted redirection operators before filesystem work; input redirection,
+combined stdout/stderr destinations and pipes are not implemented. Build stdout
+contains its success result; stderr contains bounded tool diagnostics and a
+failure/cancellation result. This does not capture every progress message or
+all of `build.log`. Redirecting stdout on a failed build therefore produces an
+empty file and leaves errors in the console. Command history and the echoed
+command keep the original redirection syntax.
+
+The destination is checked before building: directories, aliases, the active
+editor document, the input manifest and the terminal's spool/history files are
+refused. A read-only probe also rejects existing FAT short aliases before
+creating a destination or either recovery file. Append opens/closes the destination up front and checks every write,
+short write and close. An append failure can leave the bytes already appended.
+Replacement first writes and closes a same-directory `~tHHHH.tmp` (the invocation
+ID in hexadecimal). Existing recovery names are never overwritten. Only after
+all output closes successfully does the host move the old destination to
+`~tHHHH.bak`, install the temporary file and remove the backup. A failed install
+rolls back the backup; a failed rollback retains both files and reports their
+paths. Cleanup errors return an I/O failure. This protects the old destination
+from write failures; the rename sequence is not power-failure atomic. Recovery
+files after an interrupted session must be inspected before removing them.
+
+The logical file handle is `COMMAND_FILE` (2). `TERMTOOL`'s third page owns the
+sink and its bounded record at terminal-block offset 400, before the partial-line
+tail. No file handle or module pointer survives a return. Each chunk opens,
+appends, checks and closes its sink before acknowledgement. Invalid chunks and
+I/O failures keep count intact, fail the command and prevent replacement.
+`TERMINAL_COMMAND_FILE` (30) asks the restored host to rename or unlink between
+module phases: source in browser WRAM0, destination in the owned output arena,
+operation in `invocation.continuation[0]` (2 rename, 3 unlink), result in
+`request.error`. The host copies the destination into its own WRAM before I/O.
+The request remains 54 bytes. Install all terminal modules with an ABI 25 host;
+there is no new SDK jump-table entry.
+
+`bash tests/run_terminal_redirect.sh` exercises parsing, original history/echo,
+full-size chunks, append/replacement, short writes, close errors, every rename
+failure, rollback failure and protected destinations. The emulator's
+`terminal_build` fixture covers actual FAT replacement and append, quoted paths,
+redirected diagnostics, rejected output paths and preservation of pending edits.
 
 The broader target remains a context with these logical fields:
 
@@ -790,8 +846,8 @@ cooperative cancellation before any irreversible publication step.
    `cp`, file/directory `mv`, permanent single-file `rm` and `touch` are implemented.
    Independent writable streaming handles, a versioned build command adapter,
    separate build results and cancellation between module phases are implemented.
-   Next: safe replacement writes,
-   recursive copying, standalone assembler/compiler adapters and results for
+   Build stdout/stderr redirection, append and safe replacement writes are implemented.
+   Next: recursive copying, standalone assembler/compiler adapters and results for
    the remaining commands. Existing editor/viewer,
    application, info and search adapters are implemented.
    Keep existing menu/module callers working.

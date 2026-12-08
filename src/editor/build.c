@@ -465,21 +465,76 @@ static void BuildClipboard(char* data, unsigned char restore) {
 // The clipboard has been restored before its PSRAM backup becomes an output
 // arena. Only tool diagnostics use buffer here; loader/I/O errors have their
 // separate results and existing UI. At most one 256-byte chunk is needed.
-static unsigned char BuildOutput(ModuleCommand* command, unsigned char result) {
-  ModuleCommandOutput* out = (ModuleCommandOutput*)(command + 1);
-  unsigned int n = 0;
-  out->count[0] = out->count[1] = 0;
-  out->block[0] = SORT_META & 255; out->block[1] = SORT_META >> 8;
-  out->offset[0] = 0; out->offset[1] = 1;
-  out->channel = COMMAND_STDERR; out->flags = COMMAND_OUTPUT_END;
-  if (result != COMMAND_FAILURE || doc_large) return result;
-  SetWindowBlock(SORT_META);
-  while (n < 256 && buffer[n]) {
-    ((volatile unsigned char*)0xBF00)[n] = buffer[n];
-    ++n;
-  }
-  out->count[0] = n; out->count[1] = n >> 8;
-  return result;
+typedef char BuildOutputBlock[SORT_META == 0x3A7F ? 1 : -1];
+static unsigned char BuildOutput(ModuleCommand* command, unsigned char result) __naked {
+  (void)command; (void)result;
+  __asm
+    push af
+    ld hl, COMMAND_SIZE
+    add hl, de
+    ld [hl], $7F
+    inc hl
+    ld [hl], $3A
+    inc hl
+    ld [hl], 0              ;// output offset 256
+    inc hl
+    ld [hl], 1
+    inc hl
+    ld [hl], 0              ;// count
+    inc hl
+    ld [hl], 0
+    inc hl
+    ld [hl], COMMAND_STDERR
+    inc hl
+    ld [hl], COMMAND_OUTPUT_END
+    pop af
+    cp a, COMMAND_FAILURE
+    ret nz
+    ld hl, _doc_large
+    ld a, [hl]
+    or a, a
+    ld a, COMMAND_FAILURE
+    ret nz
+    push de                 ;// command record, outside the borrowed clipboard
+    ld de, $3A7F
+    call _SetWindowBlock
+    ld hl, _buffer
+    ld de, $BF00
+    ld bc, 0
+.copy:
+    ld a, [hl+]
+    or a, a
+    jr z, .end
+    ld [de], a
+    inc de
+    inc c
+    jr nz, .copy
+    inc b                   ;// exactly 256 bytes: no room for a terminator
+    jr .count
+.end:
+    ld a, c
+    or a, a
+    jr z, .count
+    dec de
+    ld a, [de]
+    inc de
+    cp a, 10
+    jr z, .count
+    ld a, 10                ;// separate the raw diagnostic from the file result
+    ld [de], a
+    inc c
+    jr nz, .count
+    inc b
+.count:
+    pop de
+    ld hl, COMMAND_SIZE + 4
+    add hl, de
+    ld [hl], c
+    inc hl
+    ld [hl], b
+    ld a, COMMAND_FAILURE
+    ret
+  __endasm;
 }
 
 // The caller has already resolved project.gbp using exact directory entries.

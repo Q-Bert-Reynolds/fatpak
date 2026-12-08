@@ -23,7 +23,9 @@ int main(void) {
   c.arena_offset[1] = 1; c.arena_offset[0] = 250; assert(!CommandValid(&c));
   c.arena_offset[1] = c.arena_offset[0] = 0;
   c.cwd_offset[1] = 2; assert(!CommandValid(&c)); c.cwd_offset[1] = 0;
-  c.output = 2; assert(!CommandValid(&c)); c.output = COMMAND_CONSOLE;
+  c.output = c.diagnostic = COMMAND_FILE; assert(CommandValid(&c));
+  c.input = COMMAND_FILE; assert(!CommandValid(&c)); c.input = COMMAND_NULL;
+  c.output = COMMAND_FILE + 1; assert(!CommandValid(&c)); c.output = COMMAND_CONSOLE;
   c.cancel = 2; assert(!CommandValid(&c)); c.cancel = 1;
   assert(CommandWords(&c, arena)); c.cancel = 0;
   c.phase = COMMAND_SERVICE; c.continuation[0] = 1;

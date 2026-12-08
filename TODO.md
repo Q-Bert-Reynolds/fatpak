@@ -143,5 +143,6 @@ Plan: [ANIMATION.md](notes/ANIMATION.md). `ANIM.MOD`, opened on a `.gbms`; the m
 - First adapter: `build [project.gbp]` uses the shared project pipeline, a versioned command record and separate tool/loader/filesystem results ([TERMINAL.md](notes/TERMINAL.md#command-interfaces-to-modules)).
 - Bounded stdout/stderr chunks now preserve partial lines across module returns; build tool errors are retained in scrollback.
 - Terminal builds now cancel safely between module phases (hold B, or queued Escape/Ctrl+C); no forced unload during filesystem I/O.
-- Next: redirected stream handles, standalone assembler/compiler adapters and command results for legacy builtins.
+- Build supports `>`, `>>`, `2>` and `2>>`, including checked temporary replacement, rollback and recovery-file reporting.
+- Next: standalone assembler/compiler adapters, command results and redirection for legacy builtins.
 - Hardware: verify SD-backed session/history persistence, long scrollback and SGB OSK rendering.
