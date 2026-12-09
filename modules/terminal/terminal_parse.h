@@ -3,6 +3,8 @@
 static char* second_argument;
 static unsigned char spelling_error;
 static char tokens[FIELD_MAX + 1];
+// A localized row: one call instead of a literal and two calls at each use.
+static void Say(unsigned int id) { ModString(line, id); Print(line); }
 // Bounded words, quotes and escapes. Validate all options before any I/O.
 static unsigned char Parse(char** command, char** argument) {
   const char* s = state.input.text;
@@ -18,8 +20,8 @@ static unsigned char Parse(char** command, char** argument) {
       continue;
     }
     if (!active) {
-      if (word == 5) return 0;
-      args[word++] = d;
+      if (word < 5) args[word] = d;
+      ++word;
       active = 1;
     }
     if (ch == '\\' && quote != '\'') {
@@ -34,6 +36,8 @@ static unsigned char Parse(char** command, char** argument) {
   }
   *d = 0;
   if (quote) return 0;
+  if (Equal(*command, "echo")) return 1; // any words: TERMTOOL's shell page reads the line
+  if (word > 5) return 0;
   if (PathOptions(*command)) {
     i = 1; // cp [-r|-R] [--] source destination
 #if defined(TERMINAL_PARSE_COPY) || defined(HOST_TEST) // TERMCMD's: TERMTOOL never gets cp

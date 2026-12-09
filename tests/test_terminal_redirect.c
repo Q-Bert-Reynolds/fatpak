@@ -195,6 +195,26 @@ static void TestScripts(void) {
   // A cancelled command ends the script and the line.
   Make("/c.sh","pwd\npwd\n");
   assert(Typed("source c.sh ; pwd",2)==3 && state.last_status==COMMAND_CANCELLED && !ScriptRunning() && !state.sequence[0]);
+  // echo: words unquoted, one space between; any number of them; redirected or not.
+  Reset();assert(!Shell("echo hello   world > out"));Contents("/out","hello world\n");
+  Reset();assert(!Shell("echo 'a  b' \"c\" d\\ e '' f >> out"));Contents("/out","a  b c d e  f\n");
+  Reset();assert(!Shell("echo > out"));Contents("/out","\n");
+  Reset();assert(!Shell("echo a b c d e f g h > out"));Contents("/out","a b c d e f g h\n");
+  Reset();assert(Typed("echo hi there ",0)==2 && !strcmp(Back(1),"hi there") && !state.last_status);
+  // $?: the previous command's result, outside single quotes and escapes; the
+  // prompt line and history keep it as typed.
+  Reset();assert(Typed("cd missing ; echo $? \"[$?]\" '$?' \\$?",0)==4 && !strcmp(Back(1),"1 [1] $? $?"));
+  assert(!strncmp(Back(4),">cd missing ; echo $? ",21)); // as typed (it wraps)
+  state.last_status=COMMAND_UNAVAILABLE;Save(0);
+  assert(Typed("echo $?",0)==2 && !strcmp(Back(2),">echo $?") && !strcmp(Back(1),"127"));
+  assert(Typed("echo $? > s",0)==1 && !strcmp(Back(1),">echo $? > s"));Contents("/s","0\n");
+  assert(Typed("echo $x",0)==2 && state.last_status==COMMAND_USAGE); // other $ stay errors
+  // A line the number would lengthen past 40 keeps its $?: a syntax error.
+  state.last_status=COMMAND_UNAVAILABLE;Save(0);
+  assert(Typed("echo $?$?$?$?$?$?$?$?$?$?$?$?$?$?$?$?$?",0)==3 && state.last_status==COMMAND_USAGE);
+  // Scripts see each command's own result.
+  Reset();Make("/r.sh","cd missing\necho $? > code\n");assert(Typed("source r.sh",0)==4);Contents("/code","1\n");
+  puts("Terminal echo and $?: words, quoting, redirection, results, literals and limits passed");
   puts("Terminal scripts: lines, comments, CRLF, results, the line's rest, refusals, nesting, long lines and cancellation passed");
 }
 #ifndef TERMINAL_ASM_TEST
@@ -256,7 +276,7 @@ int main(void) {
   Reset();assert(Shell("cat > x")==COMMAND_USAGE && Lookup("/x")<0);
   Reset();assert(Shell("pwd extra > x")==COMMAND_USAGE && Lookup("/x")<0);
   Reset();Make("/a.txt","hello");Make("/out","old");redirect_short=1;assert(Shell("cat a.txt > out")==COMMAND_IO);redirect_short=0;Contents("/out","old");assert(Lookup("/~t0001.tmp")<0);
-  Reset();rows=state.total;assert(!Shell("help"));assert(state.total==rows+14); // TERMCMD echoed it
+  Reset();rows=state.total;assert(!Shell("help"));assert(state.total==rows+15); // TERMCMD echoed it
   TestScripts();
   puts("Terminal builtins: cat/more/head/hexdump/ls/stat/pwd/history redirection, append, aliases, refusals and write failures passed");
   puts("Terminal redirection: syntax, chunks, append, replacement, I/O failures, rollback and recovery passed");

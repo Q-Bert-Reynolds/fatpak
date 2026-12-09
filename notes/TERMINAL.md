@@ -744,6 +744,28 @@ commands, only by cancelling one that pages or builds.
 `bash tests/run_terminal_redirect.sh` covers scripts against a mock card;
 `FATPAK_ONLY=terminal_shell` runs one on DMG/CGB.
 
+### echo and $? (implemented)
+
+`echo words...` prints its words with one space between them, after the usual
+quote and escape rules (`echo 'a  b'` keeps both spaces; `echo` alone prints an
+empty line). It takes any number of words, within the 40-character line, and
+accepts `>`, `>>` and `2>`, so `echo text > file` writes a file and `>>`
+appends a line. It runs on TERMTOOL's shell page like `help`; TERMCMD and
+Prepare's parse let `echo` through with more than the usual two words.
+
+`$?` is the last result (0-255), in any command: `cd x ; echo $?`,
+`echo $? > status.txt`, `cd x || echo missing >> log`. It expands unquoted and
+inside double quotes; single quotes and `\$` keep it literal, and any other
+`$` is still a syntax error. Each command expands just before it runs (in a
+sequence or script, after the previous command's result is in), so the
+history and the echoed prompt line keep `$?` as typed. A command that the
+numbers would lengthen past 40 characters keeps its `$?`, a syntax error.
+
+The history page calls `TerminalExpand` (on the assembler adapter's page, the
+only one with room) after taking a command; it rewrites the input, echoes the original line once and sets
+`TERMINAL_QUIET`. There are no other variables, no `echo -n` or escapes like
+`\n`, and no arithmetic or tests on the result (`&&`/`||` are the way to act on it).
+
 ### Build file redirection (implemented)
 
 `build [project.gbp] > file` replaces stdout's destination; `>>` appends.

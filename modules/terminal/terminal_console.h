@@ -14,7 +14,8 @@
 #define COMMAND_CD 11
 #define COMMAND_CLEAR 12
 #define COMMAND_HISTORY 13
-#define COMMAND_SOURCE 31 // past the TERMINAL_* actions the command table also holds
+#define COMMAND_ECHO 30 // past the TERMINAL_* actions the command table also holds
+#define COMMAND_SOURCE 31
 
 // A running script (source file), in FIND_BLOCK after FIND.MOD's two texts: a
 // flag, the line number (2 bytes), the next line's offset (4), the typed line's

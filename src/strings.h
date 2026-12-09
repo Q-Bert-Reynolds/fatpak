@@ -4,8 +4,8 @@
 // PutStr(dest, id) and Str(id) (src/strings.asm), ModString in modules; S_PART(id, n) is the
 // text after its nth {}, up to the next
 #define S_PART(id, n) ((id) | ((n) << 12))
-#define STR_COUNT 376
-#define STR_HASH 0xC321u
+#define STR_COUNT 382
+#define STR_HASH 0xEE00u
 #define LANGUAGES 2
 #define LANG_CODES "ENES" // 2 characters each: /GBCSYS/LANG/<code>.DAT
 #define S_MENU_FILE 0 // FILE
@@ -326,62 +326,68 @@
 #define S_TERMINAL_PATH 315 // /GBCSYS/MODULES/TERMINAL.MOD
 #define S_TERMINAL_FOOTER 316 // <SELECT>Keyboard <START>Menu
 #define S_TERMINAL_KEYS_FOOTER 317 // ↵Run ≡Menu
-#define S_TERMINAL_HELP_COMMANDS 318 // help pwd cd ls [-al] stat source
+#define S_TERMINAL_HELP_COMMANDS 318 // help pwd cd ls [-al] stat echo
 #define S_TERMINAL_HELP_MORE 319 // cat more head hexdump cp [-r] mv rm
-#define S_TERMINAL_HELP_WRITES 320 // touch clear history modules mkdir rmdir
-#define S_TERMINAL_HELP_MOVE 321 // Left/Right: move cursor
-#define S_TERMINAL_HELP_SELECT 322 // Shift+arrows: select
-#define S_TERMINAL_HELP_PAD 323 // Hold A + D-pad: select
-#define S_TERMINAL_HELP_ALL 324 // Ctrl+A: select all
-#define S_TERMINAL_HELP_COPY 325 // Ctrl+X/C/V: cut/copy/paste
-#define S_TERMINAL_HELP_HISTORY 326 // Up/Down: history
-#define S_TERMINAL_HELP_OSK 327 // Tab/Edit: complete; Select: OSK
-#define S_TERMINAL_HELP_MENU 328 // Start: menu; Close: browser
-#define S_TERMINAL_READ_PATH 329 // /GBCSYS/MODULES/TERMREAD.MOD
-#define S_TERMINAL_MORE 330 // -- more --
-#define S_TERMINAL_PAGE_HINT 331 // <A>More <B>Cancel <START>Menu
-#define S_TERMINAL_FILE_ERROR 332 // Cannot open path
-#define S_TERMINAL_READ_ERROR 333 // File read failed
-#define S_TERMINAL_DIRECTORY_ERROR 334 // Cannot read directory
-#define S_TERMINAL_ENTRY_ERROR 335 // Cannot read entry
-#define S_TERMINAL_EMPTY 336 // (empty)
-#define S_TERMINAL_FILE 337 // File
-#define S_TERMINAL_DIRECTORY 338 // Directory
-#define S_TERMINAL_SIZE 339 // Bytes:
-#define S_TERMINAL_MODIFIED 340 // Modified:
-#define S_TERMINAL_PATH_REQUIRED 341 // A path is required
-#define S_TERMINAL_EDIT_PATH 342 // /GBCSYS/MODULES/TERMEDIT.MOD
-#define S_TERMINAL_COMPLETE 343 // COMPLETE
-#define S_TERMINAL_NO_MATCH 344 // No matching completion
-#define S_TERMINAL_COMPLETE_LONG 345 // Completion exceeds line limit
-#define S_TERMINAL_COMPLETE_POSITION 346 // Complete at end without selection
-#define S_TERMINAL_COMPLETE_SYNTAX 347 // Cannot complete this syntax
-#define S_TERMINAL_NO_MODULES 348 // No registered modules found
-#define S_TERMINAL_SHELL_PATH 349 // /GBCSYS/MODULES/TERMCMD.MOD
-#define S_TERMINAL_WRITE_HOST 350 // Host lacks write support
-#define S_TERMINAL_DIRECTORY_BUSY 351 // Directory is in use
-#define S_TERMINAL_NOT_DIRECTORY 352 // Not a directory
-#define S_TERMINAL_WRITE_ERROR 353 // Directory operation failed
-#define S_TERMINAL_WRITE_PATH 354 // Use exact directory entry names
-#define S_TERMINAL_COPY_DIRECTORY 355 // Use cp -r for a folder
-#define S_TERMINAL_COPY_INSIDE 356 // Cannot copy into itself
-#define S_TERMINAL_COPY_ERROR 357 // File copy failed
-#define S_TERMINAL_REMOVE_DIRECTORY 358 // rm accepts files only
-#define S_TERMINAL_FILE_BUSY 359 // File or directory is in use
-#define S_TERMINAL_MOVE_INSIDE 360 // Cannot move into itself
-#define S_TERMINAL_MOVE_ERROR 361 // File move failed
-#define S_TERMINAL_REMOVE_ERROR 362 // File removal failed
-#define S_TERMINAL_REMOVE_HELP 363 // rm [--] file: permanent delete
-#define S_TERMINAL_TOUCH_DIRECTORY 364 // touch accepts files only
-#define S_TERMINAL_TOUCH_ERROR 365 // File touch failed
-#define S_TERMINAL_TOOL_PATH 366 // /GBCSYS/MODULES/TERMTOOL.MOD
-#define S_TERMINAL_TOOL_DIRECTORY 367 // A file is required
-#define S_TERMINAL_TOOL_APPLICATION 368 // Use a .gb or .gbc application
-#define S_TERMINAL_HELP_TOOLS 369 // edit open run find grep build asm cc
-#define S_TERMINAL_STORAGE_ERROR 370 // Terminal storage error
-#define S_TERMINAL_HELP_REDIRECT 371 // > file, >> append, 2> errors; && ||
-#define S_TERMINAL_REDIRECT_UNSUPPORTED 372 // This command can't redirect
-#define S_TERMINAL_SEQUENCE_SYNTAX 373 // Missing command near ; && ||
-#define S_TERMINAL_SCRIPT_NESTED 374 // A script can't run source
-#define S_TERMINAL_SCRIPT_LONG 375 // Script line {} is too long
+#define S_TERMINAL_HELP_WRITES 320 // touch mkdir rmdir clear history
+#define S_TERMINAL_HELP_SCRIPTS 321 // modules source; $? last result
+#define S_TERMINAL_HELP_MOVE 322 // Left/Right: move cursor
+#define S_TERMINAL_HELP_SELECT 323 // Shift+arrows: select
+#define S_TERMINAL_HELP_PAD 324 // Hold A + D-pad: select
+#define S_TERMINAL_HELP_ALL 325 // Ctrl+A: select all
+#define S_TERMINAL_HELP_COPY 326 // Ctrl+X/C/V: cut/copy/paste
+#define S_TERMINAL_HELP_HISTORY 327 // Up/Down: history
+#define S_TERMINAL_HELP_OSK 328 // Tab/Edit: complete; Select: OSK
+#define S_TERMINAL_HELP_MENU 329 // Start: menu; Close: browser
+#define S_TERMINAL_READ_PATH 330 // /GBCSYS/MODULES/TERMREAD.MOD
+#define S_TERMINAL_MORE 331 // -- more --
+#define S_TERMINAL_PAGE_HINT 332 // <A>More <B>Cancel <START>Menu
+#define S_TERMINAL_FILE_ERROR 333 // Cannot open path
+#define S_TERMINAL_READ_ERROR 334 // File read failed
+#define S_TERMINAL_DIRECTORY_ERROR 335 // Cannot read directory
+#define S_TERMINAL_ENTRY_ERROR 336 // Cannot read entry
+#define S_TERMINAL_EMPTY 337 // (empty)
+#define S_TERMINAL_FILE 338 // File
+#define S_TERMINAL_DIRECTORY 339 // Directory
+#define S_TERMINAL_SIZE 340 // Bytes:
+#define S_TERMINAL_MODIFIED 341 // Modified:
+#define S_TERMINAL_PATH_REQUIRED 342 // A path is required
+#define S_TERMINAL_EDIT_PATH 343 // /GBCSYS/MODULES/TERMEDIT.MOD
+#define S_TERMINAL_COMPLETE 344 // COMPLETE
+#define S_TERMINAL_NO_MATCH 345 // No matching completion
+#define S_TERMINAL_COMPLETE_LONG 346 // Completion exceeds line limit
+#define S_TERMINAL_COMPLETE_POSITION 347 // Complete at end without selection
+#define S_TERMINAL_COMPLETE_SYNTAX 348 // Cannot complete this syntax
+#define S_TERMINAL_NO_MODULES 349 // No registered modules found
+#define S_TERMINAL_SHELL_PATH 350 // /GBCSYS/MODULES/TERMCMD.MOD
+#define S_TERMINAL_WRITE_HOST 351 // Host lacks write support
+#define S_TERMINAL_DIRECTORY_BUSY 352 // Directory is in use
+#define S_TERMINAL_NOT_DIRECTORY 353 // Not a directory
+#define S_TERMINAL_WRITE_ERROR 354 // Directory operation failed
+#define S_TERMINAL_WRITE_PATH 355 // Use exact directory entry names
+#define S_TERMINAL_COPY_DIRECTORY 356 // Use cp -r for a folder
+#define S_TERMINAL_COPY_INSIDE 357 // Cannot copy into itself
+#define S_TERMINAL_COPY_ERROR 358 // File copy failed
+#define S_TERMINAL_REMOVE_DIRECTORY 359 // rm accepts files only
+#define S_TERMINAL_FILE_BUSY 360 // File or directory is in use
+#define S_TERMINAL_MOVE_INSIDE 361 // Cannot move into itself
+#define S_TERMINAL_MOVE_ERROR 362 // File move failed
+#define S_TERMINAL_REMOVE_ERROR 363 // File removal failed
+#define S_TERMINAL_REMOVE_HELP 364 // rm [--] file: permanent delete
+#define S_TERMINAL_TOUCH_DIRECTORY 365 // touch accepts files only
+#define S_TERMINAL_TOUCH_ERROR 366 // File touch failed
+#define S_TERMINAL_TOOL_PATH 367 // /GBCSYS/MODULES/TERMTOOL.MOD
+#define S_TERMINAL_TOOL_DIRECTORY 368 // A file is required
+#define S_TERMINAL_TOOL_APPLICATION 369 // Use a .gb or .gbc application
+#define S_TERMINAL_HELP_TOOLS 370 // edit open run find grep build asm cc
+#define S_TERMINAL_STORAGE_ERROR 371 // Terminal storage error
+#define S_TERMINAL_HELP_REDIRECT 372 // > file, >> append, 2> errors; && ||
+#define S_TERMINAL_REDIRECT_UNSUPPORTED 373 // This command can't redirect
+#define S_TERMINAL_SEQUENCE_SYNTAX 374 // Missing command near ; && ||
+#define S_TERMINAL_SCRIPT_NESTED 375 // A script can't run source
+#define S_TERMINAL_SCRIPT_LONG 376 // Script line {} is too long
+#define S_TERMINAL_SYNTAX 377 // Syntax: command [word]
+#define S_TERMINAL_UNKNOWN 378 // Unknown command. Try help.
+#define S_TERMINAL_UNEXPECTED 379 // Unexpected argument
+#define S_TERMINAL_BAD_PATH 380 // Invalid/long path
+#define S_TERMINAL_USE_PROJECT 381 // Use project.gbp
 #endif

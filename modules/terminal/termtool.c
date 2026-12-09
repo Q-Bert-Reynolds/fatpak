@@ -27,20 +27,21 @@ static unsigned char Prepare(TerminalCommandContext* request) {
   // TERMCMD sends help, source and every redirected command here unchecked. Arguments
   // are checked before the redirection's file is created; the shell page runs it.
   if (request->command == TERMINAL_BUILD && (!i || Command(command) != TERMINAL_BUILD)) {
-    if (!i) { Print("Syntax: command [word]"); return 0; }
+    if (!i) { Say(S_TERMINAL_SYNTAX); return 0; }
     action = Command(command);
     path[0] = 0;
     if (action == TERMINAL_INFO || action == TERMINAL_CAT || action == TERMINAL_HEAD || action == TERMINAL_HEX || action == COMMAND_SOURCE) {
-      if (!arg) { ModString(line, S_TERMINAL_PATH_REQUIRED); Print(line); return 0; }
+      if (!arg) { Say(S_TERMINAL_PATH_REQUIRED); return 0; }
     }
     else if (action == TERMINAL_LIST) { if (!arg) arg = (char*)"."; }
+    else if (action == COMMAND_ECHO) arg = 0; // its words aren't paths: the shell page reads the line
     else if (action != COMMAND_HELP && action != COMMAND_PWD && action != COMMAND_HISTORY && action != TERMINAL_MODULES) {
-      if (action) { ModString(line, S_TERMINAL_REDIRECT_UNSUPPORTED); Print(line); }
-      else { Print("Unknown command. Try help."); state.last_status = COMMAND_UNAVAILABLE; }
+      if (action) { Say(S_TERMINAL_REDIRECT_UNSUPPORTED); }
+      else { Say(S_TERMINAL_UNKNOWN); state.last_status = COMMAND_UNAVAILABLE; }
       return 0;
     }
-    else if (arg) { Print("Unexpected argument"); return 0; }
-    if (arg && !Resolve(arg)) { Print("Invalid/long path"); return 0; }
+    else if (arg) { Say(S_TERMINAL_UNEXPECTED); return 0; }
+    if (arg && !Resolve(arg)) { Say(S_TERMINAL_BAD_PATH); return 0; }
     Save(0); action = TerminalShell(request, action, path); Save(1); return action;
   }
   if (!i) return 0; // TERMCMD already checked syntax.
@@ -83,8 +84,8 @@ static unsigned char Prepare(TerminalCommandContext* request) {
     return BROWSE_TERMINAL;
   }
   if (action == TERMINAL_BUILD && !arg) arg = (char*)"project.gbp";
-  if (!arg || !*arg) { ModString(line, S_TERMINAL_PATH_REQUIRED); Print(line); return 0; }
-  if (!Resolve(arg)) { Print("Invalid/long path"); return 0; }
+  if (!arg || !*arg) { Say(S_TERMINAL_PATH_REQUIRED); return 0; }
+  if (!Resolve(arg)) { Say(S_TERMINAL_BAD_PATH); return 0; }
   if (*path) {
     if (!Spelled(path, 2)) { ModString(line, S_TERMINAL_FILE_ERROR); goto failed; }
   }
@@ -110,7 +111,7 @@ static unsigned char Prepare(TerminalCommandContext* request) {
     unsigned char n;
     if (request->command != TERMINAL_BUILD) return 0;
     for (n = 0; n < 12 && PathFold(c->entry->name[n]) == PathFold("project.gbp"[n]); ++n);
-    if (n != 12) { Print("Use project.gbp"); return 0; }
+    if (n != 12) { Say(S_TERMINAL_USE_PROJECT); return 0; }
     for (n = offsetof(TerminalCommandContext, invocation); n < sizeof(*request); ++n)
       ((unsigned char*)request)[n] = 0;
     cmd->version = COMMAND_VERSION; cmd->size = COMMAND_SIZE;

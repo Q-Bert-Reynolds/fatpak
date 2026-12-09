@@ -57,8 +57,8 @@ static void Help(void) {
   ModString(line, S_MENU_HELP);
   ModText(MOD_HEADER, 1, line);
   for (row = 0; row < rows; ++row) {
-    if (row < 11) ModString(line, S_TERMINAL_HELP_COMMANDS + row);
-    else if (row == 11) ModString(line, S_TERMINAL_HELP_TOOLS);
+    if (row < 12) ModString(line, S_TERMINAL_HELP_COMMANDS + row);
+    else if (row == 12) ModString(line, S_TERMINAL_HELP_TOOLS);
     else line[0] = 0;
     ModText(row, 0, line);
   }

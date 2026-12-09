@@ -33,11 +33,11 @@ static unsigned char Execute(void) {
   }
   // Failures below are usage errors unless marked; a returned action's module
   // reports its own result. An empty line keeps the last one.
-  if (!Parse(&command, &arg)) { state.last_status = COMMAND_USAGE; Print("Syntax: command [word]"); return 0; }
+  if (!Parse(&command, &arg)) { state.last_status = COMMAND_USAGE; Say(S_TERMINAL_SYNTAX); return 0; }
   if (!*command) return 0;
   state.last_status = COMMAND_USAGE;
   action = Command(command);
-  if (action == TERMINAL_BUILD || action == COMMAND_HELP || action == COMMAND_SOURCE) {
+  if (action == TERMINAL_BUILD || action == COMMAND_HELP || action >= COMMAND_ECHO) {
     if (c->terminal & TERMINAL_COMMANDS_HOST) return TERMINAL_BUILD;
     goto unavailable;
   }
@@ -48,7 +48,7 @@ static unsigned char Execute(void) {
   if (action >= TERMINAL_COPY && action <= TERMINAL_TOUCH) {
     if (!(c->terminal & (action == TERMINAL_COPY ? TERMINAL_COPY_HOST : TERMINAL_FILES_HOST))) goto unavailable;
     if (!arg || !*arg || (action <= TERMINAL_MOVE && (!second_argument || !*second_argument))) {
-      ModString(line, S_TERMINAL_PATH_REQUIRED); Print(line); return 0;
+      Say(S_TERMINAL_PATH_REQUIRED); return 0;
     }
     spelling_error = 0;
     if (!Resolve(arg) || !*path) goto file_path_error;
@@ -56,9 +56,9 @@ static unsigned char Execute(void) {
     if (!i) goto file_path_error;
     if (i == 1 && c->entry->dir && action != TERMINAL_MOVE && !(state.options & TERMINAL_RECURSIVE)) {
       state.last_status = COMMAND_FAILURE;
-      ModString(line, action == TERMINAL_COPY ? S_TERMINAL_COPY_DIRECTORY :
+      Say(action == TERMINAL_COPY ? S_TERMINAL_COPY_DIRECTORY :
         action == TERMINAL_TOUCH ? S_TERMINAL_TOUCH_DIRECTORY : S_TERMINAL_REMOVE_DIRECTORY);
-      Print(line); return 0;
+      return 0;
     }
     if (action != TERMINAL_COPY) {
       if (Occupied(state.cwd) || Occupied(state.browser) || Occupied(document_dir) || DocumentFile()) goto file_busy;
@@ -71,7 +71,7 @@ static unsigned char Execute(void) {
     if (action == TERMINAL_MOVE && DocumentFile()) goto file_busy;
     if (Contains(shell_request->destination, path)) { // a folder into itself or below
       state.last_status = COMMAND_FAILURE;
-      ModString(line, action == TERMINAL_MOVE ? S_TERMINAL_MOVE_INSIDE : S_TERMINAL_COPY_INSIDE); Print(line); return 0;
+      Say(action == TERMINAL_MOVE ? S_TERMINAL_MOVE_INSIDE : S_TERMINAL_COPY_INSIDE); return 0;
     }
     if (!Spelled(path, 1)) goto file_path_error;
     Copy(c->path, shell_request->destination);
@@ -79,46 +79,46 @@ static unsigned char Execute(void) {
     return action;
 file_busy:
     state.last_status = COMMAND_FAILURE;
-    ModString(line, S_TERMINAL_FILE_BUSY); Print(line); return 0;
+    Say(S_TERMINAL_FILE_BUSY); return 0;
 file_path_error:
     state.last_status = COMMAND_FAILURE;
-    ModString(line, S_TERMINAL_WRITE_PATH); Print(line); return 0;
+    Say(S_TERMINAL_WRITE_PATH); return 0;
   }
   if (action == TERMINAL_MKDIR || action == TERMINAL_RMDIR) {
     if (!(c->terminal & TERMINAL_WRITES)) goto unavailable;
-    if (!arg || !*arg) { ModString(line, S_TERMINAL_PATH_REQUIRED); Print(line); return 0; }
-    if (!Resolve(arg)) { Print("Invalid/long path"); return 0; }
+    if (!arg || !*arg) { Say(S_TERMINAL_PATH_REQUIRED); return 0; }
+    if (!Resolve(arg)) { Say(S_TERMINAL_BAD_PATH); return 0; }
     state.last_status = COMMAND_FAILURE;
     if (action == TERMINAL_RMDIR && (!*path || Occupied(state.cwd) || Occupied(state.browser) || Occupied(document_dir))) {
-      ModString(line, S_TERMINAL_DIRECTORY_BUSY); Print(line); return 0;
+      Say(S_TERMINAL_DIRECTORY_BUSY); return 0;
     }
     spelling_error = 0;
     if (!Spelled(path, action == TERMINAL_MKDIR) ||
         (action == TERMINAL_RMDIR && (!Spelled(state.cwd, 0) || !Spelled(state.browser, 0) || !Spelled(document_dir, 0)))) {
-      ModString(line, spelling_error ? S_TERMINAL_NOT_DIRECTORY : S_TERMINAL_WRITE_PATH); Print(line); return 0;
+      Say(spelling_error ? S_TERMINAL_NOT_DIRECTORY : S_TERMINAL_WRITE_PATH); return 0;
     }
     Copy(c->path, path);
     return action;
   }
   if (action >= TERMINAL_LIST && action <= TERMINAL_HEX) {
-    if (!arg && action != TERMINAL_LIST) { ModString(line, S_TERMINAL_PATH_REQUIRED); Print(line); return 0; }
-    if (!Resolve(arg ? (const char*)arg : ".")) { Print("Invalid/long path"); return 0; }
+    if (!arg && action != TERMINAL_LIST) { Say(S_TERMINAL_PATH_REQUIRED); return 0; }
+    if (!Resolve(arg ? (const char*)arg : ".")) { Say(S_TERMINAL_BAD_PATH); return 0; }
     Copy(c->path, path);
     return action;
   }
   if (action == COMMAND_CD) {
-    if (!Resolve(arg ? (const char*)arg : "/")) { Print("Invalid/long path"); return 0; }
+    if (!Resolve(arg ? (const char*)arg : "/")) { Say(S_TERMINAL_BAD_PATH); return 0; }
     Copy(c->path, path);
-    if (ModList(c->path, 0)) { state.last_status = COMMAND_FAILURE; Print("Cannot read directory"); }
+    if (ModList(c->path, 0)) { state.last_status = COMMAND_FAILURE; Say(S_TERMINAL_DIRECTORY_ERROR); }
     else { state.last_status = 0; Copy(state.cwd, path); }
     return 0;
   }
   if (!action) {
     state.last_status = COMMAND_UNAVAILABLE;
-    Print("Unknown command. Try help.");
+    Say(S_TERMINAL_UNKNOWN);
     return 0;
   }
-  if (arg) { Print("Unexpected argument"); return 0; }
+  if (arg) { Say(S_TERMINAL_UNEXPECTED); return 0; }
   state.last_status = 0;
   if (action == COMMAND_PWD) Print(state.cwd[0] ? (const char*)state.cwd : "/");
   else if (action == COMMAND_CLEAR) {
@@ -132,7 +132,7 @@ file_path_error:
   return 0;
 unavailable:
   state.last_status = COMMAND_UNAVAILABLE;
-  ModString(line, S_TERMINAL_WRITE_HOST); Print(line); return 0;
+  Say(S_TERMINAL_WRITE_HOST); return 0;
 }
 
 

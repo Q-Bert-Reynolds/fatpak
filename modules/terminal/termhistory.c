@@ -54,6 +54,7 @@ static unsigned char SequenceBlank(const char* text, unsigned char n) {
   return 1;
 }
 extern void TerminalScriptNext(BrowseContext* browser, unsigned char end);
+extern void TerminalExpand(BrowseContext* browser);
 static unsigned char ScriptRunning(void) { Window(FIND_BLOCK); return WINDOW[SCRIPT_OFFSET]; }
 // A new line (typed, or a script's): its first command into the input, the
 // rest into the sequence. An empty command refuses the line (and ends a script).
@@ -125,6 +126,7 @@ unsigned char TerminalHistory(TerminalCommandContext* request) {
     SequenceStep();
     // A script's lines keep coming once this one's commands are done.
     if (!state.sequence[0] && ScriptRunning()) { state.sequence[0] = SCRIPT_MARK; state.sequence[1] = 0; }
+    TerminalExpand(c); // $?, now that the previous command's result is in
   }
   else if (request->command == TERMINAL_HISTORY) {
     state.last_status = 0;

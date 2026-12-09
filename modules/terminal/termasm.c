@@ -104,6 +104,40 @@ static unsigned char AsmPhase(TerminalCommandContext* request, unsigned char sta
   Save(0);
   return TERMINAL_COMMAND_FILE;
 }
+// $? in the input becomes the last result, outside single quotes and escapes,
+// before anything parses it (the history page calls this for each command; the
+// shell page is full). The line is echoed first as it was typed, once. A line
+// the number would lengthen past the prompt's limit keeps its $?: a syntax error.
+void TerminalExpand(BrowseContext* browser) {
+  const char* s = state.input.text;
+  char* d = path; // scratch until the next command resolves one
+  unsigned char quote = 0, ch, n = 0, value, hundreds, tens;
+  c = browser;
+  while ((ch = *s++)) {
+    if (ch == '\\' && quote != '\'' && *s) { *d++ = ch; ch = *s++; }
+    else if ((ch == '\'' || ch == '"') && (!quote || quote == ch)) quote ^= ch;
+    else if (ch == '$' && *s == '?' && quote != '\'') {
+      ++s; ++n;
+      value = state.last_status; hundreds = tens = 0;
+      while (value >= 100) { value -= 100; ++hundreds; }
+      while (value >= 10) { value -= 10; ++tens; }
+      if (hundreds) *d++ = '0' + hundreds;
+      if (hundreds || tens) *d++ = '0' + tens;
+      ch = '0' + value;
+    }
+    *d++ = ch;
+  }
+  *d = 0;
+  if (!n || d - path > FIELD_MAX) return;
+  if (!(state.options & TERMINAL_QUIET)) {
+    Copy(Copy(line, ">"), state.input.text);
+    Print(line);
+    state.options = TERMINAL_QUIET;
+  }
+  Copy(state.input.text, path);
+  state.input.length = d - path;
+}
+
 unsigned char TerminalAsmStart(TerminalCommandContext* request, unsigned char cc) {
   ModuleLoad load;
   AsmContext* context;

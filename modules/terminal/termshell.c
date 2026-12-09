@@ -248,11 +248,34 @@ static void ShellModules(void) {
 
 static void ShellHelp(void) {
   unsigned int id;
-  for (id = S_TERMINAL_HELP_COMMANDS; id < S_TERMINAL_HELP_COMMANDS + 11; ++id)
+  for (id = S_TERMINAL_HELP_COMMANDS; id < S_TERMINAL_HELP_COMMANDS + 12; ++id)
     ShellEmitLine(COMMAND_STDOUT, ModString(shell_text, id));
   ShellEmitLine(COMMAND_STDOUT, ModString(shell_text, S_TERMINAL_HELP_TOOLS));
   ShellEmitLine(COMMAND_STDOUT, ModString(shell_text, S_TERMINAL_REMOVE_HELP));
   ShellEmitLine(COMMAND_STDOUT, ModString(shell_text, S_TERMINAL_HELP_REDIRECT));
+}
+
+// echo: its words, unquoted, with one space between them. Prepare left the
+// command in the input (a redirection already cut off, $? already expanded).
+static void ShellEcho(void) {
+  const char* s = state.input.text;
+  char* d = shell_text;
+  unsigned char quote = 0, ch, word = 0, active = 0;
+  while ((ch = *s++)) {
+    if (!quote && (ch == ' ' || ch == '\t')) {
+      if (active) { active = 0; if (word > 1) *d++ = ' '; }
+      continue;
+    }
+    if (!active) { active = 1; ++word; }
+    if (ch == '\\' && quote != '\'') ch = *s++; // Parse checked a character follows
+    else if (ch == '\'' || ch == '"') {
+      if (!quote) { quote = ch; continue; }
+      if (quote == ch) { quote = 0; continue; }
+    }
+    if (word > 1) *d++ = ch;
+  }
+  if (d > shell_text && !active && d[-1] == ' ') --d; // trailing blanks
+  ShellEmitLine(COMMAND_STDOUT, d);
 }
 
 // source: the file's lines run as typed ones (TerminalScriptNext gives the
@@ -375,6 +398,7 @@ unsigned char TerminalShell(TerminalCommandContext* request, unsigned char actio
   else if (action == COMMAND_HISTORY) ShellHistory();
   else if (action == TERMINAL_MODULES) ShellModules();
   else if (action == COMMAND_HELP) ShellHelp();
+  else if (action == COMMAND_ECHO) ShellEcho();
   else if (action == COMMAND_PWD) {
     Copy(shell_text, state.cwd[0] ? (const char*)state.cwd : "/");
     ShellEmitLine(COMMAND_STDOUT, shell_text + Length(shell_text));

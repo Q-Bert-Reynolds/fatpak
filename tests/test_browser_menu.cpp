@@ -660,7 +660,7 @@ static void TerminalShell(const char* image,const char* symbols,const char* data
         Check(t.size()<=40,"shell command fits input");
         const u8 scans[]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};
         for(char ch:t) {
-            if(ch=='>'||ch=='&'||ch=='|'){core.QueuePS2KeyboardScanCode(0x12);Frames(core,4);key(ch=='>'?0x49:ch=='&'?0x3D:0x5D);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(0x12);Frames(core,4);}
+            if(ch=='>'||ch=='&'||ch=='|'||ch=='$'||ch=='?'){core.QueuePS2KeyboardScanCode(0x12);Frames(core,4);key(ch=='>'?0x49:ch=='&'?0x3D:ch=='$'?0x25:ch=='?'?0x4A:0x5D);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(0x12);Frames(core,4);}
             else key(ch==' '?0x29:ch=='/'?0x4A:ch=='.'?0x49:ch=='-'?0x4E:ch=='2'?0x1E:ch=='1'?0x16:ch==';'?0x4C:scans[ch-'a']);
         }
         // A ; && || line passes through TERMINAL between its commands: wait for it to stay.
@@ -702,6 +702,11 @@ static void TerminalShell(const char* image,const char* symbols,const char* data
     Check(has(">source run.sh && pwd > sc") && has(">cd d") && has(">cat missing || pwd > /sb") && !has(">pwd > sc"),"a script's lines are echoed as they run");
     Check(result("sa")=="/d\n" && result("sb")=="/d\n" && result("sc")=="/\n","source runs a script's lines, then the line's rest");
     command("clear");command("source nest.sh");Check(has("A script can't run source"),"scripts don't nest");
+    // echo and $?: words to a file, the previous command's result, the line as typed.
+    command("echo hello   there > eh");Check(result("eh")=="hello there\n","echo writes its words");
+    command("cd nope ; echo $? > ec");Check(has(">cd nope ; echo $? > ec"),"$? is echoed as typed");
+    Check(result("ec")=="1\n","$? is the previous command's result");
+    command("clear");command("echo $?");Check(has(">echo $?") && has("0"),"echo prints to the console");
     command("clear");command("help");Check(has("Left/Right: move cursor") && has("rm [--] file: permanent delete") && [&](){for(unsigned r=0;r<16;++r)if(row(r).find("> file, >> append, 2>")==0)return true;return false;}(),"help prints localized rows");
     command("clear");command("ls d");Check(has("x.txt") && byte("_module_id")==24,"plain ls still runs TERMREAD");
     for(unsigned i=0;i<32;++i)Check(memory->Read(syms.at("stack_top")+i)==0xA5,"shell builtins stay within the host stack");
@@ -759,7 +764,7 @@ static void TerminalTools(const char* image,const char* symbols,const char* data
     stack("file info return stack");
     command("stat /");Check(byte("_module_id")==3 && has(" Type: Folder"),"stat root opens folder info");pad(B_Key);Frames(core,180);
     stack("folder info stack");
-    command("open binary.bin");Check(byte("_module_id")==7 && row(18)==" binary.bin","open chooses the normal binary viewer");pad(Start_Key);pad(Up_Key);pad(A_Key);Frames(core,180);Check(byte("_module_id")==24,"viewer closes back to terminal");
+    command("open binary.bin");Check(byte("_module_id")==7 && row(18)==" binary.bin","open chooses the normal binary viewer");pad(Start_Key);for(unsigned w=0;w<3000 && !(byte("_module_id")==18 && byte("_module_busy")==2);++w)Frames(core,1);pad(Up_Key);pad(A_Key);Frames(core,180);Check(byte("_module_id")==24,"viewer closes back to terminal"); // the menu is BROWSER.MOD's: wait for it
     stack("viewer and menu stack");
     command("edit /other.asm");Check(byte("_render_box_rows") && byte("_modified"),"edit checks unsaved changes at replacement time");pad(B_Key);Frames(core,180);
     stack("discard dialog stack");

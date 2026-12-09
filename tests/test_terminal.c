@@ -266,13 +266,13 @@ int main(void) {
   assert(Line(&copy_request, "pwd ;") == 2 && !state.last_status);
   assert(Line(&copy_request, "cd .. ; pwd") == 2 && !strcmp(Back(1), "/") && !*state.cwd);
   Run("cd /Folder");
-  assert(Line(&copy_request, "pwd 'a;b'") == 2 && !strcmp(Back(1), "Unexpected argument") && state.last_status == COMMAND_USAGE);
+  assert(Line(&copy_request, "pwd 'a;b'") == 2 && !*Back(1) && state.last_status == COMMAND_USAGE); // a localized row (empty here)
   const char* broken[] = {"pwd &&", "&& pwd", "pwd ;; pwd", "pwd && || pwd", " ; pwd", "pwd || "};
   for (unsigned i = 0; i < sizeof(broken) / sizeof(*broken); ++i) {
     state.last_status = 0; Save(0);
     assert(Line(&copy_request, broken[i]) == 2 && state.last_status == COMMAND_USAGE && !state.sequence[0]);
   }
-  assert(Line(&copy_request, "pwd & pwd") == 2 && !strcmp(Back(1), "Syntax: command [word]"));
+  assert(Line(&copy_request, "pwd & pwd") == 2 && !*Back(1) && state.last_status == COMMAND_USAGE);
   // A cancelled command ends its line.
   FieldSet(&state.input, "pwd ; pwd", 9); state.options = 0; Save(0);
   copy_request.command = TERMINAL_EXECUTE; ToolMain(&copy_request); CommandMain(&copy_request); Save(1);
