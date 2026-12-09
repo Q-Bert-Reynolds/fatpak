@@ -6,7 +6,7 @@ FatPak is an operating system for the Game Boy that runs on the EverDrive GB X7.
 - Write text with the on-screen keyboard or a PS/2 keyboard
 - Markdown is styled; C and RGBDS assembly are syntax highlighted
 - Assemble an `.asm` file into a `.gb` ROM on the Game Boy, and run it
-- A UNIX-style shell: `ls`, `cat`, `cp`, `mv`, `mkdir` and more, `build` and `asm` with `>` redirection, history and Tab completion
+- A UNIX-style shell: `ls`, `cat`, `cp`, `mv`, `mkdir` and more, `build`, `asm`, `cc` and the text commands with `>` redirection, history and Tab completion
 - Launch games with battery saves, RTC, save states and cheats compatible with the stock EverDrive OS
 - View binary files as hex, `.tiles`, `.tile` and `.2bpp` files as tiles, `.csv` files as a spreadsheet, Beisbol `.gbms` metasprite animations (played, stepped a frame at a time), Beisbol `.tilemap` images (with their `.asm`'s size, tiles and colours), and Beisbol `.gbmap` maps (assembled on the device, cached, scrolled like the game)
 - Themes (`/GBCSYS/THEMES/*.json`): light, dark, pink, high contrast, pastel, sepia, toybox and arcade, and an editor for every palette and each style's look
@@ -55,8 +55,9 @@ D-pad scrolls, B held runs, the header and footer say where you are, START opens
 **Shell.** SELECT (Tab) in the browser opens a command line in its folder; CLOSE in its menu goes back.
 `help` lists the commands: `cd`, `ls [-al]`, `stat`, `cat`/`more`, `head`, `hexdump`, `mkdir`, `rmdir`, `cp`,
 `mv`, `rm`, `touch`, `edit`, `open`, `run`, `find`, `grep`, `build [project.gbp]`, `asm source.asm [-o out.gb]`,
-`cc [-S] source.c [-o out]` (a ROM, or with `-S` the assembly), `history`, `modules` and `clear`. `build`, `asm`
-and `cc` accept `>`, `>>`, `2>` and `2>>`. Up/Down recall earlier
+`cc [-S] source.c [-o out]` (a ROM, or with `-S` the assembly), `history`, `modules` and `clear`. `build`, `asm`,
+`cc` and the commands that print text (`cat a.txt > b.txt` copies the bytes, `ls > list.txt`) accept `>`, `>>`,
+`2>` and `2>>`. Up/Down recall earlier
 commands (kept on the card), Tab completes commands and paths, and long output pauses a page at a time (A goes
 on, B stops). Page Up/Down scroll back through the session; on the pad, B + Up/Down scroll a row, and SELECT shows
 the on-screen keyboard, whose bottom row has Tab and the scroll arrows. Hold B (or press Escape or Ctrl+C) to stop

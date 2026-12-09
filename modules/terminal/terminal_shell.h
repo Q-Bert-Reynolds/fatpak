@@ -24,25 +24,26 @@ static unsigned char DocumentFile(void) {
 static unsigned char Execute(void) {
   char *command, *arg;
   unsigned char i, action;
-  if (!(state.options & 128)) {
-    Copy(Copy(line, ">"), state.input.text);
-    Print(line);
-  }
+  // Failures below are usage errors unless marked; a returned action's module
+  // reports its own result.
+  state.last_status = COMMAND_USAGE;
+  // TERMTOOL's shell page validates and runs a redirected command (it was echoed).
+  if (state.options & 128) return TERMINAL_BUILD;
+  Copy(Copy(line, ">"), state.input.text);
+  Print(line);
   if (!Parse(&command, &arg)) { Print("Syntax: command [word]"); return 0; }
-  if (!*command) return 0;
+  if (!*command) { state.last_status = 0; return 0; }
   action = Command(command);
-  if (action == TERMINAL_BUILD) {
-    if (c->terminal & TERMINAL_COMMANDS_HOST) return action;
-    ModString(line, S_TERMINAL_WRITE_HOST); Print(line); return 0;
+  if (action == TERMINAL_BUILD || action == COMMAND_HELP) {
+    if (c->terminal & TERMINAL_COMMANDS_HOST) return TERMINAL_BUILD;
+    goto unavailable;
   }
   if (action >= TERMINAL_OPEN && action <= TERMINAL_GREP) {
     if (c->terminal & TERMINAL_TOOLS_HOST) return action;
-    ModString(line, S_TERMINAL_WRITE_HOST); Print(line); return 0;
+    goto unavailable;
   }
   if (action >= TERMINAL_COPY && action <= TERMINAL_TOUCH) {
-    if (!(c->terminal & (action == TERMINAL_COPY ? TERMINAL_COPY_HOST : TERMINAL_FILES_HOST))) {
-      ModString(line, S_TERMINAL_WRITE_HOST); Print(line); return 0;
-    }
+    if (!(c->terminal & (action == TERMINAL_COPY ? TERMINAL_COPY_HOST : TERMINAL_FILES_HOST))) goto unavailable;
     if (!arg || !*arg || (action <= TERMINAL_MOVE && (!second_argument || !*second_argument))) {
       ModString(line, S_TERMINAL_PATH_REQUIRED); Print(line); return 0;
     }
@@ -51,6 +52,7 @@ static unsigned char Execute(void) {
     i = Spelled(path, action == TERMINAL_TOUCH ? 1 : 2);
     if (!i) goto file_path_error;
     if (i == 1 && c->entry->dir && action != TERMINAL_MOVE) {
+      state.last_status = COMMAND_FAILURE;
       ModString(line, action == TERMINAL_COPY ? S_TERMINAL_COPY_DIRECTORY :
         action == TERMINAL_TOUCH ? S_TERMINAL_TOUCH_DIRECTORY : S_TERMINAL_REMOVE_DIRECTORY);
       Print(line); return 0;
@@ -65,6 +67,7 @@ static unsigned char Execute(void) {
     if (!Resolve(second_argument) || !*path) goto file_path_error;
     if (action == TERMINAL_MOVE && DocumentFile()) goto file_busy;
     if (action == TERMINAL_MOVE && Contains(shell_request->destination, path)) {
+      state.last_status = COMMAND_FAILURE;
       ModString(line, S_TERMINAL_MOVE_INSIDE); Print(line); return 0;
     }
     if (!Spelled(path, 1)) goto file_path_error;
@@ -72,14 +75,17 @@ static unsigned char Execute(void) {
     Copy(shell_request->destination, path);
     return action;
 file_busy:
+    state.last_status = COMMAND_FAILURE;
     ModString(line, S_TERMINAL_FILE_BUSY); Print(line); return 0;
 file_path_error:
+    state.last_status = COMMAND_FAILURE;
     ModString(line, S_TERMINAL_WRITE_PATH); Print(line); return 0;
   }
   if (action == TERMINAL_MKDIR || action == TERMINAL_RMDIR) {
-    if (!(c->terminal & TERMINAL_WRITES)) { ModString(line, S_TERMINAL_WRITE_HOST); Print(line); return 0; }
+    if (!(c->terminal & TERMINAL_WRITES)) goto unavailable;
     if (!arg || !*arg) { ModString(line, S_TERMINAL_PATH_REQUIRED); Print(line); return 0; }
     if (!Resolve(arg)) { Print("Invalid/long path"); return 0; }
+    state.last_status = COMMAND_FAILURE;
     if (action == TERMINAL_RMDIR && (!*path || Occupied(state.cwd) || Occupied(state.browser) || Occupied(document_dir))) {
       ModString(line, S_TERMINAL_DIRECTORY_BUSY); Print(line); return 0;
     }
@@ -100,39 +106,30 @@ file_path_error:
   if (action == COMMAND_CD) {
     if (!Resolve(arg ? (const char*)arg : "/")) { Print("Invalid/long path"); return 0; }
     Copy(c->path, path);
-    if (ModList(c->path, 0)) Print("Cannot read directory");
-    else Copy(state.cwd, path);
+    if (ModList(c->path, 0)) { state.last_status = COMMAND_FAILURE; Print("Cannot read directory"); }
+    else { state.last_status = 0; Copy(state.cwd, path); }
+    return 0;
+  }
+  if (!action) {
+    state.last_status = COMMAND_UNAVAILABLE;
+    Print("Unknown command. Try help.");
     return 0;
   }
   if (arg) { Print("Unexpected argument"); return 0; }
+  state.last_status = 0;
   if (action == COMMAND_PWD) Print(state.cwd[0] ? (const char*)state.cwd : "/");
   else if (action == COMMAND_CLEAR) {
     if (state.spool) { Flush(); state.cleared = state.total; }
     else state.count = state.next = 0;
   }
-  else if (action == COMMAND_HELP) {
-    Print("help pwd cd [dir]");
-    Print("ls [-al] [--] [dir]");
-    Print("stat cat more head hexdump");
-    Print("edit open run [--] path");
-    Print("find grep [--] [text]");
-    Print("build [project.gbp], asm");
-    Print("clear history modules");
-    Print("mkdir rmdir [--] dir");
-    Print("touch [--] file");
-    Print("cp mv [--] source destination");
-    ModString(line, S_TERMINAL_REMOVE_HELP); Print(line);
-    Print("Up/Down: history");
-    Print("PgUp/PgDn: scroll output");
-    Print("Select: keyboard");
-    Print("Start: menu > Close");
-  }
   else if (action == COMMAND_HISTORY) {
     return TERMINAL_HISTORY;
   }
   else if (action == TERMINAL_MODULES) return TERMINAL_MODULES;
-  else Print("Unknown command. Try help.");
   return 0;
+unavailable:
+  state.last_status = COMMAND_UNAVAILABLE;
+  ModString(line, S_TERMINAL_WRITE_HOST); Print(line); return 0;
 }
 
 

@@ -292,7 +292,10 @@ static void TerminalStorage(const char* image,const char* symbols,const char* da
     auto pad=[&](Gameboy_Keys k){core.KeyPressed(k);Frames(core,4);core.KeyReleased(k);Frames(core,100);};
     auto key=[&](u8 code){core.QueuePS2KeyboardScanCode(code);Frames(core,4);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(code);Frames(core,70);};
     auto extended=[&](u8 code){core.QueuePS2KeyboardScanCode(0xE0);core.QueuePS2KeyboardScanCode(code);Frames(core,4);core.QueuePS2KeyboardScanCode(0xE0);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(code);Frames(core,200);};
-    auto command=[&](const std::string& text){const u8 scans[]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};for(char ch:text)key(scans[ch-'a']);key(0x5A);Frames(core,300);Check(byte("_module_id")==24,"storage command resumes terminal");};
+    auto command=[&](const std::string& text){const u8 scans[]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};for(char ch:text)key(scans[ch-'a']);key(0x5A); // TERMTOOL (history), TERMCMD, then the prompt again
+        for(unsigned n=0;n<600 && byte("_module_id")==24;++n)Frames(core,1);
+        for(unsigned n=0;n<2400 && !(byte("_module_id")==24 && byte("_module_busy"));++n)Frames(core,1);Frames(core,60);
+        Check(byte("_module_id")==24,"storage command resumes terminal");};
     Frames(core,600);key(0x0D);for(unsigned wait=0;wait<2400 && !(byte("_module_id")==24 && byte("_module_busy") && row(0).find(">")==0);++wait)Frames(core,1);Frames(core,20);Check(byte("_module_id")==24,"storage terminal opens");
     for(unsigned i=0;i<32;++i)memory->Write(syms.at("stack_top")+i,0xA5);
     command("first");command("clear");Check(!has(">first"),"clear hides the current output");
@@ -634,6 +637,64 @@ static void TerminalAsm(const char* image,const char* symbols,const char* data,b
     fprintf(stderr,"%s standalone cc: passes from the card, includes, ROM, -S, errors, cancellation and ownership passed\n",color?"CGB":"DMG");
 }
 
+// Builtins with redirections, run by TERMTOOL's shell page: raw cat/head
+// bytes, ls/stat/hexdump/pwd/modules/history lines, append, stderr, refusals.
+// Gearboy mirrors new files but not renames: cp each result to read it.
+static void TerminalShell(const char* image,const char* symbols,const char* data,bool color) {
+    char folder[]="/tmp/fatpak-terminal-shell-XXXXXX";Check(mkdtemp(folder),"terminal shell SD");
+    std::string root(folder);mkdir((root+"/GBCSYS").c_str(),0700);InstallModules(root,data);
+    Write(root+"/GBCSYS/EDITOR.DAT",Read(data));mkdir((root+"/d").c_str(),0700);
+    auto put=[&](const std::string& path,const std::string& text){Write(root+path,std::vector<u8>(text.begin(),text.end()));};
+    auto text=[&](const std::string& path){auto b=Read(root+path);return std::string(b.begin(),b.end());};
+    const std::string bytes="hello\r\nworld\tx\n\x01\xff";
+    std::string lines;for(unsigned i=0;i<12;++i)lines+="l"+std::to_string(i)+(i==3?"\r\n":"\n");
+    put("/a.txt",bytes);put("/lines.txt",lines);put("/app.txt","old;");put("/d/x.txt","x");
+    GearboyCore core;core.Init();core.SetEverdriveFolder(folder);core.SetPS2KeyboardEnabled(true);
+    Check(core.LoadROM(image,!color),"terminal shell ROM");auto memory=core.GetMemory();auto syms=Symbols(symbols);
+    auto byte=[&](const char* name){return memory->Read(syms.at(name));};
+    auto row=[&](unsigned n){std::string t;for(unsigned i=0;i<40;++i){unsigned ch=memory->Read(syms.at("tile_buffer")+n*40+i);if(!ch)break;t+=char(ch);}while(!t.empty()&&t.back()==' ')t.pop_back();return t;};
+    auto has=[&](const std::string& t){for(unsigned r=0;r<16;++r)if(row(r)==t)return true;return false;};
+    auto key=[&](u8 code){core.QueuePS2KeyboardScanCode(code);Frames(core,4);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(code);Frames(core,50);};
+    auto command=[&](const std::string& t){
+        Check(t.size()<=40,"shell command fits input");
+        const u8 scans[]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};
+        for(char ch:t) {
+            if(ch=='>'){core.QueuePS2KeyboardScanCode(0x12);Frames(core,4);key(0x49);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(0x12);Frames(core,4);}
+            else key(ch==' '?0x29:ch=='/'?0x4A:ch=='.'?0x49:ch=='-'?0x4E:ch=='2'?0x1E:ch=='1'?0x16:scans[ch-'a']);
+        }
+        key(0x5A);Frames(core,400);
+        for(unsigned n=0;n<300 && !(byte("_module_id")==24 && byte("_module_busy"));++n)Frames(core,60);
+        Frames(core,150);
+        if(byte("_module_id")!=24){fprintf(stderr,"shell command %s module %u\n",t.c_str(),byte("_module_id"));for(unsigned r=0;r<20;++r)fprintf(stderr,"%u|%s\n",r,row(r).c_str());}
+        Check(byte("_module_id")==24,"shell command returns to terminal");
+    };
+    auto result=[&](const std::string& name){command("clear");command("cp "+name+" v"+name);return text("/v"+name);};
+    Frames(core,600);
+    key(0x0D);for(unsigned wait=0;wait<2400 && !(byte("_module_id")==24 && byte("_module_busy") && row(0).find(">")==0);++wait)Frames(core,1);Frames(core,20);
+    Check(byte("_module_id")==24,"shell terminal opens");
+    for(unsigned i=0;i<32;++i)memory->Write(syms.at("stack_top")+i,0xA5);
+    command("cat a.txt > out");Check(!has("hello"),"redirected cat leaves the console");
+    Check(result("out")==bytes,"cat > copies raw bytes (CRLF, tab, control, high)");
+    command("cat a.txt >> app.txt");Check(result("app.txt")=="old;"+bytes,"cat >> appends");
+    command("head lines.txt > h");std::string ten;for(unsigned i=0;i<10;++i)ten+="l"+std::to_string(i)+(i==3?"\r\n":"\n");
+    Check(result("h")==ten,"head > keeps ten raw lines");
+    command("hexdump a.txt > x");Check(result("x").find("00000000  68 65 6C 6C  hell\n00000004  6F 0D 0A 77  o..w\n")==0,"hexdump > writes its rows");
+    command("ls d > l");Check(result("l")=="x.txt\n","ls > lists names, one per line");
+    command("ls -l d > l2");Check(result("l2").find("- 1 ")==0 && result("l2").find(" x.txt\n")!=std::string::npos,"ls -l > puts metadata and name on one line");
+    command("pwd > p");Check(result("p")=="/\n","pwd >");
+    command("stat a.txt > s");Check(result("s").find("File\nBytes: 17\nModified: ")==0,"stat > writes metadata, not the info screen");
+    command("cat missing 2> e");Check(result("e")=="Cannot open path\n","2> captures errors");
+    command("cat missing > m");Check(has("Cannot open path") && result("m").empty(),"stdout redirection leaves errors on the console");
+    command("modules > mods");Check(result("mods").find("28 TERMTOOL.MOD\n")!=std::string::npos,"modules >");
+    command("history > hist");Check(result("hist").find("pwd > p\n")!=std::string::npos,"history > keeps the original syntax");
+    command("clear");command("cd d > z");Check(has("This command can't redirect"),"builtins without text refuse redirection");
+    command("cat a.txt > a.txt");Check(has("Invalid/busy output path") && text("/a.txt")==bytes,"input can't be the output");
+    command("clear");command("help");Check(has("Left/Right: move cursor") && has("rm [--] file: permanent delete") && has("> file, >> append, 2> errors"),"help prints localized rows");
+    command("clear");command("ls d");Check(has("x.txt") && byte("_module_id")==24,"plain ls still runs TERMREAD");
+    for(unsigned i=0;i<32;++i)Check(memory->Read(syms.at("stack_top")+i)==0xA5,"shell builtins stay within the host stack");
+    fprintf(stderr,"%s terminal builtin redirection passed\n",color?"CGB":"DMG");
+}
+
 static void TerminalTools(const char* image,const char* symbols,const char* data,bool color) {
     char folder[]="/tmp/fatpak-terminal-tools-XXXXXX";Check(mkdtemp(folder),"terminal tools SD");
     std::string root(folder);mkdir((root+"/GBCSYS").c_str(),0700);InstallModules(root,data);
@@ -696,7 +757,9 @@ static void TerminalTools(const char* image,const char* symbols,const char* data
     key(0x5A);Check(byte("_selecting") && abs(int(word("_cursor"))-int(word("_anchor")))==6,"grep selects a match in the current document");cancelPanel();
     stack("editor Find return stack");
     Check(byte("_module_busy")==0 && byte("_modified") && word("tb_len")==plain.size()+1,"grep returns to editor without discarding edits");
-    browse();command("cd folder");command("find needle");Check(byte("_module_id")==20,"find opens browser search in the terminal cwd");
+    browse();command("cd folder");command("find needle");
+    for(unsigned n=0;n<2400 && !(byte("_module_id")==20 && has(" needle.txt"));++n)Frames(core,1);
+    Check(byte("_module_id")==20,"find opens browser search in the terminal cwd");
     stack("browser search stack");
     Check(has(" needle.txt") && !has(" other.txt"),"find prefills and filters the browser search");key(0x5A);Frames(core,180);
     stack("browser search return stack");
@@ -884,8 +947,14 @@ static void TerminalRead(const char* image,const char* symbols,const char* data,
         const unsigned char scans[]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,
             0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};
         for(char ch:text)key(ch==' '?0x29:ch=='/'?0x4A:ch=='.'?0x49:ch=='-'?0x4E:scans[ch-'a']);
-        key(0x5A);Frames(core,540);
-        if(byte("_module_id")==3){for(unsigned r=0;r<16;++r)infoRows.push_back(row(r));key(0x66);Frames(core,180);}
+        key(0x5A);Frames(core,240);
+        for(unsigned i=0;i<300 && byte("_module_id")!=24;++i) {
+            if(byte("_module_id")==3){ // FILEINFO is current while it loads: wait for its screen
+                for(unsigned n=0;n<1200 && row(0).find(">")==0;++n)Frames(core,1);Frames(core,20);
+                for(unsigned r=0;r<16;++r)infoRows.push_back(row(r));key(0x66);}
+            else Frames(core,60);
+        }
+        for(unsigned n=0;n<2400 && !byte("_module_busy");++n)Frames(core,1);Frames(core,60);
     };
     Frames(core,600);
     unsigned plain=0;while(plain<16 && row(plain)!=" plain.txt")++plain;Check(plain<16,"plain fixture listed");
@@ -2589,6 +2658,7 @@ int main(int argc,char** argv) {
         else if(!strcmp(only,"terminal_complete")){TerminalComplete(argv[1],argv[2],argv[3],false);TerminalComplete(argv[1],argv[2],argv[3],true);}
         else if(!strcmp(only,"terminal_files")){TerminalFiles(argv[1],argv[2],argv[3],false);TerminalFiles(argv[1],argv[2],argv[3],true);}
         else if(!strcmp(only,"terminal_copy")){TerminalCopy(argv[1],argv[2],argv[3],false);TerminalCopy(argv[1],argv[2],argv[3],true);}
+        else if(!strcmp(only,"terminal_shell")){TerminalShell(argv[1],argv[2],argv[3],false);TerminalShell(argv[1],argv[2],argv[3],true);}
         else if(!strcmp(only,"terminal_read")){TerminalRead(argv[1],argv[2],argv[3],false);TerminalRead(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"terminal")){UI(argv[1],argv[2],argv[3],false);UI(argv[1],argv[2],argv[3],true);GameProperties(argv[1],argv[2],argv[3],false);GameProperties(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"csv")){CsvView(argv[1],argv[2],argv[3],false);CsvView(argv[1],argv[2],argv[3],true);}
@@ -2606,6 +2676,7 @@ int main(int argc,char** argv) {
     TerminalFiles(argv[1],argv[2],argv[3],false);TerminalFiles(argv[1],argv[2],argv[3],true);
     TerminalCopy(argv[1],argv[2],argv[3],false);TerminalCopy(argv[1],argv[2],argv[3],true);
     TerminalRead(argv[1],argv[2],argv[3],false);TerminalRead(argv[1],argv[2],argv[3],true);
+    TerminalShell(argv[1],argv[2],argv[3],false);TerminalShell(argv[1],argv[2],argv[3],true);
     Operations(argv[1],argv[2]);UI(argv[1],argv[2],argv[3],false);UI(argv[1],argv[2],argv[3],true);
     GameProperties(argv[1],argv[2],argv[3],false);GameProperties(argv[1],argv[2],argv[3],true);
     RenameEdges(argv[1],argv[2],argv[3],false);RenameEdges(argv[1],argv[2],argv[3],true);

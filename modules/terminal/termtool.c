@@ -1,5 +1,6 @@
 // Prepare existing browser/editor actions. Return before the host invokes any
 // viewer, application, info or search module. No editor document is loaded here.
+#define TERMINAL_STATE_OWNER
 #include "terminal_console.h"
 #include "terminal_path.h"
 #include "terminal_commands.h"
@@ -13,12 +14,36 @@ extern unsigned char TerminalRedirectStart(TerminalCommandContext* request, cons
 extern unsigned char TerminalRedirectFinish(TerminalCommandContext* request, const char* summary);
 extern unsigned char TerminalAsmStart(TerminalCommandContext* request, unsigned char cc);
 extern unsigned char TerminalAsmStep(TerminalCommandContext* request);
+extern unsigned char TerminalShell(TerminalCommandContext* request, unsigned char action, const char* input);
+// The shell page's stat: this page's lookup, which fills c->entry.
+unsigned char TerminalLookup(const char* name) { return Spelled(name, 2); }
 static unsigned char Prepare(TerminalCommandContext* request) {
   char *command, *arg;
   unsigned char action, i, slash = 0;
   if (!state.histories) return 0;
   Copy(state.input.text, state.history[state.histories - 1]);
-  if (!Parse(&command, &arg)) return 0; // TERMCMD already checked syntax.
+  i = Parse(&command, &arg);
+  state.last_status = COMMAND_USAGE; // the tool's handoff below reports success
+  // TERMCMD sends help and every redirected command here unchecked. Arguments
+  // are checked before the redirection's file is created; the shell page runs it.
+  if (request->command == TERMINAL_BUILD && (!i || Command(command) != TERMINAL_BUILD)) {
+    if (!i) { Print("Syntax: command [word]"); return 0; }
+    action = Command(command);
+    path[0] = 0;
+    if (action == TERMINAL_INFO || action == TERMINAL_CAT || action == TERMINAL_HEAD || action == TERMINAL_HEX) {
+      if (!arg) { ModString(line, S_TERMINAL_PATH_REQUIRED); Print(line); return 0; }
+    }
+    else if (action == TERMINAL_LIST) { if (!arg) arg = (char*)"."; }
+    else if (action != COMMAND_HELP && action != COMMAND_PWD && action != COMMAND_HISTORY && action != TERMINAL_MODULES) {
+      if (action) { ModString(line, S_TERMINAL_REDIRECT_UNSUPPORTED); Print(line); }
+      else { Print("Unknown command. Try help."); state.last_status = COMMAND_UNAVAILABLE; }
+      return 0;
+    }
+    else if (arg) { Print("Unexpected argument"); return 0; }
+    if (arg && !Resolve(arg)) { Print("Invalid/long path"); return 0; }
+    Save(0); action = TerminalShell(request, action, path); Save(1); return action;
+  }
+  if (!i) return 0; // TERMCMD already checked syntax.
   i = Equal(command, "cc");
   if (i || Equal(command, "asm")) {
     // Only BuildRequest's full record has room for the invocation AsmInit writes.
@@ -36,11 +61,13 @@ static unsigned char Prepare(TerminalCommandContext* request) {
     }
     Copy(c->path, state.browser);
     c->length = Length(c->path);
+    state.last_status = 0;
     return BROWSE_GREP;
   }
   if (action == TERMINAL_EDIT && !arg) {
     Copy(c->path, state.browser);
     c->length = Length(c->path);
+    state.last_status = 0;
     return BROWSE_EDITOR;
   }
   if (action == TERMINAL_FIND) {
@@ -52,13 +79,14 @@ static unsigned char Prepare(TerminalCommandContext* request) {
     c->find[0] = 0;
     Window(SORT_META);
     Copy((char*)WINDOW + FILTER_TEXT, arg ? (const char*)arg : "");
+    state.last_status = 0;
     return BROWSE_TERMINAL;
   }
   if (action == TERMINAL_BUILD && !arg) arg = (char*)"project.gbp";
   if (!arg || !*arg) { ModString(line, S_TERMINAL_PATH_REQUIRED); Print(line); return 0; }
   if (!Resolve(arg)) { Print("Invalid/long path"); return 0; }
   if (*path) {
-    if (!Spelled(path, 2)) { ModString(line, S_TERMINAL_FILE_ERROR); Print(line); return 0; }
+    if (!Spelled(path, 2)) { ModString(line, S_TERMINAL_FILE_ERROR); goto failed; }
   }
   else {
     unsigned char* p = (unsigned char*)c->entry;
@@ -71,11 +99,11 @@ static unsigned char Prepare(TerminalCommandContext* request) {
     for (i = 0; path[i]; ++i) if (path[i] == '.') dot = path + i;
     if (!dot || PathFold(dot[1]) != 'G' || PathFold(dot[2]) != 'B' ||
         dot[3] && (PathFold(dot[3]) != 'C' || dot[4])) {
-      ModString(line, S_TERMINAL_TOOL_APPLICATION); Print(line); return 0;
+      ModString(line, S_TERMINAL_TOOL_APPLICATION); goto failed;
     }
   }
   if (c->entry->dir && action != TERMINAL_OPEN && action != TERMINAL_INFO) {
-    ModString(line, S_TERMINAL_TOOL_DIRECTORY); Print(line); return 0;
+    ModString(line, S_TERMINAL_TOOL_DIRECTORY); goto failed;
   }
   if (action == TERMINAL_BUILD) {
     ModuleCommand* cmd = &request->invocation;
@@ -114,6 +142,7 @@ static unsigned char Prepare(TerminalCommandContext* request) {
     Copy(c->path, path);
     return TERMINAL_BUILD;
   }
+  state.last_status = 0;
   Copy(c->path, path);
   if (c->entry->dir && action == TERMINAL_OPEN) {
     c->length = Length(c->path);
@@ -129,6 +158,10 @@ static unsigned char Prepare(TerminalCommandContext* request) {
   c->view = action == TERMINAL_EDIT ? VIEW_TEXT : VIEW_AUTO;
   c->terminal |= TERMINAL_RETURN | TERMINAL_RESUME;
   return action == TERMINAL_INFO ? BROWSE_INFO : BROWSE_OPEN;
+failed:
+  state.last_status = COMMAND_FAILURE;
+  Print(line);
+  return 0;
 }
 
 extern unsigned char TerminalOutput(TerminalCommandContext* request);

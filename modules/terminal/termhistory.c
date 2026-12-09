@@ -12,7 +12,6 @@
 #define Save history_Save
 #define Segment history_Segment
 #define Print history_Print
-#define state history_state
 #define c history_c
 #define path history_path
 #define line history_line
@@ -28,6 +27,7 @@
 // History is a separate phase of TERMTOOL; only PSRAM state crosses pages.
 #define TERMINAL_HISTORY_WRITER
 #define TERMINAL_HISTORY_READER
+#define TERMINAL_STATE_SHARED
 #include "terminal_console.h"
 #include "terminal_history.h"
 unsigned char TerminalAsmParse(TerminalCommandContext* request);
@@ -42,8 +42,10 @@ unsigned char TerminalHistory(TerminalCommandContext* request) {
     state.recalled = state.history_count;
   }
   else if (request->command == TERMINAL_HISTORY) {
+    state.last_status = 0;
     for (index = 0; index < state.history_count; ++index)
-      if (!HistoryRead(index, line) || !Print(line)) break;
+      if (!HistoryRead(index, line)) { state.last_status = COMMAND_IO; break; }
+      else Print(line);
   }
   else if (request->command >= TERMINAL_HISTORY_INIT && request->command <= TERMINAL_HISTORY_DOWN) {
     if (request->command == TERMINAL_HISTORY_INIT) {

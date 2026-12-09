@@ -4,8 +4,8 @@
 // PutStr(dest, id) and Str(id) (src/strings.asm), ModString in modules; S_PART(id, n) is the
 // text after its nth {}, up to the next
 #define S_PART(id, n) ((id) | ((n) << 12))
-#define STR_COUNT 370
-#define STR_HASH 0x295Au
+#define STR_COUNT 372
+#define STR_HASH 0xCB5Au
 #define LANGUAGES 2
 #define LANG_CODES "ENES" // 2 characters each: /GBCSYS/LANG/<code>.DAT
 #define S_MENU_FILE 0 // FILE
@@ -378,4 +378,6 @@
 #define S_TERMINAL_TOOL_APPLICATION 367 // Use a .gb or .gbc application
 #define S_TERMINAL_HELP_TOOLS 368 // edit open run find grep build asm cc
 #define S_TERMINAL_STORAGE_ERROR 369 // Terminal storage error
+#define S_TERMINAL_HELP_REDIRECT 370 // > file, >> append, 2> errors
+#define S_TERMINAL_REDIRECT_UNSUPPORTED 371 // This command can't redirect
 #endif

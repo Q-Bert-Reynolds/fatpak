@@ -11,13 +11,19 @@ static unsigned char Message(unsigned int id) {
   ModString(line, id);
   return Print(line);
 }
+// The command's result; a cancelled page overrides it.
+static unsigned char status;
+static void Fail(unsigned int id, unsigned char code) {
+  status = code;
+  Message(id);
+}
 
 static void Listing(void) {
   unsigned char n, found = 0;
   char* end;
-  if (ModDirectory(FS_DIR_OPEN, c->path, c->entry)) { Message(S_TERMINAL_DIRECTORY_ERROR); return; }
+  if (ModDirectory(FS_DIR_OPEN, c->path, c->entry)) { Fail(S_TERMINAL_DIRECTORY_ERROR, COMMAND_FAILURE); return; }
   while (1) {
-    if (ModDirectory(state.options & TERMINAL_ALL ? FS_DIR_NEXT : FS_DIR_VISIBLE, 0, c->entry)) { Message(S_TERMINAL_ENTRY_ERROR); break; }
+    if (ModDirectory(state.options & TERMINAL_ALL ? FS_DIR_NEXT : FS_DIR_VISIBLE, 0, c->entry)) { Fail(S_TERMINAL_ENTRY_ERROR, COMMAND_IO); break; }
     if (!c->entry->name[0]) { if (!found) Message(S_TERMINAL_EMPTY); break; }
     found = 1;
     // Narrow screens get a metadata row followed by the complete wrapped name.
@@ -87,7 +93,7 @@ static void Text(TerminalCommandContext* request) {
   unsigned char got, i, ch, n = 0, logical = 0, cr = 0, spaces, column = 0;
   while (pos < request->size && !cancelled) {
     got = ModRead(pos, chunk, sizeof(chunk));
-    if (!got) { Message(S_TERMINAL_READ_ERROR); return; }
+    if (!got) { Fail(S_TERMINAL_READ_ERROR, COMMAND_IO); return; }
     pos += got;
     for (i = 0; i < got; ++i) {
       ch = chunk[i];
@@ -128,7 +134,7 @@ static void Hex(TerminalCommandContext* request) {
   char* end;
   while (pos < request->size && !cancelled) {
     got = ModRead(pos, chunk, sizeof(chunk));
-    if (!got) { Message(S_TERMINAL_READ_ERROR); return; }
+    if (!got) { Fail(S_TERMINAL_READ_ERROR, COMMAND_IO); return; }
     for (at = 0; at < got; at += n) {
       n = got - at < 4 ? got - at : 4;
       end = HexOffset(line, pos + at); *end++ = ' '; *end++ = ' ';
@@ -166,10 +172,10 @@ static void Modules(void) {
   unsigned char i, found = 0;
   char* end;
   Copy(c->path, "/GBCSYS/MODULES");
-  if (ModList(c->path, 0)) { Message(S_TERMINAL_DIRECTORY_ERROR); return; }
+  if (ModList(c->path, 0)) { Fail(S_TERMINAL_DIRECTORY_ERROR, COMMAND_FAILURE); return; }
   total = c->counts[0];
   for (at = 0; at < total; ++at) {
-    if (ModEntry(at, c->entry)) { Message(S_TERMINAL_ENTRY_ERROR); return; }
+    if (ModEntry(at, c->entry)) { Fail(S_TERMINAL_ENTRY_ERROR, COMMAND_IO); return; }
     if (c->entry->dir) continue;
     for (i = 0; i < sizeof(module_catalog) / sizeof(module_catalog[0]); ++i) {
       if (!SameName(c->entry->name, module_catalog[i].name)) continue;
@@ -180,7 +186,7 @@ static void Modules(void) {
       break;
     }
   }
-  if (!found) Message(S_TERMINAL_NO_MODULES);
+  if (!found) Fail(S_TERMINAL_NO_MODULES, COMMAND_FAILURE);
 }
 
 unsigned char ModuleMain(TerminalCommandContext* request) {
@@ -190,12 +196,13 @@ unsigned char ModuleMain(TerminalCommandContext* request) {
   remaining = rows > LINES ? LINES : rows - 1;
   ModPanel(1 | PANEL_INLINE | PANEL_VIEW); // reading uses the background, without opening the OSK
   ModSelect(0xFF, 0, 0xFF);
-  if (request->error) Message(S_TERMINAL_FILE_ERROR);
+  if (request->error) Fail(S_TERMINAL_FILE_ERROR, COMMAND_FAILURE);
   else if (request->command == TERMINAL_LIST) Listing();
   else if (request->command == TERMINAL_MODULES) Modules();
   else if (request->command == TERMINAL_STAT) Stat();
   else if (request->command == TERMINAL_HEX) Hex(request);
   else Text(request);
+  state.last_status = cancelled ? COMMAND_CANCELLED : status;
   Save(0);
   ModCaret(0xFF, 0);
   ModPanel(0);

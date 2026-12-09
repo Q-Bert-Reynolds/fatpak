@@ -13,6 +13,7 @@ unsigned char ModuleMain(TerminalCommandContext* request) {
   // The host returns write results through a second invocation. Do not execute
   // the cleared input or add another history entry while reporting the result.
   if ((unsigned char)(request->command - TERMINAL_MKDIR) <= 5) {
+    state.last_status = request->error ? COMMAND_FAILURE : COMMAND_SUCCESS;
     if (request->error) {
       ModString(line, request->error == TERMINAL_NOT_DIRECTORY ? S_TERMINAL_NOT_DIRECTORY :
         request->error == 8 /* FR_EXIST */ ? S_NAME_EXISTS :

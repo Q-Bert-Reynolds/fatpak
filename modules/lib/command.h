@@ -8,6 +8,7 @@
 #define COMMAND_BUILD 1
 #define COMMAND_ASM 2
 #define COMMAND_CC 3
+#define COMMAND_SHELL 4 // a builtin run by TERMTOOL: help, or one with a redirection
 #define COMMAND_READY 0
 #define COMMAND_SERVICE 1
 #define COMMAND_DONE 2

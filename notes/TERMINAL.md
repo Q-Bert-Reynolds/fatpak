@@ -263,9 +263,10 @@ Filesystem names retain their bytes.
 Tool handoffs, session storage and basic file/folder CRUD are implemented.
 Build output redirection is implemented. `build` refuses a `.gb`/`.gbc` target
 and `build.log`, `build.cache` or `build.obj` in the project's folder: the build
-writes those after the sink opens, and installing the log would replace them. Redirection for the remaining commands,
-recursive copying, a standalone compiler adapter, scripts and Git remain
-future milestones. Command modules never invoke another module directly.
+writes those after the sink opens, and installing the log would replace them.
+Builtins that print text accept the same redirections, and every builtin sets
+a command result ([below](#builtin-results-and-redirection-implemented)).
+Recursive copying, scripts and Git remain future milestones. Command modules never invoke another module directly.
 
 The useful first target is a foreground shell, streaming file commands, command
 adapters for modules and a deliberately bounded Git-compatible implementation.
@@ -500,8 +501,8 @@ cancellation, not rollback. Once output writes have started, they finish normall
 The menu's build/run flow keeps its existing input behavior.
 Command status is 0 success, 1 tool failure, 2 usage error, 126 filesystem error,
 127 unavailable module, or 130 cancelled. Raw loader/filesystem errors have
-separate bytes. The project-build, standalone-assembler and compiler adapters populate these command results;
-legacy shell commands keep their existing reporting.
+separate bytes. The project-build, standalone-assembler and compiler adapters populate these command results,
+and so does every builtin (see below).
 
 Build diagnostics and paths borrow the existing host buffer's two halves between
 module calls. The build context temporarily uses the browser's idle file-clipboard
@@ -626,6 +627,51 @@ compile errors, pass order, cancellation and usage; `FATPAK_ONLY=terminal_asm`
 builds and runs a C program with an include on DMG/CGB, writes `-S` output,
 redirects a compile error and cancels between passes.
 
+### Builtin results and redirection (implemented)
+
+Every builtin leaves its result in the session's `last_status` (`TerminalState`):
+0 success, 1 failure (missing or busy path, refused write, filesystem
+operation failed), 2 usage (syntax, missing or extra argument, invalid path),
+126 I/O (read or entry error, sink write), 127 unknown command or a host
+without the service, 130 cancelled (B, Ctrl+C or Start while paging). Tool
+handoffs (`edit`, `open`, `run`, `stat`'s info screen, `find`, `grep`) report 0
+once launched. Nothing reads the result yet; `&&`, `||` and `$?` will.
+
+These builtins print text and accept `>`, `>>`, `1>`, `1>>`, `2>` and `2>>`:
+
+| Command | Redirected stdout |
+| --- | --- |
+| `cat`, `more` | The file's bytes, unchanged |
+| `head` | The bytes of the first ten lines (CR, LF or CRLF each) |
+| `hexdump` | The console's rows |
+| `ls [-al]` | One entry per line; `-l` puts size, date and name on one line |
+| `stat` | `File`/`Directory`, `Bytes:`, `Modified:` (not the info screen) |
+| `pwd`, `help`, `history`, `modules` | Their lines |
+
+The others (`cd`, `clear`, the file writes and the tool handoffs) refuse a
+redirection with a usage error. Syntax and argument errors are reported on the
+console before the destination is created; a command that then fails (`cat
+missing > out`) leaves an empty destination, as a shell does. With `2>` the
+error lines go to the file and stdout stays on the console, without paging.
+A redirected command can't be cancelled: a wide page can't poll input.
+
+TERMCMD hands a redirected command, and `help`, to TERMTOOL as
+`TERMINAL_BUILD`. Its first page checks the arguments and calls the shell page
+(`termshell.c`, TERMTOOL's fifth page, page 15), which runs the command with
+invocation ID `COMMAND_SHELL` (4). It opens the sink once through
+`TerminalRedirectOpen` and the input with its own `ModuleStream`, writes
+128-byte chunks, closes both, then reuses the build's replacement transaction
+(`TerminalRedirectFinish`, without a summary line). `ls` leaves out the
+replacement's own `~tHHHH.tmp`. The input path is the transaction's
+"manifest", so `cat a > a` is refused. TERMTOOL's pages share one
+`TerminalState` in their BSS (the first page defines it): five copies didn't
+fit the 3 KB of WRAMX.
+
+`bash tests/run_terminal_redirect.sh` covers each builtin's bytes, append,
+aliases, refusals and a short write; `bash tests/run_terminal.sh` and
+`run_terminal_read.sh` the results. `FATPAK_ONLY=terminal_shell bash
+tests/run_browser_menu.sh` checks them on DMG/CGB through FAT.
+
 ### Build file redirection (implemented)
 
 `build [project.gbp] > file` replaces stdout's destination; `>>` appends.
@@ -640,8 +686,8 @@ build ../project/project.gbp 2>> errors.txt
 build > 'build output.txt'
 ```
 
-`build` and `asm` currently produce command streams. Other commands still reject
-unquoted redirection operators before filesystem work; input redirection,
+`build`, `asm`, `cc` and the text builtins (next section) accept these
+redirections; the other builtins refuse one before filesystem work. Input redirection,
 combined stdout/stderr destinations and pipes are not implemented. Build stdout
 contains its success result; stderr contains bounded tool diagnostics and a
 failure/cancellation result. This does not capture every progress message or
@@ -950,8 +996,8 @@ cooperative cancellation before any irreversible publication step.
    separate build results and cancellation between module phases are implemented.
    Build stdout/stderr redirection, append and safe replacement writes are implemented.
    Standalone `asm` is implemented with saved-source input, explicit output,
-   result streams and cancellation. Next: recursive copying, a standalone compiler adapter and results for
-   the remaining commands. Existing editor/viewer,
+   result streams and cancellation; `cc` too. Every builtin sets a result, and
+   the text builtins redirect. Next: recursive copying. Existing editor/viewer,
    application, info and search adapters are implemented.
    Keep existing menu/module callers working.
 3. **Batch composition.** Redirection, short-circuit sequences, scripts, then

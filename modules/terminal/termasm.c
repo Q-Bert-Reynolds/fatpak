@@ -13,7 +13,6 @@
 #define Save asm_Save
 #define Segment asm_Segment
 #define Print asm_Print
-#define state asm_state
 #define c asm_c
 #define path asm_path
 #define line asm_line
@@ -28,6 +27,7 @@
 #define spelling_error asm_spelling_error
 #define CommandValid asm_CommandValid
 #endif
+#define TERMINAL_STATE_SHARED
 #include "terminal_console.h"
 #include "terminal_path.h"
 #ifndef HOST_TEST

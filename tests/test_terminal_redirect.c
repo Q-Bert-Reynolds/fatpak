@@ -1,3 +1,4 @@
+#include <stdlib.h>
 // The real redirection page against a byte-addressed filesystem and injected
 // failures. The mock rename refuses occupied destinations like FatFs.
 #define main TerminalBaseMain
@@ -8,7 +9,7 @@
 
 typedef struct { char name[128]; unsigned char bytes[2048]; unsigned int size; } RedirectDisk;
 static RedirectDisk disk[16];
-static int active_disk = -1, directory_cursor;
+static int open_handles, open_disk[4], directory_cursor;
 static unsigned char redirect_fail_op = 255, redirect_short;
 static unsigned int stream_opens, write_opens, host_steps, fail_steps;
 static const char* alias_name;
@@ -34,29 +35,41 @@ unsigned char ModDirectory(unsigned char mode,const char* name,void* entry) {
   else strcpy(e->name,disk[directory_cursor++].name+1);
   return 0;
 }
+// Several handles may be open at once (the shell page reads one file into
+// another); each keeps its disk index and position in its opaque bytes.
 unsigned char ModStream(unsigned char op,void* request) {
   static unsigned char scratch[512];
   if(op==STREAM_SCRATCH){*(ModuleStream**)request=(ModuleStream*)scratch;return 0;}
   ModuleStream* io=request;
-  if(op==redirect_fail_op){if(op==STREAM_CLOSE)active_disk=-1;return 1;}
+  unsigned int* at=(unsigned int*)(io->handle+2);
+  if(op==redirect_fail_op){if(op==STREAM_CLOSE)--open_handles;return 1;}
   if(op<=STREAM_REPLACE_OPEN) {
-    assert(active_disk<0);++stream_opens;
+    ++stream_opens;
     if(op!=STREAM_READ_OPEN)++write_opens;
     int n=Lookup(io->data);
     if(n<0 && alias_name && !strcmp(io->data,alias_name))n=alias_disk;
     if(n<0 && op==STREAM_READ_OPEN) return 4;
     if(n<0) n=Make(io->data,"");
-    active_disk=n;
+    for(int h=0;h<open_handles;++h) assert(open_disk[h]!=n); // FatFs refuses a file open twice
+    open_disk[open_handles++]=n;io->handle[0]=n;*at=0;
     if(op==STREAM_REPLACE_OPEN) disk[n].size=0;
     return 0;
   }
-  assert(active_disk>=0);
-  if(op==STREAM_CLOSE){active_disk=-1;return 0;}
+  assert(open_handles>0);
+  int n=io->handle[0];
+  if(op==STREAM_CLOSE){
+    int h=0;while(open_disk[h]!=n)++h;open_disk[h]=open_disk[--open_handles];return 0;
+  }
+  if(op==STREAM_SEEK){*at=io->position;return 0;}
+  if(op==STREAM_READ){
+    unsigned k=*at<disk[n].size?disk[n].size-*at:0;if(k>io->count)k=io->count;
+    memcpy((char*)io->data,disk[n].bytes+*at,k);*at+=k;io->done=k;return 0;
+  }
   assert(op==STREAM_WRITE);
-  unsigned n=redirect_short?io->count/2:io->count;
-  assert(disk[active_disk].size+n<=sizeof(disk[0].bytes));
-  memcpy(disk[active_disk].bytes+disk[active_disk].size,io->data,n);
-  disk[active_disk].size+=n;io->done=n;return 0;
+  unsigned k=redirect_short?io->count/2:io->count;
+  assert(disk[n].size+k<=sizeof(disk[0].bytes));
+  memcpy(disk[n].bytes+disk[n].size,io->data,k);
+  disk[n].size+=k;io->done=k;return 0;
 }
 static BrowseContext browser;
 static FileEntry entry;
@@ -70,7 +83,7 @@ static void Reset(void) {
   ModuleCommand* cmd=&request.invocation;
   cmd->version=COMMAND_VERSION;cmd->size=COMMAND_SIZE;cmd->id=COMMAND_BUILD;cmd->phase=COMMAND_DONE;
   cmd->output=cmd->diagnostic=COMMAND_CONSOLE;cmd->invocation[0]=7;
-  active_disk=-1;redirect_fail_op=255;redirect_short=0;stream_opens=write_opens=host_steps=fail_steps=0;alias_name=0;
+  open_handles=0;redirect_fail_op=255;redirect_short=0;stream_opens=write_opens=host_steps=fail_steps=0;alias_name=0;
   Make("/project.gbp","manifest");Save(0);
 }
 static void ParseRedirect(const char* command) {
@@ -102,7 +115,7 @@ static unsigned char Host(void) {
 static void Finish(const char* summary) {
   unsigned char action=TerminalRedirectFinish(&request,summary);
   for(unsigned n=0;action;++n){assert(n<6);assert(action==TERMINAL_COMMAND_FILE);action=Host();}
-  assert(active_disk<0);
+  assert(!open_handles);
 }
 static void Chunk(unsigned int count) {
   ModuleCommandOutput* o=&request.output;
@@ -112,11 +125,22 @@ static void Chunk(unsigned int count) {
   Window(SORT_META);for(unsigned i=0;i<count && i<256;++i)WINDOW[256+i]='a'+i%26;
   TerminalRedirectOutput(&request);
 }
+// A builtin as TERMCMD hands it over (TERMINAL_BUILD), then the host's renames.
+static unsigned char Shell(const char* command) {
+  request.command=TERMINAL_BUILD;
+  ParseRedirect(command);
+  Save(1);Copy(state.history[0],state.input.text);state.histories=1;Save(0);
+  unsigned char action=ToolMain(&request);
+  for(unsigned n=0;action;++n){assert(n<6);assert(action==TERMINAL_COMMAND_FILE);action=Host();}
+  assert(!open_handles);Save(1);
+  if(getenv("SHELL_DEBUG")){fprintf(stderr,"%s -> %u stage %u err %u\n",command,state.last_status,redirect.stage,redirect.error);for(unsigned long r=0;r<state.total&&r<16;++r)fprintf(stderr,"  [%s]\n",Slot(r));}
+  return state.last_status;
+}
 #ifndef TERMINAL_ASM_TEST
 int main(void) {
-  const char* valid[]={"build > out"," build 1>>'out file'","build 2> out","build 2>>out","build > \"out file\"","build > out\\ file"};
+  const char* valid[]={"build > out"," build 1>>'out file'","build 2> out","build 2>>out","build > \"out file\"","build > out\\ file","cat > out","ls>out"};
   for(unsigned i=0;i<sizeof(valid)/sizeof(*valid);++i){Reset();ParseRedirect(valid[i]);assert(redirect.mode);assert(!write_opens);assert(!strcmp(state.history[0],valid[i]));assert(state.options==128);}
-  const char* invalid[]={"build >","build > ''","build > out extra","build > out > other","build > 'out","build > out\\","build > out | cat","build > out;pwd","cat > out","build 'a>b'","build a\\>b","pwd",""};
+  const char* invalid[]={"build >","build > ''","build > out extra","build > out > other","build > 'out","build > out\\","build > out | cat","build > out;pwd","build 'a>b'","build a\\>b","pwd",""};
   for(unsigned i=0;i<sizeof(invalid)/sizeof(*invalid);++i){Reset();ParseRedirect(invalid[i]);assert(!redirect.mode);assert(!strcmp(state.input.text,invalid[i]));assert(!write_opens);}
   Reset();ParseRedirect("build > out");browser.terminal=TERMINAL_COMMANDS_HOST;unsigned long echoed=state.total;assert(Execute()==TERMINAL_BUILD && state.total==echoed);
   Reset();Make("/out","old");Start("build > out");Contents("/out","old");Finish("build: OK\n");Contents("/out","build: OK\n");assert(host_steps==3);
@@ -148,10 +172,31 @@ int main(void) {
   Reset();Make("/out","old");ParseRedirect("build > out");redirect_fail_op=STREAM_CLOSE;assert(!TerminalRedirectStart(&request,"/project.gbp",0));redirect_fail_op=255;Finish("");Contents("/out","old");assert(Lookup("/~t0007.tmp")<0);
   Reset();request.invocation.id=COMMAND_ASM;ParseRedirect("asm main.asm > out");assert(redirect.mode);assert(!TerminalRedirectStart(&request,"/main.asm","/out"));assert(!write_opens);
   Reset();request.invocation.id=COMMAND_CC;ParseRedirect("cc -S main.c 2> out");assert(redirect.mode);
-  Reset();ParseRedirect("ccx main.c > out");assert(!redirect.mode);
+  Reset();ParseRedirect("ccx main.c > out");assert(redirect.mode); // the shell page refuses it
   Reset();request.invocation.id=COMMAND_ASM;ParseRedirect("asm main.asm > out");assert(!TerminalRedirectStart(&request,"/main.asm","/~t0007.tmp"));assert(!write_opens);
   Reset();request.invocation.id=COMMAND_ASM;ParseRedirect("asm main.asm 2> out");assert(TerminalRedirectStart(&request,"/main.asm","/main.gb"));Chunk(12);assert(!request.error);Finish("asm: failed\n");assert(disk[Lookup("/out")].size==24);
   Reset();Start("build > out");Finish("");ParseRedirect("pwd");assert(!redirect.mode);
+  // Builtins: raw bytes, replacement and append, errors on either stream.
+  Reset();Make("/a.txt","hello\r\nworld\tx\n");assert(!Shell("cat a.txt > out"));Contents("/out","hello\r\nworld\tx\n");assert(Lookup("/~t0001.tmp")<0);
+  Reset();Make("/a.txt","new");Make("/out","old;");assert(!Shell("more a.txt >> out"));Contents("/out","old;new");
+  Reset();Make("/a.txt","1\n2\r\n3\r4\n5\n6\n7\n8\n9\n10\r\n11\n12\n");assert(!Shell("head a.txt > out"));Contents("/out","1\n2\r\n3\r4\n5\n6\n7\n8\n9\n10\r\n");
+  Reset();Make("/a.txt","hello");assert(!Shell("hexdump a.txt > out"));Contents("/out","00000000  68 65 6C 6C  hell\n00000004  6F           o\n");
+  Reset();Make("/a.txt","hello");unsigned long rows=state.total;assert(!Shell("cat a.txt 2> err"));Contents("/err","");assert(state.total==rows+2 && !strcmp(Slot(rows+1),"hello")); // echo, then the text
+  Reset();assert(Shell("cat missing > out")==COMMAND_FAILURE);Contents("/out","");
+  Reset();assert(Shell("cat missing 2>> err")==COMMAND_FAILURE);Contents("/err","\n"); // ModString is empty here
+  Reset();Make("/a.txt","x");assert(Shell("cat a.txt > a.txt")==COMMAND_USAGE);Contents("/a.txt","x");
+  Reset();Make("/b.txt","xy");assert(!Shell("ls > list"));Contents("/list","project.gbp\nb.txt\n");
+  Reset();Make("/b.txt","xy");assert(!Shell("ls -l >> list"));Contents("/list","- 8 project.gbp\n- 2 b.txt\n- 0 list\n");
+  Reset();assert(!Shell("pwd 1> p"));Contents("/p","/\n");
+  Reset();Make("/b.txt","xy");assert(!Shell("stat b.txt > s"));Contents("/s","\n2\n");
+  Reset();assert(!Shell("history > h"));Contents("/h","");
+  Reset();assert(Shell("cd > x")==COMMAND_USAGE && Lookup("/x")<0 && !write_opens);
+  Reset();assert(Shell("ccx > x")==COMMAND_UNAVAILABLE && Lookup("/x")<0);
+  Reset();assert(Shell("cat > x")==COMMAND_USAGE && Lookup("/x")<0);
+  Reset();assert(Shell("pwd extra > x")==COMMAND_USAGE && Lookup("/x")<0);
+  Reset();Make("/a.txt","hello");Make("/out","old");redirect_short=1;assert(Shell("cat a.txt > out")==COMMAND_IO);redirect_short=0;Contents("/out","old");assert(Lookup("/~t0001.tmp")<0);
+  Reset();rows=state.total;assert(!Shell("help"));assert(state.total==rows+14); // TERMCMD echoed it
+  puts("Terminal builtins: cat/more/head/hexdump/ls/stat/pwd/history redirection, append, aliases, refusals and write failures passed");
   puts("Terminal redirection: syntax, chunks, append, replacement, I/O failures, rollback and recovery passed");
 }
 #endif

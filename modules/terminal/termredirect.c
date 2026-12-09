@@ -12,7 +12,6 @@
 #define Save redirect_Save
 #define Segment redirect_Segment
 #define Print redirect_Print
-#define state redirect_state
 #define c redirect_c
 #define path redirect_path
 #define line redirect_line
@@ -27,6 +26,7 @@
 #define spelling_error redirect_spelling_error
 #define CommandValid redirect_CommandValid
 #endif
+#define TERMINAL_STATE_SHARED
 #include "terminal_console.h"
 #include "terminal_path.h"
 #ifndef HOST_TEST
@@ -59,14 +59,7 @@ unsigned char TerminalRedirectParse(TerminalCommandContext* request) {
   Save(1);
   redirect.mode = redirect.stage = redirect.error = 0;
   RedirectSave(0);
-  // Other builtins still reject operators, without performing filesystem I/O.
-  while (state.input.text[i] == ' ' || state.input.text[i] == '\t') ++i;
-  if (state.input.text[i] == 'a' && state.input.text[i+1] == 's' && state.input.text[i+2] == 'm') i += 3;
-  else if (state.input.text[i] == 'c' && state.input.text[i+1] == 'c') i += 2;
-  else if (state.input.text[i] == 'b' && state.input.text[i+1] == 'u' &&
-      state.input.text[i+2] == 'i' && state.input.text[i+3] == 'l' && state.input.text[i+4] == 'd') i += 5;
-  else return 0;
-  if (state.input.text[i] && state.input.text[i] != ' ' && state.input.text[i] != '\t' && state.input.text[i] != '>') return 0;
+  // Any command: TERMTOOL's shell page refuses the builtins without streams.
   for (; (ch = state.input.text[i]); ++i) {
     if (ch == '\\' && quote != '\'') { if (state.input.text[i + 1]) ++i; continue; }
     if (ch == '\'' || ch == '"') {
@@ -199,7 +192,7 @@ failed:
   RedirectSave(0); Save(0); return 0;
 }
 static unsigned char RedirectBound(TerminalCommandContext* request) {
-  return CommandValid(&request->invocation) && request->invocation.id >= COMMAND_BUILD && request->invocation.id <= COMMAND_CC &&
+  return CommandValid(&request->invocation) && request->invocation.id >= COMMAND_BUILD && request->invocation.id <= COMMAND_SHELL &&
     redirect.mode && redirect.mode <= 2 && redirect.stage == 1 &&
     redirect.invocation[0] == request->invocation.invocation[0] &&
     redirect.invocation[1] == request->invocation.invocation[1];
@@ -247,6 +240,20 @@ unsigned char TerminalRedirectOutput(TerminalCommandContext* request) {
   if (!request->error) out->count[0] = out->count[1] = 0;
   return 0;
 }
+// The shell page's own stream on the sink (temporary file, or the destination
+// when appending), open for the whole command. Not with the console's stream.
+unsigned char TerminalRedirectOpen(TerminalCommandContext* request, ModuleStream* sink) {
+  c = request->browser; Save(1); RedirectSave(1);
+  if (!RedirectBound(request) || !Resolve(redirect.name) || (redirect.mode == 1 && !RedirectName(0))) return 6;
+  sink->data = redirect.mode == 1 ? redirect_other : path;
+  return ModStream(STREAM_APPEND_OPEN, sink);
+}
+void TerminalRedirectFail(TerminalCommandContext* request, unsigned char error) {
+  c = request->browser; Save(1); RedirectSave(1);
+  RedirectError(request, error);
+  Print("Redirection I/O error");
+  RedirectSave(0); Save(0);
+}
 // Source is browser WRAM0; destination is copied to host WRAM after return.
 static unsigned char RedirectRequest(TerminalCommandContext* request, unsigned char stage, const char* source, const char* destination) {
   unsigned char i;
@@ -264,12 +271,12 @@ unsigned char TerminalRedirectFinish(TerminalCommandContext* request, const char
   unsigned char error = request->error;
   ModuleCommand* cmd = &request->invocation;
   c = request->browser; Save(1); RedirectSave(1);
-  if (!CommandValid(cmd) || cmd->id < COMMAND_BUILD || cmd->id > COMMAND_CC || cmd->phase != COMMAND_DONE ||
+  if (!CommandValid(cmd) || cmd->id < COMMAND_BUILD || cmd->id > COMMAND_SHELL || cmd->phase != COMMAND_DONE ||
       !redirect.mode || redirect.mode > 2 || !redirect.stage || redirect.stage > 6) return 0;
   if (redirect.invocation[0] != cmd->invocation[0] || redirect.invocation[1] != cmd->invocation[1]) return 0;
   if (!Resolve(redirect.name)) return 0;
   if (summary) {
-    if (!redirect.error) RedirectWrite(request, summary, Length(summary), 0);
+    if (!redirect.error && *summary) RedirectWrite(request, summary, Length(summary), 0);
     if (!Resolve(redirect.name)) return 0;
     if (redirect.mode == 2) goto done;
     if (redirect.error) goto cleanup;

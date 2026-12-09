@@ -1,10 +1,5 @@
 #ifndef FATPAK_TERMINAL_COMMANDS_H
 #define FATPAK_TERMINAL_COMMANDS_H
-#define COMMAND_HELP 9
-#define COMMAND_PWD 10
-#define COMMAND_CD 11
-#define COMMAND_CLEAR 12
-#define COMMAND_HISTORY 13
 
 typedef struct { const char* name; unsigned char action; } TerminalCommandEntry;
 static const TerminalCommandEntry commands[] = {

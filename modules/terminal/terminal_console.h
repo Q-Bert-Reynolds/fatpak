@@ -8,6 +8,13 @@
 #include "../lib/field.h"
 #include "../lib/psram.h"
 
+// Builtins without a host action (Command()); TERMTOOL's shell page runs some.
+#define COMMAND_HELP 9
+#define COMMAND_PWD 10
+#define COMMAND_CD 11
+#define COMMAND_CLEAR 12
+#define COMMAND_HISTORY 13
+
 #define LINES 16
 #define WIDTH 64
 #define HISTORY 1
@@ -28,7 +35,18 @@ typedef struct {
 #define TERMINAL_OUTPUT_BYTES 35
 typedef char TerminalStateFitsBlock[sizeof(TerminalState) <= TERMINAL_OUTPUT_OFFSET ? 1 : -1];
 
+// TERMTOOL's pages share one copy in their common WRAMX BSS (it's full): the
+// first page defines it. A page Saves before calling another, which loads.
+#if defined(TERMINAL_STATE_OWNER) || defined(TERMINAL_STATE_SHARED)
+#define state terminal_state
+#ifdef TERMINAL_STATE_SHARED
+extern TerminalState state;
+#else
+TerminalState state;
+#endif
+#else
 static TerminalState state;
+#endif
 static BrowseContext* c;
 static char path[PATH_SIZE];
 static char line[WIDTH + 1];

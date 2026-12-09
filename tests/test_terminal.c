@@ -16,6 +16,7 @@
 #undef ModuleMain
 #include "../modules/terminal/termredirect.c"
 #include "../modules/terminal/termasm.c"
+#include "../modules/terminal/termshell.c"
 
 #ifndef TERMINAL_STORAGE_TEST
 unsigned char ModStream(unsigned char op, void* request) { static unsigned char scratch[512]; if(op==STREAM_SCRATCH) { *(ModuleStream**)request=(ModuleStream*)scratch; return 0; } return 4; }
@@ -236,7 +237,15 @@ int main(void) {
   assert(Resolve(".") && !strcmp(path, state.cwd));
   assert(Resolve("..") && !*path);
   strcpy(state.cwd, "/Folder");
-  Run("cd missing"); assert(!strcmp(state.cwd, "/Folder"));
+  Run("cd missing"); assert(!strcmp(state.cwd, "/Folder") && state.last_status == COMMAND_FAILURE);
+  // Results: usage 2, unknown 127, success 0; help is TERMTOOL's.
+  Run("pwd extra"); assert(state.last_status == COMMAND_USAGE);
+  Run("nosuch"); assert(state.last_status == COMMAND_UNAVAILABLE);
+  Run("nosuch arg"); assert(state.last_status == COMMAND_UNAVAILABLE);
+  Run("pwd"); assert(!state.last_status);
+  Run("ls a b"); assert(state.last_status == COMMAND_USAGE);
+  { unsigned char t = c->terminal; c->terminal = 0; assert(!Run("help") && state.last_status == COMMAND_UNAVAILABLE);
+    c->terminal = TERMINAL_COMMANDS_HOST; assert(Run("help") == TERMINAL_BUILD); c->terminal = t; }
   Run("cd 'Space name'"); assert(!strcmp(state.cwd, "/Folder/Space name"));
   Run("cd /"); assert(!*state.cwd);
   Run("cd .."); assert(!*state.cwd);

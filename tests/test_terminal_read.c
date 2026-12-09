@@ -64,7 +64,7 @@ unsigned char ModDirectory(unsigned char mode, const char* path, void* dest) {
 static void Reset(const char* text) {
   memset(&state, 0, sizeof(state)); memset(&context, 0, sizeof(context));
   context.entry = &entry; context.counts = counts; context.stride = 40;
-  c = &context; rows = 8; remaining = 7; cancelled = offset = 0; pages = stop = fail_read = 0; opens = closes = directory_error = next_error = 0;
+  c = &context; rows = 8; remaining = 7; cancelled = offset = status = 0; pages = stop = fail_read = 0; opens = closes = directory_error = next_error = 0;
   source = text; source_size = strlen(text); last_offset = 0; names = 0; directories = 0;
 }
 static const char* Row(unsigned char index) { return Slot((state.next + LINES - state.count + index) & (LINES - 1)); }
@@ -85,7 +85,7 @@ int main(void) {
   Reset(lines); stop = KEY_BACKSPACE; Read(TERMINAL_CAT); assert(cancelled && state.count == 7 && pages == 1 && last_offset <= 64);
   Reset(lines); stop = (KB_MOD_CTRL << 8) | 'c'; Read(TERMINAL_CAT); assert(cancelled && !c->result);
   Reset(lines); stop = KEY_MENU; Read(TERMINAL_CAT); assert(cancelled && c->result == 2);
-  Reset(lines); fail_read = 1; Read(TERMINAL_CAT); assert(state.count == 1 && !strcmp(Row(0), "Read error"));
+  Reset(lines); fail_read = 1; Read(TERMINAL_CAT); assert(state.count == 1 && !strcmp(Row(0), "Read error") && status == COMMAND_IO);
   { char address[9]; *HexOffset(address, 0x1234ABCDUL) = 0; assert(!strcmp(address, "1234ABCD")); }
   Reset("abcde"); { TerminalCommandContext request; request.size = 5; Hex(&request); }
   assert(state.count == 2 && !strcmp(Row(0), "00000000  61 62 63 64  abcd") && !strcmp(Row(1), "00000004  65           e"));
