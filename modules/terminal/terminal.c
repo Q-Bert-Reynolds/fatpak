@@ -107,6 +107,8 @@ unsigned char ModuleMain(BrowseContext* context) {
   ModHideBox();
   ModSelect(0xFF, 0, 0xFF);
 
+  // A ; && || line runs its next command without waiting for a key.
+  if (!request && state.sequence[0]) request = TERMINAL_EXECUTE;
   if (request) goto finished;
   while (1) {
     panel = ModPanel(1 | PANEL_INLINE);

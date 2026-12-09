@@ -635,7 +635,7 @@ operation failed), 2 usage (syntax, missing or extra argument, invalid path),
 126 I/O (read or entry error, sink write), 127 unknown command or a host
 without the service, 130 cancelled (B, Ctrl+C or Start while paging). Tool
 handoffs (`edit`, `open`, `run`, `stat`'s info screen, `find`, `grep`) report 0
-once launched. Nothing reads the result yet; `&&`, `||` and `$?` will.
+once launched. `&&` and `||` read it ([below](#command-sequences-implemented)); `$?` doesn't exist yet.
 
 These builtins print text and accept `>`, `>>`, `1>`, `1>>`, `2>` and `2>>`:
 
@@ -671,6 +671,34 @@ fit the 3 KB of WRAMX.
 aliases, refusals and a short write; `bash tests/run_terminal.sh` and
 `run_terminal_read.sh` the results. `FATPAK_ONLY=terminal_shell bash
 tests/run_browser_menu.sh` checks them on DMG/CGB through FAT.
+
+### Command sequences (implemented)
+
+A line may hold several commands: `a ; b` runs both, `a && b` runs `b` only if
+`a` succeeded (result 0), `a || b` only if it failed. They chain left to right
+with equal precedence, as in a shell: in `a && b || c`, a failed `a` skips `b`
+and runs `c`. A skipped command leaves the result as it was. A cancelled
+command (130: B, Ctrl+C or Start while paging, or a cancelled build) ends the
+whole line. Quoted or escaped operators are ordinary text; a single `&` or `|`
+is still a syntax error (no background jobs or pipes yet). Each command keeps
+its own redirection (`pwd > a && cat a > b`).
+
+The line is checked before anything runs: an empty command before or after an
+operator refuses it with "Missing command near ; && ||" (usage, 2); a final `;`
+is allowed. History keeps the whole line and it's echoed once.
+
+TERMTOOL's history page splits off the first command and keeps the rest, from
+its operator, in `TerminalState.sequence` (41 bytes; the state grew, so the
+redirection record moved to offset 424). When the command's modules have
+finished and TERMINAL runs again, it sees the pending rest and asks for
+`TERMINAL_EXECUTE` without waiting for a key; the history page then takes the
+next command the result allows. `TERMINAL_QUIET` (options bit 6) stops
+TERMCMD and the redirection/assembler parsers echoing it again. A command that
+hands off to the editor or a viewer resumes the line when that returns to the
+terminal. Tab completion still covers only a line's first command.
+
+`bash tests/run_terminal.sh` covers each operator, skips, quoting, refused lines
+and cancellation; `FATPAK_ONLY=terminal_shell` runs sequences on DMG/CGB.
 
 ### Build file redirection (implemented)
 

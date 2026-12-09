@@ -34,7 +34,7 @@ static unsigned char spelling_error;
 #endif
 #include "terminal_spelling.h"
 #include "../lib/command_validate.h"
-#define REDIRECT_OFFSET 400
+#define REDIRECT_OFFSET 424 // after the state, also natively (wider ints)
 // mode: 1 replace, 2 append. stage: ready, backup, install, remove backup,
 // rollback, remove temp, done. Never overwrite recovery files from an old run.
 typedef struct {
@@ -100,7 +100,7 @@ unsigned char TerminalRedirectParse(TerminalCommandContext* request) {
   redirect.mode = mode; redirect.channel = channel;
   RedirectSave(0);
   Copy(state.history[0], state.input.text); // echo/history retain original syntax
-  Copy(Copy(line, ">"), state.input.text); Print(line);
+  if (!(state.options & TERMINAL_QUIET)) { Copy(Copy(line, ">"), state.input.text); Print(line); }
   while (start && (state.input.text[start - 1] == ' ' || state.input.text[start - 1] == '\t')) --start;
   state.input.text[start] = 0;
   state.input.length = start;

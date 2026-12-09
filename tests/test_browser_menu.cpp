@@ -659,13 +659,14 @@ static void TerminalShell(const char* image,const char* symbols,const char* data
         Check(t.size()<=40,"shell command fits input");
         const u8 scans[]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};
         for(char ch:t) {
-            if(ch=='>'){core.QueuePS2KeyboardScanCode(0x12);Frames(core,4);key(0x49);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(0x12);Frames(core,4);}
-            else key(ch==' '?0x29:ch=='/'?0x4A:ch=='.'?0x49:ch=='-'?0x4E:ch=='2'?0x1E:ch=='1'?0x16:scans[ch-'a']);
+            if(ch=='>'||ch=='&'||ch=='|'){core.QueuePS2KeyboardScanCode(0x12);Frames(core,4);key(ch=='>'?0x49:ch=='&'?0x3D:0x5D);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(0x12);Frames(core,4);}
+            else key(ch==' '?0x29:ch=='/'?0x4A:ch=='.'?0x49:ch=='-'?0x4E:ch=='2'?0x1E:ch=='1'?0x16:ch==';'?0x4C:scans[ch-'a']);
         }
+        // A ; && || line passes through TERMINAL between its commands: wait for it to stay.
         key(0x5A);Frames(core,400);
-        for(unsigned n=0;n<300 && !(byte("_module_id")==24 && byte("_module_busy"));++n)Frames(core,60);
-        Frames(core,150);
-        if(byte("_module_id")!=24){fprintf(stderr,"shell command %s module %u\n",t.c_str(),byte("_module_id"));for(unsigned r=0;r<20;++r)fprintf(stderr,"%u|%s\n",r,row(r).c_str());}
+        for(unsigned n=0,still=0;n<20000 && still<240;++n){Frames(core,1);still=byte("_module_id")==24 && byte("_module_busy")?still+1:0;}
+        if(byte("_module_id")!=24){fprintf(stderr,"shell command %s module %u\n",t.c_str(),byte("_module_id"));
+            for(unsigned r=0;r<20;++r)fprintf(stderr,"%u|%s\n",r,row(r).c_str());}
         Check(byte("_module_id")==24,"shell command returns to terminal");
     };
     auto result=[&](const std::string& name){command("clear");command("cp "+name+" v"+name);return text("/v"+name);};
@@ -689,7 +690,13 @@ static void TerminalShell(const char* image,const char* symbols,const char* data
     command("history > hist");Check(result("hist").find("pwd > p\n")!=std::string::npos,"history > keeps the original syntax");
     command("clear");command("cd d > z");Check(has("This command can't redirect"),"builtins without text refuse redirection");
     command("cat a.txt > a.txt");Check(has("Invalid/busy output path") && text("/a.txt")==bytes,"input can't be the output");
-    command("clear");command("help");Check(has("Left/Right: move cursor") && has("rm [--] file: permanent delete") && has("> file, >> append, 2> errors"),"help prints localized rows");
+    // Sequences: && and || on the last result, ; always; the line runs without keys.
+    command("cat missing || cd d");command("pwd > /q");command("cd /");Check(result("q")=="/d\n","|| runs after a failure");
+    command("cat missing && cd d; pwd > r");Check(result("r")=="/\n","&& skips after a failure; ; runs");
+    command("clear");command("pwd > s1 && cat s1 > s2");Check(has(">pwd > s1 && cat s1 > s2") && !has(">pwd > s1"),"a sequence is echoed once");
+    Check(result("s2")=="/\n","&& runs redirected commands in order");
+    command("clear");command("pwd &&");Check(has("Missing command near ; && ||"),"an empty command refuses the line");
+    command("clear");command("help");Check(has("Left/Right: move cursor") && has("rm [--] file: permanent delete") && [&](){for(unsigned r=0;r<16;++r)if(row(r).find("> file, >> append, 2>")==0)return true;return false;}(),"help prints localized rows");
     command("clear");command("ls d");Check(has("x.txt") && byte("_module_id")==24,"plain ls still runs TERMREAD");
     for(unsigned i=0;i<32;++i)Check(memory->Read(syms.at("stack_top")+i)==0xA5,"shell builtins stay within the host stack");
     fprintf(stderr,"%s terminal builtin redirection passed\n",color?"CGB":"DMG");

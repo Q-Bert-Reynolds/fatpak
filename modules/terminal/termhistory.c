@@ -33,13 +33,81 @@
 unsigned char TerminalAsmParse(TerminalCommandContext* request);
 extern unsigned char TerminalRedirectParse(TerminalCommandContext* request);
 extern unsigned char TerminalRedirectOutput(TerminalCommandContext* request);
+// The first unquoted ; && or || in text, or 0xFF. Single & and | stay
+// syntax errors (Parse), as do $ and <.
+static unsigned char SequenceOperator(const char* text) {
+  unsigned char i, quote = 0, ch;
+  for (i = 0; (ch = text[i]); ++i) {
+    if (ch == '\\' && quote != '\'') { if (text[i + 1]) ++i; continue; }
+    if (ch == '\'' || ch == '"') {
+      if (quote == ch) quote = 0;
+      else if (!quote) quote = ch;
+      continue;
+    }
+    if (!quote && (ch == ';' || ((ch == '&' || ch == '|') && text[i + 1] == ch))) return i;
+  }
+  return 0xFF;
+}
+static unsigned char SequenceBlank(const char* text, unsigned char n) {
+  unsigned char i;
+  for (i = 0; i < n; ++i) if (text[i] != ' ' && text[i] != '\t') return 0;
+  return 1;
+}
+// Take one command into the input: a new line's first, or the next one of the
+// pending sequence that its operator and the last result allow. A skipped
+// command leaves the result as it was; a cancelled one ends the line.
+static void SequenceStep(void) {
+  unsigned char at, n, run, start, end;
+  char* text = state.input.text;
+  const char* rest;
+  if (*text) {
+    state.sequence[0] = 0;
+    if ((at = SequenceOperator(text)) == 0xFF) return;
+    Copy(Copy(line, ">"), text); Print(line);
+    state.options = TERMINAL_QUIET;
+    for (start = 0;;) {
+      n = SequenceOperator(text + start);
+      end = n == 0xFF ? Length(text + start) : n;
+      if (SequenceBlank(text + start, end) && !(n == 0xFF && start && text[start - 1] == ';')) {
+        ModString(line, S_TERMINAL_SEQUENCE_SYNTAX); Print(line);
+        state.last_status = COMMAND_USAGE;
+        text[0] = 0; state.input.length = 0;
+        return;
+      }
+      if (n == 0xFF) break;
+      start = start + n;
+      start = start + (text[start] == ';' ? 1 : 2);
+    }
+    Copy(state.sequence, text + at);
+    text[at] = 0; state.input.length = at;
+    return;
+  }
+  if (state.sequence[0]) state.options = TERMINAL_QUIET; // nothing left to run: no empty echo
+  while (state.sequence[0]) {
+    if (state.last_status == COMMAND_CANCELLED) break;
+    n = state.sequence[0] == ';' ? 1 : 2;
+    run = n == 1 || (state.sequence[0] == '&' ? !state.last_status : state.last_status);
+    rest = state.sequence + n;
+    at = SequenceOperator(rest);
+    if (at == 0xFF) at = Length(rest);
+    if (run) {
+      for (n = 0; n < at; ++n) text[n] = rest[n];
+      text[at] = 0; state.input.length = at;
+    }
+    Copy(state.sequence, rest + at); // forward, in place
+    if (run) return;
+  }
+  state.sequence[0] = 0;
+}
+
 unsigned char TerminalHistory(TerminalCommandContext* request) {
   unsigned int index;
   c = request->browser;
   Save(1);
   if (request->command == TERMINAL_EXECUTE) {
-    HistoryAppend();
+    HistoryAppend(); // the whole line; a sequence's later commands come empty
     state.recalled = state.history_count;
+    SequenceStep();
   }
   else if (request->command == TERMINAL_HISTORY) {
     state.last_status = 0;
@@ -158,7 +226,7 @@ unsigned char TerminalAsmParse(TerminalCommandContext* request) {
   for (i = 0; i < bytes; ++i) WINDOW[A_WORDS + i] = asm_tokens[i];
   WINDOW[A_ARGC] = n; WINDOW[A_BYTES] = bytes; WINDOW[A_MODE] = mode; WINDOW[A_VALID] = 1;
 normalized:
-  if (!(state.options & 128)) { Copy(Copy(line, ">"), state.input.text); Print(line); }
+  if (!(state.options & (128 | TERMINAL_QUIET))) { Copy(Copy(line, ">"), state.input.text); Print(line); }
   state.options = 128;
   Copy(state.input.text, mode ? "cc" : "asm");
   state.input.length = state.input.caret = state.input.anchor = mode ? 2 : 3; state.input.left = 0;

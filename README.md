@@ -57,7 +57,7 @@ D-pad scrolls, B held runs, the header and footer say where you are, START opens
 `mv`, `rm`, `touch`, `edit`, `open`, `run`, `find`, `grep`, `build [project.gbp]`, `asm source.asm [-o out.gb]`,
 `cc [-S] source.c [-o out]` (a ROM, or with `-S` the assembly), `history`, `modules` and `clear`. `build`, `asm`,
 `cc` and the commands that print text (`cat a.txt > b.txt` copies the bytes, `ls > list.txt`) accept `>`, `>>`,
-`2>` and `2>>`. Up/Down recall earlier
+`2>` and `2>>`, and `;`, `&&` and `||` chain commands (`build && run game.gb`). Up/Down recall earlier
 commands (kept on the card), Tab completes commands and paths, and long output pauses a page at a time (A goes
 on, B stops). Page Up/Down scroll back through the session; on the pad, B + Up/Down scroll a row, and SELECT shows
 the on-screen keyboard, whose bottom row has Tab and the scroll arrows. Hold B (or press Escape or Ctrl+C) to stop

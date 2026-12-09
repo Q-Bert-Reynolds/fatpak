@@ -19,18 +19,28 @@
 #define WIDTH 64
 #define HISTORY 1
 
+// 32 bits on both: the native tests keep the device's block layout.
+#ifdef HOST_TEST
+typedef unsigned int TerminalRows;
+#else
+typedef unsigned long TerminalRows;
+#endif
 typedef struct {
   char cwd[PATH_SIZE];
   char browser[PATH_SIZE]; // browser return path, retained across command-module handoffs
   Field input;
   char history[HISTORY][FIELD_MAX + 1];
   unsigned char histories, next, count, options;
-  unsigned long total, saved, cleared;
+  TerminalRows total, saved, cleared;
   unsigned int history_count, history_next, recalled;
   unsigned char spool, storage_error, history_valid;
   unsigned int invocation;
   unsigned char last_status;
+  // The rest of a ; && || line, from its next operator. TERMINAL runs it
+  // without waiting for a key; TERMTOOL's history page takes the next command.
+  char sequence[FIELD_MAX + 1];
 } TerminalState;
+#define TERMINAL_QUIET 64 // state.options: the whole line was echoed already
 #define TERMINAL_OUTPUT_OFFSET 477 // the final 35 bytes hold partial command output
 #define TERMINAL_OUTPUT_BYTES 35
 typedef char TerminalStateFitsBlock[sizeof(TerminalState) <= TERMINAL_OUTPUT_OFFSET ? 1 : -1];

@@ -369,5 +369,6 @@ TERMINAL_TOOL_DIRECTORY,row,Command requires a regular file,A file is required,S
 TERMINAL_TOOL_APPLICATION,row,Run accepts Game Boy applications,Use a .gb or .gbc application,Usa una aplicacion .gb o .gbc
 TERMINAL_HELP_TOOLS,row,Terminal help application and search commands,edit open run find grep build asm cc,edit open run find grep build asm cc
 TERMINAL_STORAGE_ERROR,row,Terminal session or command history could not be saved,Terminal storage error,Error de disco del terminal
-TERMINAL_HELP_REDIRECT,row,Terminal help: output redirection syntax (> replace; >> append; 2> errors),"> file, >> append, 2> errors","> archivo, >> añade, 2> errores"
+TERMINAL_HELP_REDIRECT,row,Terminal help: output redirection (> replace; >> append; 2> errors) and command sequences,"> file, >> append, 2> errors; && ||","> archivo, >> añade, 2> errores; && ||"
 TERMINAL_REDIRECT_UNSUPPORTED,row,Only commands that print text accept > or 2>,This command can't redirect,Esta orden no redirige
+TERMINAL_SEQUENCE_SYNTAX,row,"A ; && or || line has an empty command (a final ; may end it)",Missing command near ; && ||,Falta una orden junto a ; && ||

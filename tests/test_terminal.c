@@ -98,6 +98,16 @@ static unsigned char ToolRun(TerminalCommandContext* request, const char* text) 
   assert(!state.input.length && !state.input.text[0]);
   return action;
 }
+
+// A whole line as the host runs it: TERMTOOL's history page, then TERMCMD,
+// again for every later command of a ; && || line (TERMINAL asks without a key).
+static unsigned long Line(TerminalCommandContext* request, const char* text) {
+  unsigned long rows = state.total;
+  FieldSet(&state.input, text, strlen(text)); state.options = 0; Save(0);
+  do { request->command = TERMINAL_EXECUTE; ToolMain(request); CommandMain(request); Save(1); } while (state.sequence[0]);
+  return state.total - rows;
+}
+static const char* Back(unsigned char n) { return Slot((state.next + LINES - n) & (LINES - 1)); }
 static void TestOutput(TerminalCommandContext* request) {
   memset(&state, 0, sizeof(state));
   memset(&output_state, 0, sizeof(output_state)); OutputSave(0);
@@ -246,6 +256,29 @@ int main(void) {
   Run("ls a b"); assert(state.last_status == COMMAND_USAGE);
   { unsigned char t = c->terminal; c->terminal = 0; assert(!Run("help") && state.last_status == COMMAND_UNAVAILABLE);
     c->terminal = TERMINAL_COMMANDS_HOST; assert(Run("help") == TERMINAL_BUILD); c->terminal = t; }
+  // Sequences: echoed once, && and || on the last result, skips keep it.
+  assert(Line(&copy_request, "pwd && pwd") == 3 && !strcmp(Back(3), ">pwd && pwd") && !strcmp(Back(1), "/Folder") && !state.last_status);
+  assert(Line(&copy_request, "cd missing && pwd") == 2 && state.last_status == COMMAND_FAILURE);
+  assert(Line(&copy_request, "cd missing || pwd") == 3 && !strcmp(Back(1), "/Folder") && !state.last_status);
+  assert(Line(&copy_request, "cd missing && pwd || pwd") == 3 && !strcmp(Back(1), "/Folder") && !state.last_status);
+  assert(Line(&copy_request, "pwd && cd missing && pwd") == 3 && state.last_status == COMMAND_FAILURE);
+  assert(Line(&copy_request, "pwd;nosuch ; pwd") == 4 && !strcmp(Back(1), "/Folder") && !state.last_status);
+  assert(Line(&copy_request, "pwd ;") == 2 && !state.last_status);
+  assert(Line(&copy_request, "cd .. ; pwd") == 2 && !strcmp(Back(1), "/") && !*state.cwd);
+  Run("cd /Folder");
+  assert(Line(&copy_request, "pwd 'a;b'") == 2 && !strcmp(Back(1), "Unexpected argument") && state.last_status == COMMAND_USAGE);
+  const char* broken[] = {"pwd &&", "&& pwd", "pwd ;; pwd", "pwd && || pwd", " ; pwd", "pwd || "};
+  for (unsigned i = 0; i < sizeof(broken) / sizeof(*broken); ++i) {
+    state.last_status = 0; Save(0);
+    assert(Line(&copy_request, broken[i]) == 2 && state.last_status == COMMAND_USAGE && !state.sequence[0]);
+  }
+  assert(Line(&copy_request, "pwd & pwd") == 2 && !strcmp(Back(1), "Syntax: command [word]"));
+  // A cancelled command ends its line.
+  FieldSet(&state.input, "pwd ; pwd", 9); state.options = 0; Save(0);
+  copy_request.command = TERMINAL_EXECUTE; ToolMain(&copy_request); CommandMain(&copy_request); Save(1);
+  assert(state.sequence[0]); state.last_status = COMMAND_CANCELLED; Save(0);
+  { unsigned long rows = state.total; copy_request.command = TERMINAL_EXECUTE; ToolMain(&copy_request); CommandMain(&copy_request); Save(1);
+    assert(state.total == rows && !state.sequence[0] && state.last_status == COMMAND_CANCELLED); }
   Run("cd 'Space name'"); assert(!strcmp(state.cwd, "/Folder/Space name"));
   Run("cd /"); assert(!*state.cwd);
   Run("cd .."); assert(!*state.cwd);

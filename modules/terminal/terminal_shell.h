@@ -24,15 +24,18 @@ static unsigned char DocumentFile(void) {
 static unsigned char Execute(void) {
   char *command, *arg;
   unsigned char i, action;
-  // Failures below are usage errors unless marked; a returned action's module
-  // reports its own result.
-  state.last_status = COMMAND_USAGE;
   // TERMTOOL's shell page validates and runs a redirected command (it was echoed).
-  if (state.options & 128) return TERMINAL_BUILD;
-  Copy(Copy(line, ">"), state.input.text);
-  Print(line);
-  if (!Parse(&command, &arg)) { Print("Syntax: command [word]"); return 0; }
-  if (!*command) { state.last_status = 0; return 0; }
+  if (state.options & 128) { state.last_status = COMMAND_USAGE; return TERMINAL_BUILD; }
+  // A sequence's command was echoed with its whole line.
+  if (!(state.options & TERMINAL_QUIET)) {
+    Copy(Copy(line, ">"), state.input.text);
+    Print(line);
+  }
+  // Failures below are usage errors unless marked; a returned action's module
+  // reports its own result. An empty line keeps the last one.
+  if (!Parse(&command, &arg)) { state.last_status = COMMAND_USAGE; Print("Syntax: command [word]"); return 0; }
+  if (!*command) return 0;
+  state.last_status = COMMAND_USAGE;
   action = Command(command);
   if (action == TERMINAL_BUILD || action == COMMAND_HELP) {
     if (c->terminal & TERMINAL_COMMANDS_HOST) return TERMINAL_BUILD;
