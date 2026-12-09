@@ -1,5 +1,6 @@
 // Parse/execute only after the prompt yields; substantial shell work stays off
 // the prompt page. Return before the host dispatches any reader or tool module.
+#define TERMINAL_PARSE_COPY
 #include "terminal_console.h"
 #include "terminal_path.h"
 #include "terminal_commands.h"

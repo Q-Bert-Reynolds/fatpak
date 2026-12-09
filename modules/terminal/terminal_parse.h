@@ -35,14 +35,22 @@ static unsigned char Parse(char** command, char** argument) {
   *d = 0;
   if (quote) return 0;
   if (PathOptions(*command)) {
-    i = word > 1 && Equal(args[1], "--") ? 2 : 1;
+    i = 1; // cp [-r|-R] [--] source destination
+#if defined(TERMINAL_PARSE_COPY) || defined(HOST_TEST) // TERMCMD's: TERMTOOL never gets cp
+    if (word > 1 && Equal(*command, "cp") && (Equal(args[1], "-r") || Equal(args[1], "-R"))) {
+      state.options = TERMINAL_RECURSIVE;
+      i = 2;
+    }
+#endif
+    flags = word > i && Equal(args[i], "--"); // after --, a leading - is a name
+    i += flags;
     if (word > i + (PairCommand(*command) ? 2 : 1)) return 0;
     if (word > i) {
-      if (i == 1 && args[i][0] == '-') return 0;
+      if (!flags && args[i][0] == '-') return 0;
       *argument = args[i];
       if (word > i + 1) {
         second_argument = args[i + 1];
-        if (i == 1 && second_argument[0] == '-') return 0;
+        if (!flags && second_argument[0] == '-') return 0;
       }
     }
     return 1;

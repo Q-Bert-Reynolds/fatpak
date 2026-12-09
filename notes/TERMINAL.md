@@ -57,7 +57,16 @@ an alias must return to an actual directory spelling before removing folders.
 
 `cp` copies one regular file to an exact destination path, using the browser's
 host copy service. It refuses existing files/directories, the source itself,
-missing parents, directory sources and unsupported flags (`-r`, `-f`, etc.).
+missing parents, directory sources without `-r`, and other flags (`-f`, etc.).
+`cp -r` (or `-R`, before `--` and the paths) copies a folder and everything in
+it, hidden entries and empty folders included, with the same service the
+browser's paste uses. The destination must not exist either: `cp -r src dst`
+creates `dst` as the copy, never `dst/src`. A destination inside the source is
+refused ("Cannot copy into itself"); `-r` on a file copies the file. The copy
+isn't rolled back: if a file fails, the files and folders already copied stay
+(the failing file is removed), and the command reports the failure. It runs in
+the host without progress or cancellation, like the browser's paste; a big tree
+holds the screen until it's done. The tree may be at most 64 folders deep, its paths within the usual length.
 There is no implicit insertion of the source basename into a destination
 folder. Quotes and `--` work for both arguments; the forty-byte input limit
 still applies to the complete command. Both argument positions support path
@@ -68,7 +77,7 @@ without auto-saving a pending editor document. It runs synchronously; progress
 and cooperative cancellation are future work. The shared copy service checks
 short writes and output close failures and attempts to remove incomplete output
 on a write failure. Success is silent; existing destinations and other failures
-produce localized messages. No overwrite or recursive flags are accepted.
+produce localized messages. No overwrite flag is accepted.
 
 `mv` moves or renames one file or directory to an exact destination path.
 It refuses existing destinations, including directories; there is no implicit
@@ -266,7 +275,7 @@ and `build.log`, `build.cache` or `build.obj` in the project's folder: the build
 writes those after the sink opens, and installing the log would replace them.
 Builtins that print text accept the same redirections, and every builtin sets
 a command result ([below](#builtin-results-and-redirection-implemented)).
-Recursive copying, scripts and Git remain future milestones. Command modules never invoke another module directly.
+Git remains a future milestone. Command modules never invoke another module directly.
 
 The useful first target is a foreground shell, streaming file commands, command
 adapters for modules and a deliberately bounded Git-compatible implementation.
@@ -1053,14 +1062,14 @@ cooperative cancellation before any irreversible publication step.
 1. **Console and read-only shell (implemented).** Prompt, history, cwd, completion, paging,
    `ls/stat/cat/hexdump` and module discovery. Verify document/scrollback ownership.
 2. **File operations and tool commands (in progress).** Strict paths and raw
-   directory iteration, single-directory `mkdir/rmdir`, no-overwrite single-file
-   `cp`, file/directory `mv`, permanent single-file `rm` and `touch` are implemented.
+   directory iteration, single-directory `mkdir/rmdir`, no-overwrite `cp` (files, and folders with `-r`), file/directory `mv`, permanent single-file `rm` and `touch` are implemented.
    Independent writable streaming handles, a versioned build command adapter,
    separate build results and cancellation between module phases are implemented.
    Build stdout/stderr redirection, append and safe replacement writes are implemented.
    Standalone `asm` is implemented with saved-source input, explicit output,
    result streams and cancellation; `cc` too. Every builtin sets a result, and
-   the text builtins redirect. Next: recursive copying. Existing editor/viewer,
+   the text builtins redirect; `;`/`&&`/`||`, `source` scripts and `cp -r` are
+   implemented. Existing editor/viewer,
    application, info and search adapters are implemented.
    Keep existing menu/module callers working.
 3. **Batch composition.** Redirection, short-circuit sequences, scripts, then

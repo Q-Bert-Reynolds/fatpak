@@ -81,7 +81,10 @@ int main(void) {
   Reset("grep oth");Complete();assert(!strcmp(state.input.text,"grep oth") && !*listed);
   Reset("find su");Complete();assert(!strcmp(state.input.text,"find su") && !*listed);
   Reset("cp a b extra");Complete();assert(!strcmp(Last(),"syntax") && !*listed);
-  Reset("cp -r su");Complete();assert(!strcmp(Last(),"syntax") && !*listed);
+  Reset("cp -r su");names=files;dirs=folders;counts[0]=6;Complete();assert(!strcmp(state.input.text,"cp -r Sub\\ Dir/"));
+  Reset("cp -r Other.txt su");names=files;dirs=folders;counts[0]=6;Complete();assert(!strcmp(state.input.text,"cp -r Other.txt Sub\\ Dir/"));
+  Reset("cp -f su");Complete();assert(!strcmp(Last(),"syntax") && !*listed);
+  Reset("cp Other.txt -r su");Complete();assert(!strcmp(Last(),"syntax") && !*listed);
   Reset("rmdir su");names=files;dirs=folders;counts[0]=6;Complete();assert(!strcmp(state.input.text,"rmdir Sub\\ Dir/"));
   Reset("mkdir -- su");names=files;dirs=folders;counts[0]=6;Complete();assert(!strcmp(state.input.text,"mkdir -- Sub\\ Dir/"));
   Reset("rmdir su extra");Complete();assert(!strcmp(Last(),"syntax") && !*listed);

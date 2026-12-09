@@ -322,7 +322,15 @@ int main(void) {
   assert(!Run("cp regular /missing/new") && !Run("cp regular /Folder./new"));
   assert(!Run("cp regular new.") && !Run("cp FOLDER~1/new other"));
   assert(!Run("cp regular") && !Run("cp '' new") && !Run("cp regular ''"));
-  assert(!Run("cp regular new extra") && !Run("cp -r Folder new") && !Run("cp regular -f"));
+  assert(!Run("cp regular new extra") && !Run("cp regular -f") && !Run("cp -f regular new"));
+  // -r (or -R), before -- and the paths, lets a folder through; the host copies its tree.
+  assert(!Run("cp Folder new") && state.last_status == COMMAND_FAILURE);
+  assert(Run("cp -r Folder new") == TERMINAL_COPY && (state.options & TERMINAL_RECURSIVE) && !strcmp(c->path,"/Folder/Folder") && !strcmp(copy_request.destination,"/Folder/new"));
+  assert(Run("cp -R regular new") == TERMINAL_COPY && !strcmp(c->path,"/Folder/regular"));
+  assert(Run("cp -r -- regular -new") == TERMINAL_COPY && !strcmp(copy_request.destination,"/Folder/-new"));
+  assert(!Run("cp -r Folder Folder/inside") && state.last_status == COMMAND_FAILURE); // into itself
+  assert(!Run("cp -r Folder ./Folder/a/b") && !Run("cp regular -r") && !Run("cp -r -r Folder new") && !Run("cp -r"));
+  assert(Run("cp regular new") == TERMINAL_COPY && !(state.options & TERMINAL_RECURSIVE));
   assert(!Run("cp regular x;clear") && !Run("cp regular /../../x"));
   assert(!Run("mv regular new") && !Run("rm regular") && !Run("touch new"));
   c->terminal |= TERMINAL_FILES_HOST;

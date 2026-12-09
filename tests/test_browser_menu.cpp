@@ -886,6 +886,8 @@ static void TerminalCopy(const char* image,const char* symbols,const char* data,
     Write(root+"/existing.bin",original);Write(root+"/.secret",original);Write(root+"/empty.bin",{});
     std::vector<u8> binary(65539);for(size_t i=0;i<binary.size();++i)binary[i]=u8(i*17+(i>>8));
     Write(root+"/big.bin",binary);
+    mkdir((root+"/folder/sub").c_str(),0700);mkdir((root+"/folder/none").c_str(),0700);
+    Write(root+"/folder/a.txt",plain);Write(root+"/folder/sub/b.bin",binary);Write(root+"/folder/.hid",original);
     GearboyCore core;core.Init();core.SetEverdriveFolder(folder);core.SetPS2KeyboardEnabled(true);
     Check(core.LoadROM(image,!color),"terminal copy ROM");auto memory=core.GetMemory();auto syms=Symbols(symbols);
     auto byte=[&](const char* name){return memory->Read(syms.at(name));};
@@ -923,10 +925,16 @@ static void TerminalCopy(const char* image,const char* symbols,const char* data,
     command("cp plain.txt existing.bin");Check(Read(root+"/existing.bin")==original && has("Name already exists"),"cp refuses existing destinations");
     command("cp plain.txt plain.txt");Check(Read(root+"/plain.txt")==plain && has("Name already exists"),"cp refuses its own source");
     command("cp plain.txt folder");Check(!exists("/folder/plain.txt") && has("Name already exists"),"cp requires an exact destination rather than implicit directory insertion");
-    command("cp folder newfolder");Check(!exists("/newfolder") && has("cp accepts files only"),"cp refuses directory sources without creating output");
+    command("cp folder newfolder");Check(!exists("/newfolder") && has("Use cp -r for a folder"),"cp refuses directory sources without -r");
     command("cp missing.txt missing.bin");Check(!exists("/missing.bin"),"missing source creates no output");
     command("cp plain.txt /missing/new.bin");Check(!exists("/missing"),"cp does not create missing parents");
-    command("cp -r folder recursive");Check(!exists("/recursive") && has("Syntax: command [word]"),"unsupported recursive flags fail before copying");
+    command("cp -f plain.txt forced");Check(!exists("/forced") && has("Syntax: command [word]"),"unsupported flags fail before copying");
+    // cp -r: the whole tree (hidden files, nested and empty folders), never over an existing one.
+    command("cp -r folder tree");
+    Check(Read(root+"/tree/a.txt")==plain && Read(root+"/tree/sub/b.bin")==binary && Read(root+"/tree/.hid")==original && exists("/tree/none"),"cp -r copies a folder's tree");
+    command("cp -r folder tree");Check(has("Name already exists") && !exists("/tree/folder"),"cp -r refuses an existing destination");
+    command("cp -r folder folder/sub/in");Check(has("Cannot copy into itself") && !exists("/folder/sub/in"),"cp -r refuses a destination inside its source");
+    command("cp -r plain.txt single.txt");Check(Read(root+"/single.txt")==plain,"cp -r copies a file too");
     command("cp plain.txt existing.bin.");Check(Read(root+"/existing.bin")==original,"FAT spelling variants never replace existing output");
     pad(Select_Key);Check(byte("_osk_shown"),"copy test opens the OSK");
     command("cp plain.txt osk.txt");Check(Read(root+"/osk.txt")==plain,"copy destination survives the inline panel and OSK transition");

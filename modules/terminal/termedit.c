@@ -37,7 +37,8 @@ static unsigned char Lex(void) {
         token[n] = 0;
         if (word == 1) Copy(command_word, token);
         else if ((Equal(command_word, "ls") || PathOptions(command_word)) && options && Equal(token, "--")) options = 0;
-        else if (!(Equal(command_word, "ls") && options && ListOption(token))) {
+        else if (!(Equal(command_word, "ls") && options && ListOption(token)) &&
+            !(Equal(command_word, "cp") && options && !have_arg && (Equal(token, "-r") || Equal(token, "-R")))) {
           if (PathOptions(command_word) && options && token[0] == '-') return 0;
           ++have_arg;
         }

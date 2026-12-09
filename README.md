@@ -53,7 +53,7 @@ the editor, `.gb` and `.gbc` files launch, `.tiles`, `.tile` and `.2bpp` files o
 D-pad scrolls, B held runs, the header and footer say where you are, START opens its menu: Rebuild, Full screen, Close; in SGB fullscreen the SNES draws it at 256x224, or 512x448 with the menu's Hi-res) other binary files in the hex viewer, `.csv` tables in the spreadsheet viewer (a frozen header row of column letters, the record numbers at the right; A held or Shift selects a range, B held pages; editing comes later), `.gbms` metasprite libraries in the animation viewer (a list of the animations; A plays or pauses, Left/Right step a frame, Up/Down change the animation, B goes back to the list; not yet in SGB fullscreen), and `.tilemap` images in the tilemap viewer (its `.asm` gives the size, the tiles and the GBC colours; the D-pad scrolls one bigger than the screen, B held runs). The viewers are read only; B goes back (from a map, its menu's Close). On a keyboard, Escape is START everywhere.
 
 **Shell.** SELECT (Tab) in the browser opens a command line in its folder; CLOSE in its menu goes back.
-`help` lists the commands: `cd`, `ls [-al]`, `stat`, `cat`/`more`, `head`, `hexdump`, `mkdir`, `rmdir`, `cp`,
+`help` lists the commands: `cd`, `ls [-al]`, `stat`, `cat`/`more`, `head`, `hexdump`, `mkdir`, `rmdir`, `cp [-r]`,
 `mv`, `rm`, `touch`, `edit`, `open`, `run`, `find`, `grep`, `build [project.gbp]`, `asm source.asm [-o out.gb]`,
 `cc [-S] source.c [-o out]` (a ROM, or with `-S` the assembly), `history`, `modules` and `clear`. `build`, `asm`,
 `cc` and the commands that print text (`cat a.txt > b.txt` copies the bytes, `ls > list.txt`) accept `>`, `>>`,

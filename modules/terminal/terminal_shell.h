@@ -54,7 +54,7 @@ static unsigned char Execute(void) {
     if (!Resolve(arg) || !*path) goto file_path_error;
     i = Spelled(path, action == TERMINAL_TOUCH ? 1 : 2);
     if (!i) goto file_path_error;
-    if (i == 1 && c->entry->dir && action != TERMINAL_MOVE) {
+    if (i == 1 && c->entry->dir && action != TERMINAL_MOVE && !(state.options & TERMINAL_RECURSIVE)) {
       state.last_status = COMMAND_FAILURE;
       ModString(line, action == TERMINAL_COPY ? S_TERMINAL_COPY_DIRECTORY :
         action == TERMINAL_TOUCH ? S_TERMINAL_TOUCH_DIRECTORY : S_TERMINAL_REMOVE_DIRECTORY);
@@ -69,9 +69,9 @@ static unsigned char Execute(void) {
     Copy(shell_request->destination, path);
     if (!Resolve(second_argument) || !*path) goto file_path_error;
     if (action == TERMINAL_MOVE && DocumentFile()) goto file_busy;
-    if (action == TERMINAL_MOVE && Contains(shell_request->destination, path)) {
+    if (Contains(shell_request->destination, path)) { // a folder into itself or below
       state.last_status = COMMAND_FAILURE;
-      ModString(line, S_TERMINAL_MOVE_INSIDE); Print(line); return 0;
+      ModString(line, action == TERMINAL_MOVE ? S_TERMINAL_MOVE_INSIDE : S_TERMINAL_COPY_INSIDE); Print(line); return 0;
     }
     if (!Spelled(path, 1)) goto file_path_error;
     Copy(c->path, shell_request->destination);

@@ -318,8 +318,8 @@ TERMINAL_PATH,row,TERMINAL.MOD path,/GBCSYS/MODULES/TERMINAL.MOD,/GBCSYS/MODULES
 TERMINAL_FOOTER,bar,Terminal pad shortcuts,<SELECT>Keyboard <START>Menu,<SELECT>Teclado <START>Menú
 TERMINAL_KEYS_FOOTER,bar,Terminal keyboard shortcuts,↵Run ≡Menu,↵Ejecutar ≡Menú
 TERMINAL_HELP_COMMANDS,row,Terminal help 11 consecutive lines,help pwd cd ls [-al] stat source,help pwd cd ls [-al] stat source
-TERMINAL_HELP_MORE,row,,cat more head hexdump cp mv rm touch,cat more head hexdump cp mv rm touch
-TERMINAL_HELP_WRITES,row,,clear history modules mkdir rmdir,clear history modules mkdir rmdir
+TERMINAL_HELP_MORE,row,,cat more head hexdump cp [-r] mv rm,cat more head hexdump cp [-r] mv rm
+TERMINAL_HELP_WRITES,row,,touch clear history modules mkdir rmdir,touch clear history modules mkdir rmdir
 TERMINAL_HELP_MOVE,row,,Left/Right: move cursor,Izq./Der.: mover cursor
 TERMINAL_HELP_SELECT,row,,Shift+arrows: select,Mayús+flechas: seleccionar
 TERMINAL_HELP_PAD,row,,Hold A + D-pad: select,Mantén A + cruceta: seleccionar
@@ -354,7 +354,8 @@ TERMINAL_DIRECTORY_BUSY,row,Terminal protects occupied directories,Directory is 
 TERMINAL_NOT_DIRECTORY,row,Terminal rmdir refuses ordinary files,Not a directory,No es una carpeta
 TERMINAL_WRITE_ERROR,row,Terminal directory mutation failed,Directory operation failed,Error al modificar carpeta
 TERMINAL_WRITE_PATH,row,Directory writes require real names without FAT aliases,Use exact directory entry names,Usa nombres exactos de entradas
-TERMINAL_COPY_DIRECTORY,row,Terminal cp currently accepts only files,cp accepts files only,cp solo acepta archivos
+TERMINAL_COPY_DIRECTORY,row,Terminal cp without -r was given a folder,Use cp -r for a folder,Usa cp -r para una carpeta
+TERMINAL_COPY_INSIDE,row,Terminal refuses copying a folder into itself or a descendant,Cannot copy into itself,No se puede copiar dentro
 TERMINAL_COPY_ERROR,row,Terminal file copy failed,File copy failed,Error al copiar archivo
 TERMINAL_REMOVE_DIRECTORY,row,Terminal rm refuses all directories,rm accepts files only,rm solo acepta archivos
 TERMINAL_FILE_BUSY,row,Terminal refuses changing an active file or folder,File or directory is in use,Archivo o carpeta en uso

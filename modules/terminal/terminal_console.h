@@ -62,6 +62,7 @@ typedef struct {
   unsigned char mode, channel, stage, exists, error, invocation[2];
 } TerminalRedirectState;
 #define TERMINAL_REDIRECT_OFFSET 424
+#define TERMINAL_RECURSIVE 4 // state.options: cp -r
 #define TERMINAL_QUIET 64 // state.options: the whole line was echoed already
 #define TERMINAL_OUTPUT_OFFSET 477 // the final 35 bytes hold partial command output
 #define TERMINAL_OUTPUT_BYTES 35
