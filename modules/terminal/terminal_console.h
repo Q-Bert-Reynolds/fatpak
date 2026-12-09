@@ -14,6 +14,19 @@
 #define COMMAND_CD 11
 #define COMMAND_CLEAR 12
 #define COMMAND_HISTORY 13
+#define COMMAND_SOURCE 31 // past the TERMINAL_* actions the command table also holds
+
+// A running script (source file), in FIND_BLOCK after FIND.MOD's two texts: a
+// flag, the line number (2 bytes), the next line's offset (4), the typed line's
+// rest (it runs after the script), then the script's path. state.sequence
+// holds SCRIPT_MARK while the next line comes from the file.
+#define SCRIPT_OFFSET 256
+#define SCRIPT_LINE (SCRIPT_OFFSET + 1)
+#define SCRIPT_POSITION (SCRIPT_OFFSET + 3)
+#define SCRIPT_REST (SCRIPT_OFFSET + 7)
+#define SCRIPT_PATH (SCRIPT_REST + FIELD_MAX + 1)
+#define SCRIPT_MARK '\n'
+typedef char ScriptFitsBlock[SCRIPT_PATH + PATH_SIZE <= 512 ? 1 : -1];
 
 #define LINES 16
 #define WIDTH 64
@@ -40,6 +53,15 @@ typedef struct {
   // without waiting for a key; TERMTOOL's history page takes the next command.
   char sequence[FIELD_MAX + 1];
 } TerminalState;
+// A command's redirection (termredirect.c), after the state, also natively
+// (wider ints). mode: 0 none, 1 replace, 2 append. stage: ready, backup,
+// install, remove backup, rollback, remove temp, done. Never overwrite
+// recovery files from an old run.
+typedef struct {
+  char name[FIELD_MAX + 1];
+  unsigned char mode, channel, stage, exists, error, invocation[2];
+} TerminalRedirectState;
+#define TERMINAL_REDIRECT_OFFSET 424
 #define TERMINAL_QUIET 64 // state.options: the whole line was echoed already
 #define TERMINAL_OUTPUT_OFFSET 477 // the final 35 bytes hold partial command output
 #define TERMINAL_OUTPUT_BYTES 35

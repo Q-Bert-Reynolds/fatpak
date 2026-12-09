@@ -136,6 +136,67 @@ static unsigned char Shell(const char* command) {
   if(getenv("SHELL_DEBUG")){fprintf(stderr,"%s -> %u stage %u err %u\n",command,state.last_status,redirect.stage,redirect.error);for(unsigned long r=0;r<state.total&&r<16;++r)fprintf(stderr,"  [%s]\n",Slot(r));}
   return state.last_status;
 }
+// A typed line as the host runs it: the history page, TERMCMD, TERMTOOL for
+// what TERMCMD hands over, again while TERMINAL continues it (a sequence or a
+// script). stop: the step after which a command reports a cancel (0: none).
+static unsigned long Typed(const char* text, unsigned stop) {
+  unsigned long rows=state.total;
+  browser.terminal=TERMINAL_COMMANDS_HOST;
+  FieldSet(&state.input,text,strlen(text));state.options=0;Save(0);
+  for(unsigned step=1;;++step){
+    assert(step<40);
+    request.command=TERMINAL_EXECUTE;ToolMain(&request);
+    unsigned char action=CommandMain(&request);Save(1);
+    if(action==TERMINAL_BUILD){
+      request.command=TERMINAL_BUILD;action=ToolMain(&request);
+      for(unsigned n=0;action;++n){assert(n<6);assert(action==TERMINAL_COMMAND_FILE);action=Host();}
+      Save(1);
+    }
+    else assert(!action);
+    if(step==stop){state.last_status=COMMAND_CANCELLED;Save(0);}
+    if(!state.sequence[0])break;
+  }
+  assert(!open_handles);
+  if(getenv("SHELL_DEBUG")){fprintf(stderr,"%s -> %u\n",text,state.last_status);for(unsigned long r=rows;r<state.total;++r)fprintf(stderr,"  [%s]\n",Slot(r&(LINES-1)));}
+  return state.total-rows;
+}
+static void TestScripts(void) {
+  // Lines run as typed (echoed), past blank and # lines, CRLF and a last line
+  // without its newline; the rest of the typed line runs after the script.
+  Reset();Make("/s.sh","pwd\n# a comment\n\n  \t\nls > l\r\n  pwd && nosuch || pwd\npwd");
+  assert(Typed("source s.sh ; pwd",0)==11);
+  assert(!strcmp(Back(11),">source s.sh ; pwd") && !strcmp(Back(10),">pwd") && !strcmp(Back(9),"/") && !strcmp(Back(8),">ls > l"));
+  assert(!strcmp(Back(7),">  pwd && nosuch || pwd") && !strcmp(Back(6),"/") && !strcmp(Back(4),"/") && !strcmp(Back(3),">pwd") && !strcmp(Back(1),"/"));
+  assert(!state.last_status && !state.sequence[0] && !ScriptRunning());
+  Contents("/l","project.gbp\ns.sh\nGBCSYS/HISTORY.DAT\n"); // the typed line's history
+  // A script's result is its last command's; && and || after it see that.
+  Reset();Make("/f.sh","pwd\ncd missing\n");
+  assert(Typed("source f.sh && pwd",0)==5 && state.last_status==COMMAND_FAILURE && !ScriptRunning());
+  assert(Typed("source f.sh || pwd",0)==6 && !strcmp(Back(1),"/") && !state.last_status);
+  Make("/e.sh","");assert(Typed("source e.sh",0)==1 && !state.last_status && !ScriptRunning());
+  // Refusals: a missing file, a directory-less root, a redirection, nesting.
+  Reset();assert(Typed("source nope.sh && pwd",0)==2 && state.last_status==COMMAND_FAILURE);
+  assert(Typed("source",0)==2 && state.last_status==COMMAND_USAGE);
+  assert(Typed("source /",0)==2 && state.last_status==COMMAND_FAILURE);
+  Make("/s.sh","pwd\n");assert(Typed("source s.sh > x",0)==2 && state.last_status==COMMAND_USAGE && Lookup("/x")<0);
+  Make("/n.sh","source n.sh && pwd\n");
+  assert(Typed("source n.sh",0)==3 && state.last_status==COMMAND_USAGE && !ScriptRunning());
+  // A stale record (a session that ended inside a script) doesn't refuse source.
+  Window(FIND_BLOCK);WINDOW[SCRIPT_OFFSET]=1;assert(Typed("source s.sh",0)==3 && !state.last_status);
+  // A line over 40 characters stops the script with its number (ModString is
+  // empty here); a comment may be longer than a chunk. Then the typed line goes on.
+  Reset();Make("/l.sh","pwd\n#"
+    "--------------------------------------------------------------------------------\n"
+    "cat 0123456789012345678901234567890123456789\npwd\n");
+  assert(Typed("source l.sh ; pwd",0)==5 && !strcmp(Back(2),"3") && !strcmp(Back(1),"/") && !state.last_status && !ScriptRunning());
+  assert(Typed("source l.sh && pwd",0)==4 && state.last_status==COMMAND_USAGE);
+  // An empty command ends a script like a long line.
+  Make("/x.sh","pwd &&\npwd\n");assert(Typed("source x.sh",0)==3 && state.last_status==COMMAND_USAGE && !ScriptRunning());
+  // A cancelled command ends the script and the line.
+  Make("/c.sh","pwd\npwd\n");
+  assert(Typed("source c.sh ; pwd",2)==3 && state.last_status==COMMAND_CANCELLED && !ScriptRunning() && !state.sequence[0]);
+  puts("Terminal scripts: lines, comments, CRLF, results, the line's rest, refusals, nesting, long lines and cancellation passed");
+}
 #ifndef TERMINAL_ASM_TEST
 int main(void) {
   const char* valid[]={"build > out"," build 1>>'out file'","build 2> out","build 2>>out","build > \"out file\"","build > out\\ file","cat > out","ls>out"};
@@ -196,6 +257,7 @@ int main(void) {
   Reset();assert(Shell("pwd extra > x")==COMMAND_USAGE && Lookup("/x")<0);
   Reset();Make("/a.txt","hello");Make("/out","old");redirect_short=1;assert(Shell("cat a.txt > out")==COMMAND_IO);redirect_short=0;Contents("/out","old");assert(Lookup("/~t0001.tmp")<0);
   Reset();rows=state.total;assert(!Shell("help"));assert(state.total==rows+14); // TERMCMD echoed it
+  TestScripts();
   puts("Terminal builtins: cat/more/head/hexdump/ls/stat/pwd/history redirection, append, aliases, refusals and write failures passed");
   puts("Terminal redirection: syntax, chunks, append, replacement, I/O failures, rollback and recovery passed");
 }

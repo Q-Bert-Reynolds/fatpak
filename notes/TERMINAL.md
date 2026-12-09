@@ -700,6 +700,41 @@ terminal. Tab completion still covers only a line's first command.
 `bash tests/run_terminal.sh` covers each operator, skips, quoting, refused lines
 and cancellation; `FATPAK_ONLY=terminal_shell` runs sequences on DMG/CGB.
 
+### Scripts (implemented)
+
+`source file` runs a file's lines as if each were typed, one line at a time,
+in the terminal's cwd (a script's `cd` stays in effect). Blank lines and lines
+whose first non-blank character is `#` are skipped; CR LF, a last line without
+its newline, and `;`/`&&`/`||` within a line all work. Each line is echoed as
+it runs (a sequence once, whole). Script lines are not added to history; the
+typed `source` line is.
+
+The script's result is its last command's (a skipped command keeps it, an
+empty script leaves `source`'s 0). The rest of the typed line runs after the
+script on that result: `source setup.sh && build`. A failing command doesn't
+stop a script (no `set -e`). These do, with the line's rest still running on
+their result: a line over the prompt's 40 characters ("Script line N is too
+long", usage 2; comments may be any length), an empty command next to an
+operator (2), or a read error (126). A cancelled command (130) ends the
+script and the whole line. `source` refuses a missing file or a folder (1), a
+redirection, and a `source` inside a running script (2: scripts don't nest, so
+a script can't call itself).
+
+The running script's record lives in `FIND_BLOCK` from offset 256, after
+FIND.MOD's two texts: a flag, the line number, the next line's file offset, the
+rest of the typed line, then the script's path. `TerminalState.sequence` holds
+`SCRIPT_MARK` (a newline, which can't be typed) while the next line comes from
+the file, so TERMINAL continues as it does for a sequence. The history page
+asks the shell page (`TerminalScriptNext`) for each line, which reopens the
+file, seeks to the offset and reads 64 bytes. A typed line clears a stale
+record (a session that ended inside a script). Each script line costs a full
+TERMTOOL/TERMCMD round, like a sequence's commands, and there are no
+variables, arguments, `$?`, `if` or loops. A script can't be stopped between
+commands, only by cancelling one that pages or builds.
+
+`bash tests/run_terminal_redirect.sh` covers scripts against a mock card;
+`FATPAK_ONLY=terminal_shell` runs one on DMG/CGB.
+
 ### Build file redirection (implemented)
 
 `build [project.gbp] > file` replaces stdout's destination; `>>` appends.
@@ -738,7 +773,7 @@ from write failures; the rename sequence is not power-failure atomic. Recovery
 files after an interrupted session must be inspected before removing them.
 
 The logical file handle is `COMMAND_FILE` (2). `TERMTOOL`'s third page owns the
-sink and its bounded record at terminal-block offset 400, before the partial-line
+sink and its bounded record at terminal-block offset 424, before the partial-line
 tail. No file handle or module pointer survives a return. Each chunk opens,
 appends, checks and closes its sink before acknowledgement. Invalid chunks and
 I/O failures keep count intact, fail the command and prevent replacement.

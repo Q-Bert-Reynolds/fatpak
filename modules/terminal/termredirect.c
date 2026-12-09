@@ -34,13 +34,7 @@ static unsigned char spelling_error;
 #endif
 #include "terminal_spelling.h"
 #include "../lib/command_validate.h"
-#define REDIRECT_OFFSET 424 // after the state, also natively (wider ints)
-// mode: 1 replace, 2 append. stage: ready, backup, install, remove backup,
-// rollback, remove temp, done. Never overwrite recovery files from an old run.
-typedef struct {
-  char name[FIELD_MAX + 1];
-  unsigned char mode, channel, stage, exists, error, invocation[2];
-} TerminalRedirectState;
+#define REDIRECT_OFFSET TERMINAL_REDIRECT_OFFSET
 static TerminalRedirectState redirect;
 static char redirect_other[PATH_SIZE];
 typedef char RedirectFits[REDIRECT_OFFSET + sizeof(redirect) <= TERMINAL_OUTPUT_OFFSET ? 1 : -1];

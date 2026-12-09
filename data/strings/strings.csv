@@ -317,7 +317,7 @@ NAME_PATH,row,"NAME.MOD's path (src/editor/name.c: Str's buffer is resident), th
 TERMINAL_PATH,row,TERMINAL.MOD path,/GBCSYS/MODULES/TERMINAL.MOD,/GBCSYS/MODULES/TERMINAL.MOD
 TERMINAL_FOOTER,bar,Terminal pad shortcuts,<SELECT>Keyboard <START>Menu,<SELECT>Teclado <START>Menú
 TERMINAL_KEYS_FOOTER,bar,Terminal keyboard shortcuts,↵Run ≡Menu,↵Ejecutar ≡Menú
-TERMINAL_HELP_COMMANDS,row,Terminal help 11 consecutive lines,help pwd cd ls [-al] stat,help pwd cd ls [-al] stat
+TERMINAL_HELP_COMMANDS,row,Terminal help 11 consecutive lines,help pwd cd ls [-al] stat source,help pwd cd ls [-al] stat source
 TERMINAL_HELP_MORE,row,,cat more head hexdump cp mv rm touch,cat more head hexdump cp mv rm touch
 TERMINAL_HELP_WRITES,row,,clear history modules mkdir rmdir,clear history modules mkdir rmdir
 TERMINAL_HELP_MOVE,row,,Left/Right: move cursor,Izq./Der.: mover cursor
@@ -372,3 +372,5 @@ TERMINAL_STORAGE_ERROR,row,Terminal session or command history could not be save
 TERMINAL_HELP_REDIRECT,row,Terminal help: output redirection (> replace; >> append; 2> errors) and command sequences,"> file, >> append, 2> errors; && ||","> archivo, >> añade, 2> errores; && ||"
 TERMINAL_REDIRECT_UNSUPPORTED,row,Only commands that print text accept > or 2>,This command can't redirect,Esta orden no redirige
 TERMINAL_SEQUENCE_SYNTAX,row,"A ; && or || line has an empty command (a final ; may end it)",Missing command near ; && ||,Falta una orden junto a ; && ||
+TERMINAL_SCRIPT_NESTED,row,source inside a running script (scripts do not nest),A script can't run source,Un script no puede usar source
+TERMINAL_SCRIPT_LONG,row,"a script line longer than the prompt's 40 characters: its line number",Script line {} is too long,La línea {} del script es muy larga

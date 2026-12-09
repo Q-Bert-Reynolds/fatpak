@@ -24,13 +24,13 @@ static unsigned char Prepare(TerminalCommandContext* request) {
   Copy(state.input.text, state.history[state.histories - 1]);
   i = Parse(&command, &arg);
   state.last_status = COMMAND_USAGE; // the tool's handoff below reports success
-  // TERMCMD sends help and every redirected command here unchecked. Arguments
+  // TERMCMD sends help, source and every redirected command here unchecked. Arguments
   // are checked before the redirection's file is created; the shell page runs it.
   if (request->command == TERMINAL_BUILD && (!i || Command(command) != TERMINAL_BUILD)) {
     if (!i) { Print("Syntax: command [word]"); return 0; }
     action = Command(command);
     path[0] = 0;
-    if (action == TERMINAL_INFO || action == TERMINAL_CAT || action == TERMINAL_HEAD || action == TERMINAL_HEX) {
+    if (action == TERMINAL_INFO || action == TERMINAL_CAT || action == TERMINAL_HEAD || action == TERMINAL_HEX || action == COMMAND_SOURCE) {
       if (!arg) { ModString(line, S_TERMINAL_PATH_REQUIRED); Print(line); return 0; }
     }
     else if (action == TERMINAL_LIST) { if (!arg) arg = (char*)"."; }

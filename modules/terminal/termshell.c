@@ -255,6 +255,78 @@ static void ShellHelp(void) {
   ShellEmitLine(COMMAND_STDOUT, ModString(shell_text, S_TERMINAL_HELP_REDIRECT));
 }
 
+// source: the file's lines run as typed ones (TerminalScriptNext gives the
+// history page each). The rest of the line that ran it waits in the record.
+static void ShellSource(void) {
+  unsigned char i;
+  Window(TERMINAL_BLOCK); // Prepare's parse cleared state.options: the record has it
+  if (WINDOW[TERMINAL_REDIRECT_OFFSET + offsetof(TerminalRedirectState, mode)]) {
+    ShellError(S_TERMINAL_REDIRECT_UNSUPPORTED, COMMAND_USAGE); return;
+  }
+  Window(FIND_BLOCK);
+  if (WINDOW[SCRIPT_OFFSET]) { ShellError(S_TERMINAL_SCRIPT_NESTED, COMMAND_USAGE); return; }
+  if (!*path || !TerminalLookup(path)) { ShellError(S_TERMINAL_FILE_ERROR, COMMAND_FAILURE); return; }
+  if (c->entry->dir) { ShellError(S_TERMINAL_TOOL_DIRECTORY, COMMAND_FAILURE); return; }
+  Window(FIND_BLOCK);
+  for (i = 0; i < SCRIPT_REST - SCRIPT_OFFSET; ++i) WINDOW[SCRIPT_OFFSET + i] = 0; // line 0, offset 0
+  WINDOW[SCRIPT_OFFSET] = 1;
+  Copy((char*)WINDOW + SCRIPT_REST, state.sequence);
+  Copy((char*)WINDOW + SCRIPT_PATH, path);
+  state.sequence[0] = SCRIPT_MARK; state.sequence[1] = 0;
+}
+
+// The running script's next line into the input, past blank lines and # ones.
+// At its end, or an error, or with end set, the script stops: the input is
+// empty and the rest of the line that ran it is the sequence again.
+void TerminalScriptNext(BrowseContext* browser, unsigned char end) {
+  unsigned long position;
+  unsigned int number;
+  unsigned char got, n, i, comment = 0;
+  char* text = state.input.text;
+  c = browser;
+  shell_redirected = shell_status = shell_length = shell_channel = shell_cr = 0;
+  text[0] = 0; state.input.length = 0;
+  if (end) goto ended;
+  Window(FIND_BLOCK);
+  number = WINDOW[SCRIPT_LINE] | (unsigned int)WINDOW[SCRIPT_LINE + 1] << 8;
+  for (i = 0; i < 4; ++i) ((unsigned char*)&position)[i] = WINDOW[SCRIPT_POSITION + i];
+  Copy(shell_text, (char*)WINDOW + SCRIPT_PATH);
+  shell_source.data = shell_text;
+  if (ModStream(STREAM_READ_OPEN, &shell_source)) { ShellError(S_TERMINAL_FILE_ERROR, COMMAND_FAILURE); goto ended; }
+  while (1) {
+    shell_source.position = position;
+    if (ModStream(STREAM_SEEK, &shell_source)) { ShellError(S_TERMINAL_READ_ERROR, COMMAND_IO); break; }
+    if (!(got = ShellRead())) break; // its end, or a read error (reported)
+    if (!comment) ++number;
+    for (n = 0; n < got && shell_chunk[n] != '\n'; ++n);
+    position += n + (n < got);
+    for (i = 0; i < n && (shell_chunk[i] == ' ' || shell_chunk[i] == '\t'); ++i);
+    // A comment may be longer than a chunk: skip to its newline.
+    if (comment || (i < n && shell_chunk[i] == '#')) { comment = n == got; continue; }
+    if (n && shell_chunk[n - 1] == '\r') --n;
+    if (n > FIELD_MAX) {
+      ShellEmitLine(COMMAND_STDERR, ModString(PutNumber(ModString(shell_text, S_PART(S_TERMINAL_SCRIPT_LONG, 0)), number),
+        S_PART(S_TERMINAL_SCRIPT_LONG, 1)));
+      shell_status = COMMAND_USAGE;
+      break;
+    }
+    if (i >= n) continue;
+    for (i = 0; i < n; ++i) text[i] = (unsigned char)shell_chunk[i] < 32 ? ' ' : shell_chunk[i];
+    text[n] = 0; state.input.length = n;
+    ModStream(STREAM_CLOSE, &shell_source);
+    Window(FIND_BLOCK);
+    WINDOW[SCRIPT_LINE] = number; WINDOW[SCRIPT_LINE + 1] = number >> 8;
+    for (i = 0; i < 4; ++i) WINDOW[SCRIPT_POSITION + i] = ((unsigned char*)&position)[i];
+    return;
+  }
+  ModStream(STREAM_CLOSE, &shell_source);
+ended:
+  if (shell_status) state.last_status = shell_status;
+  Window(FIND_BLOCK);
+  WINDOW[SCRIPT_OFFSET] = 0;
+  Copy(state.sequence, (char*)WINDOW + SCRIPT_REST);
+}
+
 // action: Command()'s, checked by termtool.c; input: its resolved path or "".
 unsigned char TerminalShell(TerminalCommandContext* request, unsigned char action, const char* input) {
   unsigned char i, error;
@@ -270,6 +342,13 @@ unsigned char TerminalShell(TerminalCommandContext* request, unsigned char actio
   cmd->phase = COMMAND_SERVICE; cmd->output = cmd->diagnostic = COMMAND_CONSOLE;
   ++state.invocation;
   cmd->invocation[0] = state.invocation; cmd->invocation[1] = state.invocation >> 8;
+  if (action == COMMAND_SOURCE) {
+    Copy(path, shell_text);
+    ShellSource();
+    state.last_status = shell_status;
+    Save(0);
+    return 0;
+  }
   Save(0);
   // The input can't be the output (cat a > a): it's the start's "manifest".
   if (!TerminalRedirectStart(request, shell_text, shell_hidden)) return TerminalRedirectFinish(request, shell_hidden);

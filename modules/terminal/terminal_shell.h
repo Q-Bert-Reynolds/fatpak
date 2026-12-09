@@ -37,7 +37,7 @@ static unsigned char Execute(void) {
   if (!*command) return 0;
   state.last_status = COMMAND_USAGE;
   action = Command(command);
-  if (action == TERMINAL_BUILD || action == COMMAND_HELP) {
+  if (action == TERMINAL_BUILD || action == COMMAND_HELP || action == COMMAND_SOURCE) {
     if (c->terminal & TERMINAL_COMMANDS_HOST) return TERMINAL_BUILD;
     goto unavailable;
   }

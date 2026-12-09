@@ -53,38 +53,52 @@ static unsigned char SequenceBlank(const char* text, unsigned char n) {
   for (i = 0; i < n; ++i) if (text[i] != ' ' && text[i] != '\t') return 0;
   return 1;
 }
-// Take one command into the input: a new line's first, or the next one of the
-// pending sequence that its operator and the last result allow. A skipped
-// command leaves the result as it was; a cancelled one ends the line.
+extern void TerminalScriptNext(BrowseContext* browser, unsigned char end);
+static unsigned char ScriptRunning(void) { Window(FIND_BLOCK); return WINDOW[SCRIPT_OFFSET]; }
+// A new line (typed, or a script's): its first command into the input, the
+// rest into the sequence. An empty command refuses the line (and ends a script).
+static void SequenceLine(char* text) {
+  unsigned char at, n, start, end;
+  state.sequence[0] = 0;
+  if ((at = SequenceOperator(text)) == 0xFF) return;
+  Copy(Copy(line, ">"), text); Print(line);
+  state.options = TERMINAL_QUIET;
+  for (start = 0;;) {
+    n = SequenceOperator(text + start);
+    end = n == 0xFF ? Length(text + start) : n;
+    if (SequenceBlank(text + start, end) && !(n == 0xFF && start && text[start - 1] == ';')) {
+      ModString(line, S_TERMINAL_SEQUENCE_SYNTAX); Print(line);
+      state.last_status = COMMAND_USAGE;
+      text[0] = 0; state.input.length = 0;
+      if (ScriptRunning()) TerminalScriptNext(c, 1);
+      return;
+    }
+    if (n == 0xFF) break;
+    start = start + n;
+    start = start + (text[start] == ';' ? 1 : 2);
+  }
+  Copy(state.sequence, text + at);
+  text[at] = 0; state.input.length = at;
+}
+// Take the next command into the input: the pending sequence's that its
+// operator and the last result allow, or a running script's next line. A
+// skipped command leaves the result as it was; a cancelled one ends the line.
 static void SequenceStep(void) {
-  unsigned char at, n, run, start, end;
+  unsigned char at, n, run;
   char* text = state.input.text;
   const char* rest;
-  if (*text) {
-    state.sequence[0] = 0;
-    if ((at = SequenceOperator(text)) == 0xFF) return;
-    Copy(Copy(line, ">"), text); Print(line);
-    state.options = TERMINAL_QUIET;
-    for (start = 0;;) {
-      n = SequenceOperator(text + start);
-      end = n == 0xFF ? Length(text + start) : n;
-      if (SequenceBlank(text + start, end) && !(n == 0xFF && start && text[start - 1] == ';')) {
-        ModString(line, S_TERMINAL_SEQUENCE_SYNTAX); Print(line);
-        state.last_status = COMMAND_USAGE;
-        text[0] = 0; state.input.length = 0;
-        return;
-      }
-      if (n == 0xFF) break;
-      start = start + n;
-      start = start + (text[start] == ';' ? 1 : 2);
-    }
-    Copy(state.sequence, text + at);
-    text[at] = 0; state.input.length = at;
-    return;
-  }
+  if (*text) { SequenceLine(text); return; }
   if (state.sequence[0]) state.options = TERMINAL_QUIET; // nothing left to run: no empty echo
   while (state.sequence[0]) {
-    if (state.last_status == COMMAND_CANCELLED) break;
+    if (state.last_status == COMMAND_CANCELLED) {
+      if (ScriptRunning()) TerminalScriptNext(c, 1);
+      break;
+    }
+    if (state.sequence[0] == SCRIPT_MARK) {
+      TerminalScriptNext(c, 0);
+      if (*text) { state.options = 0; SequenceLine(text); return; }
+      continue; // the script ended: the rest of the line that ran it
+    }
     n = state.sequence[0] == ';' ? 1 : 2;
     run = n == 1 || (state.sequence[0] == '&' ? !state.last_status : state.last_status);
     rest = state.sequence + n;
@@ -107,7 +121,10 @@ unsigned char TerminalHistory(TerminalCommandContext* request) {
   if (request->command == TERMINAL_EXECUTE) {
     HistoryAppend(); // the whole line; a sequence's later commands come empty
     state.recalled = state.history_count;
+    if (state.input.text[0]) { Window(FIND_BLOCK); WINDOW[SCRIPT_OFFSET] = 0; } // typed: no script runs
     SequenceStep();
+    // A script's lines keep coming once this one's commands are done.
+    if (!state.sequence[0] && ScriptRunning()) { state.sequence[0] = SCRIPT_MARK; state.sequence[1] = 0; }
   }
   else if (request->command == TERMINAL_HISTORY) {
     state.last_status = 0;

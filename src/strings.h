@@ -4,8 +4,8 @@
 // PutStr(dest, id) and Str(id) (src/strings.asm), ModString in modules; S_PART(id, n) is the
 // text after its nth {}, up to the next
 #define S_PART(id, n) ((id) | ((n) << 12))
-#define STR_COUNT 373
-#define STR_HASH 0x059Fu
+#define STR_COUNT 375
+#define STR_HASH 0x26BBu
 #define LANGUAGES 2
 #define LANG_CODES "ENES" // 2 characters each: /GBCSYS/LANG/<code>.DAT
 #define S_MENU_FILE 0 // FILE
@@ -326,7 +326,7 @@
 #define S_TERMINAL_PATH 315 // /GBCSYS/MODULES/TERMINAL.MOD
 #define S_TERMINAL_FOOTER 316 // <SELECT>Keyboard <START>Menu
 #define S_TERMINAL_KEYS_FOOTER 317 // ↵Run ≡Menu
-#define S_TERMINAL_HELP_COMMANDS 318 // help pwd cd ls [-al] stat
+#define S_TERMINAL_HELP_COMMANDS 318 // help pwd cd ls [-al] stat source
 #define S_TERMINAL_HELP_MORE 319 // cat more head hexdump cp mv rm touch
 #define S_TERMINAL_HELP_WRITES 320 // clear history modules mkdir rmdir
 #define S_TERMINAL_HELP_MOVE 321 // Left/Right: move cursor
@@ -381,4 +381,6 @@
 #define S_TERMINAL_HELP_REDIRECT 370 // > file, >> append, 2> errors; && ||
 #define S_TERMINAL_REDIRECT_UNSUPPORTED 371 // This command can't redirect
 #define S_TERMINAL_SEQUENCE_SYNTAX 372 // Missing command near ; && ||
+#define S_TERMINAL_SCRIPT_NESTED 373 // A script can't run source
+#define S_TERMINAL_SCRIPT_LONG 374 // Script line {} is too long
 #endif

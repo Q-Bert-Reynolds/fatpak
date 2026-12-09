@@ -649,6 +649,7 @@ static void TerminalShell(const char* image,const char* symbols,const char* data
     const std::string bytes="hello\r\nworld\tx\n\x01\xff";
     std::string lines;for(unsigned i=0;i<12;++i)lines+="l"+std::to_string(i)+(i==3?"\r\n":"\n");
     put("/a.txt",bytes);put("/lines.txt",lines);put("/app.txt","old;");put("/d/x.txt","x");
+    put("/run.sh","# setup\ncd d\npwd > /sa\n\ncat missing || pwd > /sb\r\ncd /\n");put("/nest.sh","source nest.sh\n");
     GearboyCore core;core.Init();core.SetEverdriveFolder(folder);core.SetPS2KeyboardEnabled(true);
     Check(core.LoadROM(image,!color),"terminal shell ROM");auto memory=core.GetMemory();auto syms=Symbols(symbols);
     auto byte=[&](const char* name){return memory->Read(syms.at(name));};
@@ -696,6 +697,11 @@ static void TerminalShell(const char* image,const char* symbols,const char* data
     command("clear");command("pwd > s1 && cat s1 > s2");Check(has(">pwd > s1 && cat s1 > s2") && !has(">pwd > s1"),"a sequence is echoed once");
     Check(result("s2")=="/\n","&& runs redirected commands in order");
     command("clear");command("pwd &&");Check(has("Missing command near ; && ||"),"an empty command refuses the line");
+    // Scripts: a file's lines run as typed (comments and blanks skipped), then the line's rest.
+    command("clear");command("source run.sh && pwd > sc");
+    Check(has(">source run.sh && pwd > sc") && has(">cd d") && has(">cat missing || pwd > /sb") && !has(">pwd > sc"),"a script's lines are echoed as they run");
+    Check(result("sa")=="/d\n" && result("sb")=="/d\n" && result("sc")=="/\n","source runs a script's lines, then the line's rest");
+    command("clear");command("source nest.sh");Check(has("A script can't run source"),"scripts don't nest");
     command("clear");command("help");Check(has("Left/Right: move cursor") && has("rm [--] file: permanent delete") && [&](){for(unsigned r=0;r<16;++r)if(row(r).find("> file, >> append, 2>")==0)return true;return false;}(),"help prints localized rows");
     command("clear");command("ls d");Check(has("x.txt") && byte("_module_id")==24,"plain ls still runs TERMREAD");
     for(unsigned i=0;i<32;++i)Check(memory->Read(syms.at("stack_top")+i)==0xA5,"shell builtins stay within the host stack");
@@ -733,6 +739,9 @@ static void TerminalTools(const char* image,const char* symbols,const char* data
             0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};
         for(char ch:text)key(ch==' '?0x29:ch=='/'?0x4A:ch=='.'?0x49:ch=='-'?0x4E:ch=='\''?0x52:scans[ch-'a']);
         key(0x5A);Frames(core,600);
+        // TERMTOOL/TERMCMD may still be loading; back at the prompt, wait for it to stay.
+        for(unsigned n=0;n<6000 && (byte("_module_id")==27 || byte("_module_id")==28);++n)Frames(core,1);
+        if(byte("_module_id")==24)for(unsigned n=0,still=0;n<6000 && still<120;++n){Frames(core,1);still=byte("_module_id")==24 && byte("_module_busy")?still+1:0;}
     };
     auto terminal=[&](){key(0x0D);for(unsigned wait=0;wait<2400 && !(byte("_module_id")==24 && byte("_module_busy") && row(0).find(">")==0);++wait)Frames(core,1);Frames(core,20); // TERMINAL, history, TERMINAL's prompt
     Check(byte("_module_id")==24,"enter terminal");};

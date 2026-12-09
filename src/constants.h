@@ -35,7 +35,7 @@
 //Complete output is spooled to /GBCSYS/TERM.TMP// bounded command history persists on SD.
 //Owned only while Browse is active// independent of sort, document and module scratch.
 #define TERMINAL_BLOCK     0x3A05u//3 blocks, up to SORT_BLOCK
-#define FIND_BLOCK         0x3A04u//FIND.MOD's last search (offset 0) and replacement (offset 64), NUL-terminated Latin-1
+#define FIND_BLOCK         0x3A04u//FIND.MOD's last search (offset 0) and replacement (offset 64), NUL-terminated Latin-1// a terminal script's state from offset 256 (SCRIPT_OFFSET)
 #define THEME_LIST_BLOCK   0x3A80u//the themes in /GBCSYS/THEMES for THEME.MOD: their count, then names from offset 16, 16 bytes each
 #define THEME_LIST_MAX     31
 #define THEME_JSON_BLOCK   0x3A81u//a theme file's text, THEME.MOD's to parse or to save (src/ui/theme.c)
