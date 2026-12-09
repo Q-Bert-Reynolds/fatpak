@@ -147,6 +147,8 @@ int main(void) {
   Reset();ParseRedirect("build > out");redirect_fail_op=STREAM_REPLACE_OPEN;assert(!TerminalRedirectStart(&request,"/project.gbp",0));assert(request.invocation.status==COMMAND_IO);assert(Lookup("/out")<0);
   Reset();Make("/out","old");ParseRedirect("build > out");redirect_fail_op=STREAM_CLOSE;assert(!TerminalRedirectStart(&request,"/project.gbp",0));redirect_fail_op=255;Finish("");Contents("/out","old");assert(Lookup("/~t0007.tmp")<0);
   Reset();request.invocation.id=COMMAND_ASM;ParseRedirect("asm main.asm > out");assert(redirect.mode);assert(!TerminalRedirectStart(&request,"/main.asm","/out"));assert(!write_opens);
+  Reset();request.invocation.id=COMMAND_CC;ParseRedirect("cc -S main.c 2> out");assert(redirect.mode);
+  Reset();ParseRedirect("ccx main.c > out");assert(!redirect.mode);
   Reset();request.invocation.id=COMMAND_ASM;ParseRedirect("asm main.asm > out");assert(!TerminalRedirectStart(&request,"/main.asm","/~t0007.tmp"));assert(!write_opens);
   Reset();request.invocation.id=COMMAND_ASM;ParseRedirect("asm main.asm 2> out");assert(TerminalRedirectStart(&request,"/main.asm","/main.gb"));Chunk(12);assert(!request.error);Finish("asm: failed\n");assert(disk[Lookup("/out")].size==24);
   Reset();Start("build > out");Finish("");ParseRedirect("pwd");assert(!redirect.mode);

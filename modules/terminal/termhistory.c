@@ -21,13 +21,16 @@
 #define visible history_visible
 #define offset history_offset
 #define stream_buffer history_stream_buffer
+#define AsmGet history_AsmGet
+#define AsmSet history_AsmSet
+#define AsmText history_AsmText
 #endif
 // History is a separate phase of TERMTOOL; only PSRAM state crosses pages.
 #define TERMINAL_HISTORY_WRITER
 #define TERMINAL_HISTORY_READER
 #include "terminal_console.h"
 #include "terminal_history.h"
-extern unsigned char TerminalAsmParse(TerminalCommandContext* request);
+unsigned char TerminalAsmParse(TerminalCommandContext* request);
 extern unsigned char TerminalRedirectParse(TerminalCommandContext* request);
 extern unsigned char TerminalRedirectOutput(TerminalCommandContext* request);
 unsigned char TerminalHistory(TerminalCommandContext* request) {
@@ -100,4 +103,131 @@ unsigned char TerminalOutput(TerminalCommandContext* request) {
   OutputSave(0);
   Save(0);
   return 0;
+}
+
+#include "../assembler/asm.h"
+#include "../cc/cc_ctx.h"
+#include <stddef.h>
+#include "terminal_asm.h"
+static char asm_tokens[FIELD_MAX + 1];
+// Decode only this command's bounded words, with the ordinary shell's quoting
+// and escape rules. Leave rejected input for TERMCMD's normal syntax reporting.
+unsigned char TerminalAsmParse(TerminalCommandContext* request) {
+  char* args[COMMAND_ARG_MAX];
+  const char* s;
+  char* d;
+  unsigned char n = 0, active = 0, quote = 0, ch, i, bytes, mode, dot;
+  c = request->browser; Save(1);
+  AsmSet(A_VALID, 0);
+  s = state.input.text; d = asm_tokens;
+  while ((ch = *s++)) {
+    if (!quote && (ch == ' ' || ch == '\t')) { if (active) { *d++ = 0; active = 0; } continue; }
+    if (!active) { if (n == COMMAND_ARG_MAX) return 0; args[n++] = d; active = 1; }
+    if (ch == '\\' && quote != '\'') { if (!(ch = *s++)) return 0; }
+    else if (ch == '\'' || ch == '"') {
+      if (!quote) { quote = ch; continue; }
+      if (quote == ch) { quote = 0; continue; }
+    }
+    else if (!quote && (ch == ';' || ch == '|' || ch == '&' || ch == '<' || ch == '>' || ch == '$')) return 0;
+    *d++ = ch;
+  }
+  *d = 0;
+  if (!n) return 0;
+  mode = Equal(args[0], "cc");
+  if (!mode && !Equal(args[0], "asm")) return 0;
+  if (quote) goto normalized;
+  // asm source.asm [-o output]; cc [-S] source.c [-o output]
+  i = 1;
+  if (mode && n > 1 && Equal(args[1], "-S")) { mode = CC_ASM; i = 2; }
+  ch = n - i;
+  if ((ch != 1 && ch != 3) || !*args[i] || args[i][0] == '-' ||
+      (ch == 3 && (!Equal(args[i + 1], "-o") || !*args[i + 2]))) goto normalized;
+  bytes = d - asm_tokens + (active ? 1 : 0);
+  AsmText(A_SOURCE, args[i], 0);
+  if (ch == 3) AsmText(A_ARGOUT, args[i + 2], 0);
+  else { // the source's extension replaced: .gb, or .asm for cc -S
+    Copy(path, args[i]);
+    for (dot = ch = 0; path[ch]; ++ch) if (path[ch] == '.') dot = ch; else if (path[ch] == '/') dot = 0;
+    if (!dot) goto normalized;
+    Copy(path + dot, mode == CC_ASM ? ".asm" : ".gb");
+    AsmText(A_ARGOUT, path, 0);
+  }
+  Window(ASM_COMMAND_BLOCK);
+  for (i = 0; i < bytes; ++i) WINDOW[A_WORDS + i] = asm_tokens[i];
+  WINDOW[A_ARGC] = n; WINDOW[A_BYTES] = bytes; WINDOW[A_MODE] = mode; WINDOW[A_VALID] = 1;
+normalized:
+  if (!(state.options & 128)) { Copy(Copy(line, ">"), state.input.text); Print(line); }
+  state.options = 128;
+  Copy(state.input.text, mode ? "cc" : "asm");
+  state.input.length = state.input.caret = state.input.anchor = mode ? 2 : 3; state.input.left = 0;
+  Save(0);
+  return 0;
+}
+static unsigned int AsmAdd(unsigned int n, const char* text) {
+  while (*text && n < 256) WINDOW[256 + n++] = *text++;
+  return n;
+}
+static void AsmNumber(char* out, unsigned int number) {
+  static const unsigned int tens[] = {10000,1000,100,10,1};
+  unsigned char i, digit, started = 0;
+  for (i = 0; i < 5; ++i) {
+    for (digit = '0'; number >= tens[i]; ++digit) number -= tens[i];
+    if (digit != '0' || started || i == 4) { *out++ = digit; started = 1; }
+  }
+  *out = 0;
+}
+// stderr: line (the file's name), its row, then piece (the error). Restores the
+// clipboard first: the text goes in its backup's place.
+static void AsmReport(TerminalCommandContext* request, unsigned int row) {
+  unsigned int n;
+  unsigned char i;
+  if (AsmGet(A_BACKUP)) { // the clipboard back first: the text goes in its backup's place
+    Window(SORT_META);
+    for (i = 0; i < PATH_SIZE + FS_NAME_SIZE; ++i) c->clipboard[i] = WINDOW[256 + i];
+    AsmSet(A_BACKUP, 0);
+  }
+  Window(SORT_META);
+  n = AsmAdd(0, line);
+  Copy(line, "\nLine "); AsmNumber(line + 6, row);
+  n = AsmAdd(n, line); n = AsmAdd(n, "\n"); n = AsmAdd(n, piece); n = AsmAdd(n, "\n");
+  request->output.block[0] = SORT_META & 255; request->output.block[1] = SORT_META >> 8;
+  request->output.offset[0] = 0; request->output.offset[1] = 1;
+  request->output.count[0] = n; request->output.count[1] = n >> 8;
+  request->output.channel = COMMAND_STDERR; request->output.flags = COMMAND_OUTPUT_END;
+}
+static void AsmDiagnostic(TerminalCommandContext* request, unsigned char code) {
+  AsmContext* context = (AsmContext*)c->clipboard;
+  Copy(line, context->name + context->base);
+  ModString(piece, S_ERR_SYNTAX + code - 1);
+  AsmReport(request, context->line);
+}
+// CCERR.MOD's text without its box (notes/CC_ERRORS.md has the codes): the file
+// (the unit or an #include as written), its line, C ERROR n and the name it's about.
+static void CcDiagnostic(TerminalCommandContext* request, unsigned char code) {
+  unsigned char file, i;
+  unsigned int row;
+  char* end;
+  Window(CC_STATE_BLOCK);
+  file = WINDOW[offsetof(CcState, err_file)];
+  row = WINDOW[offsetof(CcState, err_line)] | (unsigned int)WINDOW[offsetof(CcState, err_line) + 1] << 8;
+  end = ModString(piece, S_PART(S_C_ERROR, 0));
+  AsmNumber(end, code); end += Length(end);
+  end = ModString(end, S_PART(S_C_ERROR, 1));
+  Window(CC_STATE_BLOCK);
+  if (WINDOW[offsetof(CcState, err_extra)]) *end++ = '\n';
+  for (i = 0; end < piece + WIDTH - 1 && (*end = WINDOW[offsetof(CcState, err_extra) + i]); ++i) ++end;
+  *end = 0;
+  if (file) {
+    Window(CC_FILENAME_BLOCK + (file >> 3));
+    for (i = 0; i < WIDTH && (line[i] = WINDOW[((file & 7) << 6) + i]); ++i);
+    line[i] = 0;
+  }
+  else Copy(line, CC_NAME);
+  AsmReport(request, row);
+}
+// The asm/cc adapter's diagnostic (termasm.c's page is full): ASM.MOD's or
+// LINK.MOD's error code, or a CC pass's (cc).
+void TerminalAsmReport(TerminalCommandContext* request, unsigned char code, unsigned char cc) {
+  c = request->browser;
+  if (cc) CcDiagnostic(request, code); else AsmDiagnostic(request, code);
 }

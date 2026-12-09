@@ -474,7 +474,8 @@ handles, offsets and terminated words; callers additionally restrict descriptors
 to their owned PSRAM allocations. Loader checks/approved module IDs still apply.
 Phase values are ready (0), host service pending (1), and done (2). Build command
 ID 1 requests continuation 1; the completed record retains that token.
-Standalone assembler ID 2 uses host phase requests between ASM and LINK.
+Standalone assembler ID 2 uses host phase requests between ASM and LINK;
+standalone compiler ID 3 adds one for each CC pass before them.
 
 Handle 0 is disconnected and 1 is the console. The build adapter uses no stdin
 and console output/diagnostics. Tool errors now enter scrollback before the result
@@ -499,7 +500,7 @@ cancellation, not rollback. Once output writes have started, they finish normall
 The menu's build/run flow keeps its existing input behavior.
 Command status is 0 success, 1 tool failure, 2 usage error, 126 filesystem error,
 127 unavailable module, or 130 cancelled. Raw loader/filesystem errors have
-separate bytes. The project-build and standalone-assembler adapters populate these command results;
+separate bytes. The project-build, standalone-assembler and compiler adapters populate these command results;
 legacy shell commands keep their existing reporting.
 
 Build diagnostics and paths borrow the existing host buffer's two halves between
@@ -589,6 +590,41 @@ errors, cleanup and clipboard restoration. `FATPAK_ONLY=terminal_asm bash
 tests/run_browser_menu.sh` tests the actual ASM/LINK modules on DMG/CGB, including
 strict includes, ignored projects, quoted output, redirected diagnostics,
 cancellation and pending-editor/clipboard/find-buffer ownership.
+
+### Standalone compiler (implemented)
+
+`cc source.c` compiles a saved C file and builds a ROM from it, `source.gb`
+beside it; `cc -S source.c` stops after code generation and writes the
+assembly, `source.asm`. `-o output` picks another output for either. The unit
+is a whole program, as FILE > BUILD of a `.c` outside a project makes one: the
+runtime (`/GBCSYS/CC/crt0.asm`, `ccrt.asm`, `crtend.asm`) is `INCLUDE`d around
+it, so `-S` output assembles on its own with `asm`. Nearby `project.gbp` files
+and their `-D` defines are ignored. Quoted `#include`s resolve from the source's
+folder only (the strict roots `asm` uses), `<name>` from `/GBCSYS/CC/include`.
+
+The source must be an existing `.c` file of at most 65,535 bytes, checked like
+`asm`'s. CCA.MOD reads it from the card itself (the editor is never opened or
+saved); the rule is that a `CcContext.source` is a project unit only when PREP.MOD
+asked for it (`ASM_COMPILE` in the shared `AsmContext`'s kind). Outputs are new
+files only, as for `asm`, and `>`, `>>`, `2>` and `2>>` work the same way.
+
+The adapter is `asm`'s (`termasm.c`, command ID 3, mode byte 3 of the state
+block, laid out in `terminal_asm.h`). Its page was full, so the shared `asm`/`cc`
+parser and the stderr diagnostics are on TERMTOOL's second page (`termhistory.c`). Each CC pass is its own host phase: continuation operation 4 with
+byte 1 = 3 asks the host to run the pass the `CcContext` names (`next`, `path`),
+and the host runs only CCA, CCB or CCC (IDs 13–15), with BUILD's progress box.
+The adapter also requires each pass to name a later one. After CCC.MOD it either
+writes `CC_OUT_BLOCK`'s text (`-S`) or requests ASM and LINK as `asm` does. The
+unit's name and source path (one string) follow the `AsmContext` in the borrowed
+clipboard, which CCC.MOD doesn't touch. CCERR.MOD isn't run: on a failed pass the
+adapter writes the unit or `#include` name, `Line n`, `C ERROR n` and the name it's
+about from `CcState` to stderr. Hold B, or queue Escape/Ctrl+C, to stop at the end
+of any pass.
+
+`bash tests/run_terminal_asm.sh` covers the pass chain, ROM and `-S` output,
+compile errors, pass order, cancellation and usage; `FATPAK_ONLY=terminal_asm`
+builds and runs a C program with an include on DMG/CGB, writes `-S` output,
+redirects a compile error and cancels between passes.
 
 ### Build file redirection (implemented)
 

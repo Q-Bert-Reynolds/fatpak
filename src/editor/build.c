@@ -31,7 +31,7 @@ typedef char BuildTextFitsScratch[FS_NAME_SIZE + 3 * LANG_MAX <= 256 ? 1 : -1];
 extern unsigned char build_c;
 // Only the explicit terminal build polls input. All module pages and buffers
 // have been restored before this runs; never abort from ModProgress or SD I/O.
-static unsigned char BuildPoll(void) {
+unsigned char BuildPoll(void) { // also the terminal's CC passes (src/browser/terminal.c)
   unsigned int window;
   unsigned char stopped, key;
   if (!(build_c & 2)) return 0;
@@ -137,7 +137,7 @@ static void WriteOutputs(const AsmContext* c, char* path) {
 // LINK.MOD's: what it's doing; CC's passes (pass 6 to 8, cc_core.c's cc_progress): which of the
 // three, and the line in progress (pass and progress are clear of the CcContext's fields). The time (both modules') moves at every redraw, every 5 s while the build is
 // working: if it stops, so has the build. (FIXED, and only calling what's outside the module's pages.)
-static void BuildProgress(char* text) {
+void BuildProgress(char* text) { // also the terminal's CC passes
   const AsmContext* c = module_context;
   unsigned char cc = c->pass >= 6;
   unsigned int pass = cc ? S_CC_PASS : c->pass == 1 ? S_BUILD_PASS1 : c->pass == 5 ? S_BUILD_UNIT : S_BUILD_PASS2;

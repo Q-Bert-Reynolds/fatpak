@@ -366,5 +366,5 @@ TERMINAL_TOUCH_ERROR,row,Terminal file creation or timestamp update failed,File 
 TERMINAL_TOOL_PATH,row,Terminal application adapter,/GBCSYS/MODULES/TERMTOOL.MOD,/GBCSYS/MODULES/TERMTOOL.MOD
 TERMINAL_TOOL_DIRECTORY,row,Command requires a regular file,A file is required,Se requiere un archivo
 TERMINAL_TOOL_APPLICATION,row,Run accepts Game Boy applications,Use a .gb or .gbc application,Usa una aplicacion .gb o .gbc
-TERMINAL_HELP_TOOLS,row,Terminal help application and search commands,edit open run find grep build asm,edit open run find grep build asm
+TERMINAL_HELP_TOOLS,row,Terminal help application and search commands,edit open run find grep build asm cc,edit open run find grep build asm cc
 TERMINAL_STORAGE_ERROR,row,Terminal session or command history could not be saved,Terminal storage error,Error de disco del terminal

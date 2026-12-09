@@ -55,7 +55,8 @@ D-pad scrolls, B held runs, the header and footer say where you are, START opens
 **Shell.** SELECT (Tab) in the browser opens a command line in its folder; CLOSE in its menu goes back.
 `help` lists the commands: `cd`, `ls [-al]`, `stat`, `cat`/`more`, `head`, `hexdump`, `mkdir`, `rmdir`, `cp`,
 `mv`, `rm`, `touch`, `edit`, `open`, `run`, `find`, `grep`, `build [project.gbp]`, `asm source.asm [-o out.gb]`,
-`history`, `modules` and `clear`. `build` and `asm` accept `>`, `>>`, `2>` and `2>>`. Up/Down recall earlier
+`cc [-S] source.c [-o out]` (a ROM, or with `-S` the assembly), `history`, `modules` and `clear`. `build`, `asm`
+and `cc` accept `>`, `>>`, `2>` and `2>>`. Up/Down recall earlier
 commands (kept on the card), Tab completes commands and paths, and long output pauses a page at a time (A goes
 on, B stops). Page Up/Down scroll back through the session; on the pad, B + Up/Down scroll a row, and SELECT shows
 the on-screen keyboard, whose bottom row has Tab and the scroll arrows. Hold B (or press Escape or Ctrl+C) to stop

@@ -400,16 +400,16 @@ static void TerminalBuild(const char* image,const char* symbols,const char* data
             pm->Write(ps.at("kb_event_buffer"),key);pm->Write(ps.at("kb_event_buffer")+1,mods);
         };
         pm->Write(ps.at("_build_c"),0);event(27,0);
-        Check(!Call(probe,ps.at("_src_editor_build_c_BuildPoll__far")) && !pm->Read(ps.at("kb_event_read")),"menu builds leave keyboard input untouched");
+        Check(!Call(probe,ps.at("_BuildPoll__far")) && !pm->Read(ps.at("kb_event_read")),"menu builds leave keyboard input untouched");
         pm->Write(ps.at("_build_c"),2);
         for(unsigned i=0;i<6;++i) {
             const unsigned keys[]={27,'c','C','c','x','a'},mods[]={0,0x20,0x20,0,0x20,0};
             event(keys[i],mods[i]);
-            Check(!!Call(probe,ps.at("_src_editor_build_c_BuildPoll__far"))==(i<3),"Escape and Ctrl+C cancel; ordinary typing does not");
+            Check(!!Call(probe,ps.at("_BuildPoll__far"))==(i<3),"Escape and Ctrl+C cancel; ordinary typing does not");
             Check((pm->Read(ps.at("kb_event_read"))==pm->Read(ps.at("kb_event_write")))==(i<4),"checkpoints consume Escape and c, leave other typing queued");
         }
         probe.KeyPressed(B_Key);
-        Check(Call(probe,ps.at("_src_editor_build_c_BuildPoll__far")),"held B cancels at a restored host checkpoint");
+        Check(Call(probe,ps.at("_BuildPoll__far")),"held B cancels at a restored host checkpoint");
     }
     GearboyCore core;core.Init();core.SetEverdriveFolder(folder);core.SetPS2KeyboardEnabled(true);
     Check(core.LoadROM(image,!color),"terminal tools ROM");auto memory=core.GetMemory();auto syms=Symbols(symbols);
@@ -537,6 +537,11 @@ static void TerminalAsm(const char* image,const char* symbols,const char* data,b
     put("/small.asm",small);put("/space name.asm",small);put("/cancel.asm",small);
     put("/bad.asm","SECTION \"bad\", ROM0[$150]\n jp Missing\n");
     put("/plain.txt","pending\n");put("/keep.gb","keep");
+    std::string ccbase=std::string(data).substr(0,std::string(data).find_last_of('/'))+"/CC/";
+    mkdir((root+"/GBCSYS/CC").c_str(),0700);
+    for(const char* name:{"ccrt.asm","crt0.asm","crtend.asm"})Write(root+"/GBCSYS/CC/"+name,Read(ccbase+name));
+    put("/folder/value.h","#define VALUE 40\n");put("/folder/prog.c","#include \"value.h\"\nint add(int a, int b) { return a + b; }\nint main(void) { return add(VALUE, 2); }\n");
+    put("/broken.c","int main(void) {\n  return missing;\n}\n");
     if(unavailable)Check(!unlink((root+"/GBCSYS/MODULES/ASM.MOD").c_str()),"remove standalone assembler fixture");
     if(!unavailable) {
         char probeFolder[]="/tmp/fatpak-asm-service-XXXXXX";Check(mkdtemp(probeFolder),"assembler service guard SD");
@@ -557,7 +562,7 @@ static void TerminalAsm(const char* image,const char* symbols,const char* data,b
     auto byte=[&](const char* name){return memory->Read(syms.at(name));};
     auto word=[&](const char* name){unsigned a=syms.at(name);return memory->Read(a)|(memory->Read(a+1)<<8);};
     auto row=[&](unsigned n){std::string t;for(unsigned i=0;i<40;++i){unsigned ch=memory->Read(syms.at("tile_buffer")+n*40+i);if(!ch)break;t+=char(ch);}while(!t.empty()&&t.back()==' ')t.pop_back();return t;};
-    auto latest=[&](){std::string t;for(unsigned r=0;r<16;++r)if(row(r).find("asm: ")==0)t=row(r);return t;};
+    auto latest=[&](const char* word="asm: "){std::string t;for(unsigned r=0;r<16;++r)if(row(r).find(word)==0)t=row(r);return t;};
     auto pad=[&](Gameboy_Keys k){core.KeyPressed(k);Frames(core,4);core.KeyReleased(k);Frames(core,90);};
     auto key=[&](u8 code){core.QueuePS2KeyboardScanCode(code);Frames(core,4);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(code);Frames(core,50);};
     unsigned cancel=0;
@@ -566,6 +571,7 @@ static void TerminalAsm(const char* image,const char* symbols,const char* data,b
         const u8 scans[]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};
         for(char ch:text) {
             if(ch=='>'){core.QueuePS2KeyboardScanCode(0x12);Frames(core,4);key(0x49);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(0x12);Frames(core,4);}
+            else if(ch>='A'&&ch<='Z'){core.QueuePS2KeyboardScanCode(0x12);Frames(core,4);key(scans[ch-'A']);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(0x12);Frames(core,4);}
             else key(ch==' '?0x29:ch=='/'?0x4A:ch=='.'?0x49:ch=='-'?0x4E:ch=='\''?0x52:ch=='2'?0x1E:scans[ch-'a']);
         }
         key(0x5A);
@@ -611,6 +617,21 @@ static void TerminalAsm(const char* image,const char* symbols,const char* data,b
     cancel=6;command("asm cancel.asm");Check(latest()=="asm: cancelled" && Read(root+"/cancel.gb").empty(),"standalone cancellation stops before link and publication");preserved();
     cancel=10;command("asm cancel.asm -o other2.gb");Check(latest()=="asm: cancelled" && Read(root+"/other2.gb").empty(),"standalone cancellation after linking preserves output");preserved();
     fprintf(stderr,"%s standalone asm: saved sources, includes, explicit/quoted outputs, streams, failures, cancellation and ownership passed\n",color?"CGB":"DMG");
+    // cc: CCA/CCB/CCC from the card, then ASM/LINK; the ROM runs main (its int at $C000, $A5 at $C002 when it returns)
+    command("cc folder/prog.c");
+    if(latest("cc: ")!="cc: OK"){for(unsigned r=0;r<20;++r)fprintf(stderr,"%u|%s\n",r,row(r).c_str());}
+    Check(latest("cc: ")=="cc: OK","standalone cc builds a ROM");preserved();
+    {
+        GearboyCore run;run.Init();Check(run.LoadROM((root+"/folder/prog.gb").c_str(),!color),"standalone cc ROM loads");Frames(run,120);
+        auto rm=run.GetMemory();Check((rm->Read(0xC000)|(rm->Read(0xC001)<<8))==42 && rm->Read(0xC002)==0xA5,"standalone cc ROM runs main with its include");
+    }
+    command("cc -S folder/prog.c");auto listing=Read(root+"/folder/prog.asm");std::string text(listing.begin(),listing.end());
+    Check(latest("cc: ")=="cc: OK" && text.find("_main")!=std::string::npos && text.find("crt0.asm")!=std::string::npos,"standalone cc -S writes the wrapped assembly");
+    command("cc broken.c 2> cerr.txt");command("cp cerr.txt cc.txt");auto cerr=Read(root+"/cc.txt");std::string ctext(cerr.begin(),cerr.end());
+    if(ctext.find("broken.c\nLine 2\n")!=0){fprintf(stderr,"cc stderr: %s\n",ctext.c_str());for(unsigned r=0;r<20;++r)fprintf(stderr,"%u|%s\n",r,row(r).c_str());}
+    Check(ctext.find("broken.c\nLine 2\n")==0 && ctext.find("missing")!=std::string::npos && ctext.find("cc: failed\n")!=std::string::npos && Read(root+"/broken.gb").empty(),"standalone cc reports compile errors without a ROM");preserved();
+    cancel=14;command("cc folder/prog.c -o stop.gb");Check(latest("cc: ")=="cc: cancelled" && Read(root+"/stop.gb").empty(),"standalone cc cancels between passes");preserved();
+    fprintf(stderr,"%s standalone cc: passes from the card, includes, ROM, -S, errors, cancellation and ownership passed\n",color?"CGB":"DMG");
 }
 
 static void TerminalTools(const char* image,const char* symbols,const char* data,bool color) {
@@ -718,7 +739,9 @@ static void TerminalFiles(const char* image,const char* symbols,const char* data
         for(char ch:text)key(ch==' '?0x29:ch=='/'?0x4A:ch=='.'?0x49:ch=='-'?0x4E:ch=='\''?0x52:scans[ch-'a']);
         key(0x5A);Frames(core,240);
         for(unsigned i=0;i<300 && byte("_module_id")!=24;++i) {
-            if(byte("_module_id")==3){for(unsigned r=0;r<16;++r)infoRows.push_back(row(r));key(0x66);}
+            if(byte("_module_id")==3){ // FILEINFO is current while it loads: wait for its screen
+                for(unsigned n=0;n<1200 && row(0).find(">")==0;++n)Frames(core,1);Frames(core,20);
+                for(unsigned r=0;r<16;++r)infoRows.push_back(row(r));key(0x66);}
             else Frames(core,60);
         }
         Check(byte("_module_id")==24,"file command returns to terminal");Frames(core,120);

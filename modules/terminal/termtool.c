@@ -11,7 +11,7 @@
 
 extern unsigned char TerminalRedirectStart(TerminalCommandContext* request, const char* manifest, const char* output);
 extern unsigned char TerminalRedirectFinish(TerminalCommandContext* request, const char* summary);
-extern unsigned char TerminalAsmStart(TerminalCommandContext* request);
+extern unsigned char TerminalAsmStart(TerminalCommandContext* request, unsigned char cc);
 extern unsigned char TerminalAsmStep(TerminalCommandContext* request);
 static unsigned char Prepare(TerminalCommandContext* request) {
   char *command, *arg;
@@ -19,10 +19,11 @@ static unsigned char Prepare(TerminalCommandContext* request) {
   if (!state.histories) return 0;
   Copy(state.input.text, state.history[state.histories - 1]);
   if (!Parse(&command, &arg)) return 0; // TERMCMD already checked syntax.
-  if (Equal(command, "asm")) {
+  i = Equal(command, "cc");
+  if (i || Equal(command, "asm")) {
     // Only BuildRequest's full record has room for the invocation AsmInit writes.
     if (request->command != TERMINAL_BUILD) return 0;
-    Save(0); action = TerminalAsmStart(request); Save(1); return action;
+    Save(0); action = TerminalAsmStart(request, i); Save(1); return action;
   }
   action = Command(command);
   if (action == TERMINAL_GREP) {
@@ -136,7 +137,7 @@ extern unsigned char TerminalHistory(TerminalCommandContext* request);
 unsigned char ModuleMain(TerminalCommandContext* request) {
   unsigned char action = 0;
   if (request->command == TERMINAL_COMMAND_FILE) {
-    if (request->invocation.id == COMMAND_ASM && request->invocation.phase == COMMAND_SERVICE)
+    if ((request->invocation.id == COMMAND_ASM || request->invocation.id == COMMAND_CC) && request->invocation.phase == COMMAND_SERVICE)
       return TerminalAsmStep(request);
     return TerminalRedirectFinish(request, 0);
   }
@@ -147,9 +148,9 @@ unsigned char ModuleMain(TerminalCommandContext* request) {
   Save(1);
   if (request->command == TERMINAL_BUILD_RESULT) {
     ModuleCommand* cmd = &request->invocation;
-    if (CommandValid(cmd) && cmd->phase == COMMAND_DONE && (cmd->id == COMMAND_BUILD || cmd->id == COMMAND_ASM)) {
+    if (CommandValid(cmd) && cmd->phase == COMMAND_DONE && cmd->id >= COMMAND_BUILD && cmd->id <= COMMAND_CC) {
       state.last_status = cmd->status;
-      Copy(line, cmd->id == COMMAND_ASM ? "asm" : "build");
+      Copy(line, cmd->id == COMMAND_ASM ? "asm" : cmd->id == COMMAND_CC ? "cc" : "build");
       Copy(line + Length(line), !cmd->status ? ": OK" : cmd->status == COMMAND_UNAVAILABLE ? ": unavailable" :
         cmd->status == COMMAND_CANCELLED ? ": cancelled" : ": failed");
       if ((cmd->status ? cmd->diagnostic : cmd->output) == COMMAND_CONSOLE) Print(line);

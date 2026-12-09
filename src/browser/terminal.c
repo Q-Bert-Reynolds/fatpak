@@ -130,8 +130,8 @@ static void RedirectFile(TerminalCommandContext* request) {
   request->error = i == PATH_SIZE ? 6 : FileRename(browser->path, (char*)buffer + 256);
 }
 
-// One approved assembler phase at a time; the adapter owns the live context in
-// browser WRAM0. Restore the host before polling input or invoking another module.
+// One approved assembler or compiler phase at a time; the adapter owns the live
+// context in browser WRAM0. Restore the host before polling input or invoking another module.
 static void TerminalService(TerminalCommandContext* request) __naked {
   (void)request;
   __asm
@@ -157,9 +157,10 @@ static void TerminalService(TerminalCommandContext* request) __naked {
     ld a, 19
     jr nz, .result
     ld a, [hl+]
-    cp a, COMMAND_ASM
+    sub a, COMMAND_ASM     ;// COMMAND_ASM or COMMAND_CC
+    cp a, 2
     ld a, 19
-    jr nz, .result
+    jr nc, .result
     ld a, [hl]
     cp a, COMMAND_SERVICE
     ld a, 19
@@ -170,11 +171,14 @@ static void TerminalService(TerminalCommandContext* request) __naked {
     or a, a
     ld a, $FE
     jr nz, .result
-    ld a, [hl]             ;// only BUILD_ASM (1) and BUILD_LINK (0)
-    cp a, 2
+    ld a, [hl]             ;// only BUILD_ASM (1), BUILD_LINK (0) and a CC pass (3)
     ld b, a
+    cp a, 2
+    jr c, .phase
+    cp a, 3
     ld a, 19
-    jr nc, .result
+    jr nz, .result
+.phase:
     ld a, [de]
     ld l, a
     inc de
@@ -193,7 +197,10 @@ static void TerminalService(TerminalCommandContext* request) __naked {
     ld d, [hl]
     ld e, a
     ld a, b
+    cp a, 3
+    jr z, .compile
     call _BuildModule
+.ran:
     push af
     call _HideBox
     pop af
@@ -211,6 +218,31 @@ static void TerminalService(TerminalCommandContext* request) __naked {
     ld [_module_dir+1], a
     ld [_build_c], a
     ret
+.compile:                  ;// the pass the CcContext names (next, path): CCA, CCB or CCC
+    ld a, [de]
+    sub a, MODULE_CCA
+    cp a, 3
+    ld a, 19
+    jr nc, .ran
+    ld hl, _module_context
+    ld a, e
+    ld [hl+], a
+    ld [hl], d
+    ld hl, _module_progress
+    ld [hl], LOW(_BuildProgress)
+    inc hl
+    ld [hl], HIGH(_BuildProgress)
+    ld a, [de]
+    inc de
+    inc de
+    call _RunModule
+    or a, a
+    jr nz, .ran            ;// it didn't load: the FRESULT
+    call _BuildPoll        ;// pages and handles restored: cancel?
+    or a, a
+    jr z, .ran
+    ld a, 32               ;// BUILD_STOP
+    jr .ran
   __endasm;
 }
 

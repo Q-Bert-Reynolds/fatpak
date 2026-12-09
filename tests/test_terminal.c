@@ -21,7 +21,7 @@
 unsigned char ModStream(unsigned char op, void* request) { static unsigned char scratch[512]; if(op==STREAM_SCRATCH) { *(ModuleStream**)request=(ModuleStream*)scratch; return 0; } return 4; }
 #endif
 
-static unsigned char memory[7][512];
+static unsigned char memory[9][512];
 #ifndef TERMINAL_ASM_TEST
 unsigned char ModLoad(const char* path, ModuleLoad* load) { (void)path; (void)load; return 1; }
 #endif
@@ -54,6 +54,8 @@ void ModText(unsigned char row, unsigned char col, const char* text) {
 void psram_select(unsigned int block) {
   if (block == ASM_COMMAND_BLOCK) { psram_window=memory[5]; return; }
   if (block == ASM_IMAGE_BLOCK) { psram_window=memory[6]; return; }
+  if (block == CC_OUT_BLOCK) { psram_window=memory[7]; return; } // ASM_COMMAND_SOURCE too
+  if (block == CC_FILENAME_BLOCK) { psram_window=memory[8]; return; } // CC_STATE_BLOCK is ASM_IMAGE_BLOCK
   if (block == FIND_BLOCK) { psram_window=memory[3]; return; }
   if (block == SORT_META) { psram_window=memory[4]; return; }
   assert(block >= TERMINAL_BLOCK && block < TERMINAL_BLOCK + 3);

@@ -4,6 +4,7 @@
 // of 64 KiB per nesting level from CC_INCLUDE_BLOCK; <name> is GBCSYS/CC/include/name.
 #define CC_PAGE dev_pre
 #include "cc_acc.h"
+#include "../assembler/asm.h"
 
 #define DEV_FILES 32 // handles: 0 the document, then each #include, in order
 static u8 next_handle, open_n, slot_of[DEV_FILES], unit_loaded; // unit_loaded: file 0 is a project's C unit, from the card
@@ -150,14 +151,17 @@ static unsigned char pass_main(CcContext* context) {
   // the unit's prefix: the document's name up to its dot, as letters, digits and _
   char unit[24];
   const char* s = context->name;
-  u8 n = 0;
+  u8 n = 0, flags;
   cc_ctx = context;
   for (; *s && *s != '.' && n < sizeof(unit) - 1; ++s)
     unit[n++] = (*s >= 'a' && *s <= 'z') || (*s >= 'A' && *s <= 'Z') || (*s >= '0' && *s <= '9') ? *s : '_';
   unit[n] = 0;
+  // A project's unit is one PREP.MOD asked for (ASM_COMPILE in the shared AsmContext's kind);
+  // any other source from the card (the terminal's cc) is a whole program, like the document.
+  flags = context->source && (((const AsmContext*)context)->kind & ASM_COMPILE) ? CC_SDCC : CC_WRAP;
   cc_pass_a_init();
-  if (context->source) project_defines();
-  if (cc_pass_a(context->source ? context->source : "", unit, context->source ? CC_SDCC : CC_WRAP)) return cc_st.status;
+  if (flags == CC_SDCC) project_defines();
+  if (cc_pass_a(context->source ? context->source : "", unit, flags)) return cc_st.status;
   cc_chain(MODULE_CCB);
   return 0;
 }

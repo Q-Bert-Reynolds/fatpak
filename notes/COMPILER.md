@@ -30,7 +30,8 @@ Open a `.c` file and BUILD (or RUN). Outside a project the compiled unit is one 
 (`/GBCSYS/CC/crt0.asm`, `ccrt.asm`, `crtend.asm`) is `INCLUDE`d around the unit: `main`
 runs with interrupts off; its `int` result is at `$C000` and `$C002` becomes `$A5` when it
 returns. An error shows the file, `Line <n>`, `C ERROR <n>` and the name it's about, and
-moves the cursor to the line (in the document). `make assemble` copies the runtime and headers
+moves the cursor to the line (in the document). The shell's `cc file.c` builds the same ROM from a saved file
+(`cc -S` writes the assembly; [TERMINAL.md](TERMINAL.md#standalone-compiler-implemented)). `make assemble` copies the runtime and headers
 to the card with the modules.
 
 **In a project** (2026-11-22; ASSEMBLER.md's `project.gbp`), a C unit is the assembly it compiles

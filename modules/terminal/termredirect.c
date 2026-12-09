@@ -62,6 +62,7 @@ unsigned char TerminalRedirectParse(TerminalCommandContext* request) {
   // Other builtins still reject operators, without performing filesystem I/O.
   while (state.input.text[i] == ' ' || state.input.text[i] == '\t') ++i;
   if (state.input.text[i] == 'a' && state.input.text[i+1] == 's' && state.input.text[i+2] == 'm') i += 3;
+  else if (state.input.text[i] == 'c' && state.input.text[i+1] == 'c') i += 2;
   else if (state.input.text[i] == 'b' && state.input.text[i+1] == 'u' &&
       state.input.text[i+2] == 'i' && state.input.text[i+3] == 'l' && state.input.text[i+4] == 'd') i += 5;
   else return 0;
@@ -198,7 +199,7 @@ failed:
   RedirectSave(0); Save(0); return 0;
 }
 static unsigned char RedirectBound(TerminalCommandContext* request) {
-  return CommandValid(&request->invocation) && (request->invocation.id == COMMAND_BUILD || request->invocation.id == COMMAND_ASM) &&
+  return CommandValid(&request->invocation) && request->invocation.id >= COMMAND_BUILD && request->invocation.id <= COMMAND_CC &&
     redirect.mode && redirect.mode <= 2 && redirect.stage == 1 &&
     redirect.invocation[0] == request->invocation.invocation[0] &&
     redirect.invocation[1] == request->invocation.invocation[1];
@@ -263,7 +264,7 @@ unsigned char TerminalRedirectFinish(TerminalCommandContext* request, const char
   unsigned char error = request->error;
   ModuleCommand* cmd = &request->invocation;
   c = request->browser; Save(1); RedirectSave(1);
-  if (!CommandValid(cmd) || (cmd->id != COMMAND_BUILD && cmd->id != COMMAND_ASM) || cmd->phase != COMMAND_DONE ||
+  if (!CommandValid(cmd) || cmd->id < COMMAND_BUILD || cmd->id > COMMAND_CC || cmd->phase != COMMAND_DONE ||
       !redirect.mode || redirect.mode > 2 || !redirect.stage || redirect.stage > 6) return 0;
   if (redirect.invocation[0] != cmd->invocation[0] || redirect.invocation[1] != cmd->invocation[1]) return 0;
   if (!Resolve(redirect.name)) return 0;
