@@ -352,7 +352,7 @@ int main(int n,char** v){
     Frames(core,180);Check(!h->GetModel().total,"GB progress emitter clears the progress bar");
     key(0x89);key(0x83);key(0x83);key(10); // SETTINGS
     for(unsigned i=0;i<5;++i)key(0x83);
-    key(10);Frames(core,300); // KEYBOARD driver module
+    key(10);Frames(core,300); // DRIVERS module
     bool test_item=false,snes_item=false,ps2_item=false;
     for(const auto& r:h->GetModel().boxLines){std::string s(r.chars.begin(),r.chars.end());test_item|=s.find("TEST")!=std::string::npos;
         snes_item|=s.find("SNES")!=std::string::npos;ps2_item|=s.find("PS/2")!=std::string::npos;}

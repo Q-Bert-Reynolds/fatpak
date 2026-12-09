@@ -111,7 +111,7 @@ unsigned char PreferencesMenu(unsigned char browser) {
     else {
       module_status = 0;
       KeyboardSetup(1);
-      if (module_status == 2) KeyboardTest(); // TEST selected in the keyboard submenu
+      if (module_status == 2) KeyboardTest(); // TEST selected in the DRIVERS submenu
     }
   }
   return item;

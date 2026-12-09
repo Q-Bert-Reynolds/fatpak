@@ -17,7 +17,7 @@ def build():
     work = ROOT / 'build/drivers'
     work.mkdir(exist_ok=True)
     own = '\n'.join((ROOT / ('src/keyboard/' + f)).read_text() for f in
-                    ['driver_common.asm', 'driver_igkb.asm', 'driver_mouse.asm', 'driver_snes_mouse.asm', 'igkb_handlers.asm',
+                    ['driver_common.asm', 'driver_igkb.asm', 'driver_igkb2.asm', 'driver_mouse.asm', 'driver_snes_mouse.asm', 'igkb_handlers.asm',
                      'driver_ps2.asm', 'ps2_handlers.asm', 'kb_jump_table.asm', 'ps2_ascii_keymaps.asm'])
     defined = set(re.findall(r'^([A-Za-z_][\w]*):', own, re.M))
     imports = ['DEF %s EQU $%04X' % (name, value) for name, value in symbols.items()
@@ -48,6 +48,10 @@ ENDL
     (work / 'igkb.asm').write_text(assembly)
     subprocess.run(['rgbasm', '-o', str(work/'igkb.o'), str(work/'igkb.asm')], cwd=ROOT, check=True)
     subprocess.run(['rgblink', '-o', str(work/'igkb.bin'), str(work/'igkb.o')], cwd=ROOT, check=True)
+    assembly = prelude.replace('DRIVER_PROCESS', 'IGKB2Process').replace('DRIVER_SOURCE', '"src/keyboard/driver_igkb2.asm"')
+    (work / 'igkb2.asm').write_text(assembly)
+    subprocess.run(['rgbasm', '-o', str(work/'igkb2.o'), str(work/'igkb2.asm')], cwd=ROOT, check=True)
+    subprocess.run(['rgblink', '-o', str(work/'igkb2.bin'), str(work/'igkb2.o')], cwd=ROOT, check=True)
     assembly = prelude.replace('DRIVER_PROCESS', 'SNESMouseProcess').replace('DRIVER_SOURCE', '"src/keyboard/driver_snes_mouse.asm"')
     (work/'snes.asm').write_text(assembly)
     subprocess.run(['rgbasm', '-o', str(work/'snes.o'), str(work/'snes.asm')], cwd=ROOT, check=True)
@@ -57,6 +61,11 @@ ENDL
     (work/'sgbigkb.asm').write_text(assembly)
     subprocess.run(['rgbasm', '-o', str(work/'sgbigkb.o'), str(work/'sgbigkb.asm')], cwd=ROOT, check=True)
     subprocess.run(['rgblink', '-o', str(work/'sgbigkb.bin'), str(work/'sgbigkb.o')], cwd=ROOT, check=True)
+    assembly = prelude.replace('DRIVER_PROCESS', 'SNESMouseProcess').replace('INCLUDE DRIVER_SOURCE',
+        'DEF SNES_IGKB2_DRIVER EQU 1\nINCLUDE "src/keyboard/driver_snes_mouse.asm"') # iGKBv2 and the SNES mouse
+    (work/'sgbigkb2.asm').write_text(assembly)
+    subprocess.run(['rgbasm', '-o', str(work/'sgbigkb2.o'), str(work/'sgbigkb2.asm')], cwd=ROOT, check=True)
+    subprocess.run(['rgblink', '-o', str(work/'sgbigkb2.bin'), str(work/'sgbigkb2.o')], cwd=ROOT, check=True)
     packets = [bytes([0xb9, 1]) + bytes(14)] # freeze the SGB picture during bootstrap
     snes = (work/'mouse.bin').read_bytes()
     for offset in range(0, len(snes), 11):
@@ -67,12 +76,14 @@ ENDL
     (work/'mouse.packets').write_bytes(b''.join(packets))
     images = [('PS2', 1, (ROOT/'bin/GBCOS.BIN').read_bytes()[15*8192:15*8192+size]),
               ('IGKB', 2, (work/'igkb.bin').read_bytes()[:size]), ('SGBMOUSE', 4, (work/'snes.bin').read_bytes()[:size]),
-              ('SGBIGKB', 6, (work/'sgbigkb.bin').read_bytes()[:size])]
+              ('SGBIGKB', 6, (work/'sgbigkb.bin').read_bytes()[:size]), ('IGKB2', 7, (work/'igkb2.bin').read_bytes()[:size]),
+              ('SGBIGKB2', 8, (work/'sgbigkb2.bin').read_bytes()[:size])]
+    sgb_kinds = (4, 6, 8) # the SNES mouse's: the BIOS bridge's upload
     out = ROOT / 'bin/DRIVERS'
     out.mkdir(exist_ok=True)
     for name, kind, payload in images:
         assert len(payload) == size
-        count = len(packets) if kind >= 4 else 0 # the SGB's: the BIOS bridge's upload
+        count = len(packets) if kind in sgb_kinds else 0
         if count: payload = payload.ljust((size + 511) // 512 * 512,b'\0') + b''.join(packets) # (the packets after the slot's last block)
         header = struct.pack('<4sBBHHHH', b'FPKD', 1, kind, symbols['kb_type'], symbols['KeyboardDriverInit'],
                              binascii.crc_hqx(payload, 0xFFFF), size)

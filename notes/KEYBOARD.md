@@ -1,8 +1,9 @@
 # Keyboard and mouse drivers
 
-SETTINGS > KEYBOARD is available in both the editor and browser. Select
-NONE, PS/2 KEYBOARD or iGKB USB; on an SGB each comes with the SNES mouse (below). TEST opens the packet diagnostic screen. The single iGKB option represents the adapter;
-mouse packet decoding awaits hardware capture. A saved mouse-only selection (3)
+SETTINGS > DRIVERS is available in both the editor and browser. Select
+NONE, PS/2 KEYBOARD, iGKBv1 or iGKBv2; on an SGB each comes with the SNES mouse (below). TEST opens the packet diagnostic screen.
+iGKBv1 is the insideGadgets USB adapter with its original firmware (mouse packet decoding awaits hardware capture);
+iGKBv2 is the same adapter with the raw HID event firmware (below, "iGKBv2"). A saved mouse-only selection (3)
 loads this same driver. The selection takes effect immediately and is stored with the settings (SET6, with SET2–SET5 migration).
 Small documents also save the setting to EDITOR.SWP before the menu returns.
 A large document keeps it in PSRAM, like the existing theme setting.
@@ -11,7 +12,7 @@ PS/2 is the default, built into the OS. Switching back to it after another
 driver loads PS2.DRV. TEST keeps the selected driver and shows its
 received bytes; it does not force PS/2 mode.
 
-In Gearboy, select Input > PS/2 Keyboard or iGKB USB Keyboard / Mouse.
+In Gearboy, select Input > PS/2 Keyboard, iGKB USB Keyboard / Mouse (v1) or iGKB v2 USB Keyboard / Mouse.
 These devices are mutually exclusive and yield the serial port to a connected link cable. Caps Lock routes host keyboard
 keys into the selected keyboard, as for the existing PS/2 support. Mouse
 movement and left/right buttons are sent only over the displayed viewport;
@@ -39,6 +40,36 @@ E0/F0 flags, those the extended checks jump to directly too. The keyboard's fake
 (E0 12 and E0 59, with E0 F0 before them while Shift or Num Lock is on) and Print Screen, Menu and the locks do
 nothing. Before, E0 12 left the extended flag set, so the next F0 12 (the left Shift let go) read as Print
 Screen and Shift stayed down; the right Shift's 59 took another path, which is why only the left one stuck.
+
+## iGKBv2
+
+The raw HID event firmware (`~/Projects/insideGadgetsUSB`, its README's "Wire behavior" and `protocol/`):
+a key press is its HID usage, `F0 <usage>` its release, the modifiers are keys (`E0`–`E7`), `E8 <dx> <dy>` is
+mouse motion, `E9 <wheel>`, `EB`–`EF` mouse buttons, `A5`–`AF`, `F1`–`F4` gamepad buttons, `F5`/`F6 <x> <y>`
+sticks, `F7`/`F8` triggers and `FA`–`FD` the player. `src/keyboard/driver_igkb2.asm` (IGKB2.DRV, type 7;
+SGBIGKB2.DRV, type 8, with the SNES mouse) decodes it:
+
+- **Idle and payload bytes**: `00` is the link's idle byte only between events; inside one (after a prefix)
+  every byte is data, `00` and `FF` too. The firmware sends at 1 Mbaud, so an event is whole at the bridge
+  before the GB clocks its second byte. Four bytes a frame, and an event begun is finished past that.
+- **Keys**: a table from usage to character or `KEY_*` (`IGKB2Keys`, `IGKB2Shifted` for Shift's punctuation).
+  The left and right modifiers are held separately (`igkb2_mods`), so letting go of one leaves the other's.
+  Caps Lock is the GB's (the firmware sends the key): it toggles `KB_MOD_CAPS_LOCK`, which Shift reverses on
+  letters. GUI is Super, a `KEY_MENU` when pressed, as PS/2's. Outside the editor keys are the pad's
+  buttons as PS/2's are, releases included.
+- **Repeat**: the firmware sends no repeats, so a held character, Backspace, Tab, Enter, Delete, arrow, Home,
+  End or Page key repeats after `PAD_REPEAT_DELAY` every `PAD_REPEAT_RATE` frames, while the editor has taken
+  the last one (not Escape, Insert, the menu or function keys). Its release stops it.
+- **Mouse**: relative motion moves the pointer over the GB's 160x144 (in the SGB's fullscreen, where the
+  kernel draws the SNES mouse's pointer, the adapter's mouse is ignored); buttons 1–3 are left, right and
+  middle, and go through the same `IGKBMouseReport` as the other mice. The wheel is Up or Down, a key a notch
+  (3 at most an event). Pan is ignored.
+- **Gamepads**: by position (east is the GB's A, south B, as on Nintendo's pads), select, start, the d-pad and
+  the left stick (half way out) are the GB's pad (`kb_button_state`), every player's. The rest is ignored.
+- **Chatpad**: Green and Orange are held like modifiers; with one held a key types its symbol when it's ASCII
+  (`IGKB2Chatpad`, from `protocol/chatpad_symbols.c`), else the plain key (Orange+E, é, types e).
+
+TEST shows v2's bytes as it does v1's, four a row, `00`s within an event included.
 
 ## Wire formats
 
@@ -86,7 +117,7 @@ the SNES mouse), with stable init and process jumps, installed in 512-byte block
 copying and settings code stays outside it. Wide assembler modules can still
 borrow page 15 and restore the selected payload afterwards.
 
-`make assemble` builds `/GBCSYS/DRIVERS/{PS2,IGKB,SGBMOUSE}.DRV` along with the OS,
+`make assemble` builds `/GBCSYS/DRIVERS/{PS2,IGKB,IGKB2,SGBMOUSE,SGBIGKB,SGBIGKB2}.DRV` along with the OS,
 KEYTEST.MOD, EDITOR.DAT and language files. Install them together. Each driver
 has a 512-byte FPKD header followed by the slot payload. The header carries its
 format version, driver kind, shared-state/init addresses, payload CRC-16/CCITT,
@@ -96,26 +127,27 @@ is 336 bytes, so it cannot overwrite the host code after the slot.
 
 Module ABI 11 adds ModDriver: commands 0–2 copy staging-window chunks; $40/$41
 query the shared-state/init addresses; $42 sends a staging-window SGB packet; $43 returns the system-info address; $80–$84 initialize without saving;
-$C0–$C4 commit and save the selected device. Calls switch pages through resident
+$C0 up commit and save the selected device (the type in bits 0–5). Calls switch pages through resident
 code. PS/2's bit-level interrupt remains resident; USB devices use the GB's
 internal serial clock and are polled by the loaded driver.
 
-`tests/run_igkb.sh` exercises menus, typing, raw capture, pause/resume, driver
+`tests/run_igkb.sh` exercises menus, typing (iGKBv1 and v2), raw capture, pause/resume, driver
 swaps, cold-boot persistence and corrupt/foreign driver rejection on DMG and
 CGB. It also retains the earlier mouse UI tests using explicit legacy type 3;
 those tests do not validate the hardware's mouse wire format. Use
-`tests/run_igkb.sh mouse` for the mouse UI and raw capture checks only.
-Gearboy's `make -C tests igkb` checks queue behavior and keyboard encoding.
+`tests/run_igkb.sh mouse` for the mouse UI and raw capture checks only, `tests/run_igkb.sh v2` for iGKBv2's
+(typing, Caps Lock, repeat, modifiers, wheel, chatpad, gamepad, the mouse UI on DMG and SGB).
+Gearboy's `make -C tests igkb` checks queue behavior and both firmwares' encoding.
 
 ## SNES mouse (Super Game Boy)
 
 Connect a gamepad to SNES port 1 and the mouse to port 2. On an SGB every keyboard choice comes with the mouse:
 PS/2 (the default) loads SGBMOUSE.DRV as type 4 (PS/2 and the mouse), NONE loads it as type 5 (the mouse
-alone: PS/2 bytes are ignored), iGKB loads SGBIGKB.DRV, type 6 (the iGKB and the mouse; without the file, at
-boot, IGKB.DRV alone). All three are the mouse (in fullscreen the SNES
+alone: PS/2 bytes are ignored), iGKBv1 loads SGBIGKB.DRV, type 6 (the iGKB and the mouse; without the file, at
+boot, IGKB.DRV alone), and iGKBv2 SGBIGKB2.DRV, type 8 (without it, IGKB2.DRV alone). All three are the mouse (in fullscreen the SNES
 kernel reads the mouse and the driver takes its events, notes/SGB.md "SNES mouse in fullscreen"; at 160x144 the
 BIOS bridge below). Boot loads it after the fullscreen takeover, so a fullscreen boot uploads no bridge; without
-the file the built-in PS/2 driver stays. Elsewhere a saved 4, 5 or 6 loads its keyboard (PS/2, none, iGKB).
+the file the built-in PS/2 driver stays. Elsewhere a saved 4, 5, 6 or 8 loads its keyboard (PS/2, none, iGKBv1, iGKBv2).
 Every P1 read on an SGB at 160x144 first rotates the ICD2 back to controller 1 (`SGBInputSync`, reading
 the ID a few times after each select: right after the write it can still read the last group's $F), with or
 without a bridge: the bridge's upload starts four-controller mode before its driver is in, and the mouse's

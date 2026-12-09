@@ -29,12 +29,12 @@ SUB_FULL_SCREEN,item,"browser and viewer SETTINGS: these 8, then RESOLUTION on S
 SUB_THEME,item,,THEME,TEMA
 SUB_LANGUAGE,item,,LANGUAGE,IDIOMA
 SUB_CLOCK,item,,CLOCK,RELOJ
-SUB_KEYBOARD,item,,KEYBOARD,TECLADO
+SUB_DRIVERS,item,"keyboard, mouse and gamepad drivers",DRIVERS,CONTROLADORES
 SUB_FONT,item,,FONT,FUENTE
 SUB_HIDDEN,item,"dotfiles and files with the hidden attribute in the browser",HIDDEN FILES,ARCHIVOS OCULTOS
 SUB_SORT,item,the browser's order,SORT,ORDENAR
 SUB_RESOLUTION,item,SGB only,RESOLUTION,RESOLUCIÓN
-SUB_KEYBOARD_TEST,item,keyboard submenu,TEST,PRUEBA
+SUB_KEYBOARD_TEST,item,DRIVERS submenu,TEST,PRUEBA
 FILE_OPEN,item,browser FILE: these 5 in order,OPEN,ABRIR
 FILE_OPEN_AS,item,,OPEN AS,ABRIR COMO
 FILE_INFO,item,,INFO,INFORMACIÓN
@@ -220,9 +220,10 @@ MODULE_COPY_FAILED,bar,"a PSRAM copy that failed while a module ran (operation:b
 BUILD_LOADING,box,build progress: the file named above is being read from the card,loading,leyendo
 BUILD_LINKING,box,build progress: after pass 1,Placing sections,Colocando secciones
 BUILD_FINISHING,box,build progress: after pass 2,Finishing,Terminando
-DRIVER_NONE,item,keyboard driver choices in order,NONE,NINGUNO
+DRIVER_NONE,item,DRIVERS choices in order,NONE,NINGUNO
 DRIVER_PS2,item,,PS/2 KEYBOARD,TECLADO PS/2
-DRIVER_IGKB,item,,iGKB USB,iGKB USB
+DRIVER_IGKB,item,"the insideGadgets USB adapter, its original firmware",iGKBv1,iGKBv1
+DRIVER_IGKB2,item,"the same adapter, the raw HID event firmware",iGKBv2,iGKBv2
 KB_PAUSED,row,,PAUSED (A resumes),PAUSA (A continúa)
 MAP_READING,box,map viewer: busy box,Reading map...,Leyendo mapa...
 CSV_READING,box,CSV viewer: busy box while it reads the table,Reading table...,Leyendo tabla...

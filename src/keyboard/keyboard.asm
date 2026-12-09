@@ -8,6 +8,8 @@ DEF KB_TYPE_MOUSE EQU 3;legacy experimental mouse protocol, not a menu choice
 DEF KB_TYPE_SNES_MOUSE EQU 4;the SGB's drivers, the SNES mouse in port 2 with: a PS/2 keyboard (SGBMOUSE.DRV),
 DEF KB_TYPE_SNES_ONLY EQU 5;no keyboard (SGBMOUSE.DRV too),
 DEF KB_TYPE_SNES_IGKB EQU 6;the iGKB (SGBIGKB.DRV)
+DEF KB_TYPE_IGKB2 EQU 7;the iGKB with the raw HID event firmware, iGKBv2 (IGKB2.DRV)
+DEF KB_TYPE_SNES_IGKB2 EQU 8;the SGB's, the SNES mouse with iGKBv2 (SGBIGKB2.DRV)
 DEF KB_DRIVER_SIZE EQU $8C0;the SGB driver (PS/2 and the SNES mouse) is the biggest
 DEF KB_DRIVER_BLOCKS EQU (KB_DRIVER_SIZE + 511) / 512;ModDriver(block) copies one
 
@@ -167,12 +169,12 @@ KBDriverInstall::
   ret
 .init
   push af
-  and 7
+  and $3F
   call KeyboardDriverInit
   pop af
   bit 6, a
   ret z
-  and 7
+  and $3F
   ld [_kb_driver], a
   call _SettingsSave
   ld a, [_doc_large]

@@ -27,7 +27,7 @@ void KeyboardTest(void) {
   EndFullScreen();
 }
 
-// menu: 1 SETTINGS > KEYBOARD, 0 the saved choice (boot, EXIT), 2 that quietly (an SGB's boot: its driver
+// menu: 1 SETTINGS > DRIVERS, 0 the saved choice (boot, EXIT), 2 that quietly (an SGB's boot: its driver
 // in place of the built-in PS/2 one, which stays without KEYTEST.MOD)
 void KeyboardSetup(unsigned char menu) {
   unsigned char result;

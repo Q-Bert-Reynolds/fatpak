@@ -7,10 +7,11 @@
 #define TEST_FIRST 5 // the first one's screen row
 #define TEST_ERRORS 0x27 // PS2_ERROR_* bits with a name: the strings from S_KB_FINISH
 
-// Raw serial capture: PS/2 bytes include bits and errors; iGKB shows 44
+// Raw serial capture: PS/2 bytes include bits and errors; iGKBv1 and v2 show 44
 // uninterpreted bytes in groups of four, without assuming packet boundaries.
 // A freezes the display while capture continues, B or Start returns.
 unsigned char KeyboardDriverMenu(void* menu);
+static const unsigned char lines[9] = {0, 1, 2, 2, 1, 0, 2, 3, 3}; // each kb_type's driver: NONE, PS/2, iGKBv1, iGKBv2
 unsigned char ModuleMain(void* context) {
   ModuleKeyboard state;
   unsigned char codes[RAW_BYTES], errors[RAW_BYTES], read, count = 0, boot;
@@ -22,12 +23,12 @@ unsigned char ModuleMain(void* context) {
   ModHideBox();
   ModKeyboard(&state);
   read = state.write; boot = state.type; bytes = state.bytes; errors_seen = state.errors;
-  if (boot >= 4) boot = boot == 4 ? 1 : boot == 5 ? 0 : 2; // the SGB's: its keyboard's bytes (the mouse's aren't kept)
+  boot = boot < sizeof(lines) ? lines[boot] : 0; // the SGB's: its keyboard's bytes (the mouse's aren't kept)
   width = boot >= 2 ? 4 : 1;
   limit = boot >= 2 ? RAW_BYTES : TEST_CODES;
   ModListen();
   ModRow(0, Str(S_KB_TITLE));
-  ModRow(1, Str(S_DRIVER_NONE + (boot == 3 ? 2 : boot < 3 ? boot : 0)));
+  ModRow(1, Str(S_DRIVER_NONE + boot));
   ModRow(4, Str(S_KB_CODES));
   ModRow(TB_ROWS - 1, Str(S_KB_BACK));
   while (1) {

@@ -84,7 +84,7 @@ struct Session {
         for (auto& file : beside) Write(root + "/" + file.first, std::vector<u8>(file.second.begin(), file.second.end()));
         mkdir((root + "/GBCSYS/DRIVERS").c_str(), 0700);
         std::string driver_bin = std::string(data).substr(0, std::string(data).find_last_of('/')) + "/DRIVERS/";
-        for (const char* driver : {"PS2.DRV", "IGKB.DRV", "SGBMOUSE.DRV", "SGBIGKB.DRV"}) {
+        for (const char* driver : {"PS2.DRV", "IGKB.DRV", "SGBMOUSE.DRV", "SGBIGKB.DRV", "IGKB2.DRV", "SGBIGKB2.DRV"}) {
             auto payload = Read(driver_bin + driver);
             if (!strcmp(driver,"IGKB.DRV") && bad_driver) payload[bad_driver == 1 ? 532 : 14] ^= 1;
             Write(root + "/GBCSYS/DRIVERS/" + driver, payload);
@@ -167,14 +167,14 @@ static void SelectMenu(Session& s, unsigned type) {
     s.pad(Start_Key); s.pad(Down_Key); s.pad(Down_Key); s.pad(A_Key);
     for (unsigned i=0;i<5;++i) s.pad(Down_Key);
     s.pad(A_Key); Frames(s.core,30);
-    unsigned count = 4; // NONE, PS/2 (on an SGB the SGB's driver, type 4: PS/2 and the SNES mouse), iGKB, TEST
+    unsigned count = 5; // NONE, PS/2 (on an SGB the SGB's driver, type 4: PS/2 and the SNES mouse), iGKBv1, iGKBv2, TEST
     if (s.memory->Read(s.syms.at("_render_box_rows"))!=count+2) fprintf(stderr,"box rows %u: %s\n",s.memory->Read(s.syms.at("_render_box_rows")),s.lines().c_str());
-    Check(s.memory->Read(s.syms.at("_render_box_rows"))==count+2,"keyboard submenu has the drivers and TEST");
+    Check(s.memory->Read(s.syms.at("_render_box_rows"))==count+2,"DRIVERS has the drivers and TEST");
     unsigned selected=s.memory->Read(s.syms.at("_kb_driver"));
-    const unsigned choice[]={0,1,2,2,1,0,2}; // the menu's line of each type (an SGB's: the SNES mouse with it)
+    const unsigned choice[]={0,1,2,2,1,0,2,3,3}; // the menu's line of each type (an SGB's: the SNES mouse with it)
     selected=choice[selected]; unsigned target=choice[type];
     for (unsigned i=0;i<((target+count-selected)%count);++i) s.pad(Down_Key);
-    if(type>=4) {
+    if(type>=4 && type!=7) { // the SNES mouse's: the BIOS bridge's upload
         s.core.KeyPressed(A_Key); Frames(s.core,4); s.core.KeyReleased(A_Key);
         unsigned frozen=0, ticks=0;
         for(unsigned n=0;n<700;++n) {
@@ -201,7 +201,7 @@ static void Select(Session& s,unsigned type) {
 }
 static unsigned Byte(Session& s, const char* name) { return s.memory->Read(s.syms.at(name)); }
 static void Mouse(Session& s, unsigned x, unsigned y, unsigned buttons, unsigned frames=8) {
-    if (Byte(s,"_kb_type")>=4) {
+    if (Byte(s,"_kb_type")>=4 && Byte(s,"_kb_type")!=7) { // the SNES mouse's mailbox (iGKBv2, 7, is the adapter's mouse)
         unsigned flags=((Byte(s,"igkb_packet")+8)&0x78)|(buttons<<1)|1;
         const unsigned bytes[]={flags,x,y};
         for (unsigned p=1;p<4;++p) {
@@ -226,11 +226,13 @@ static void Click(Session& s, unsigned x, unsigned y, unsigned buttons=1) {
 static void LegacyMouse(Session& s) {
     s.memory->Write(s.syms.at("_kb_type"),3); Frames(s.core,4);
 }
-static void MouseUI(const char* image, const char* symbols, const char* data, bool color, bool snes = false) {
+// v2: iGKBv2's driver (the adapter's relative mouse; on an SGB SGBIGKB2.DRV, type 8, with the SNES mouse's)
+static void MouseUI(const char* image, const char* symbols, const char* data, bool color, bool snes = false, bool v2 = false) {
     std::map<std::string,std::string> extra;
     for(unsigned n=1;n<=15;++n) { char name[16]; snprintf(name,sizeof(name),"Z%02u.txt",n); extra[name]="far row\n"; }
     Session s(image,symbols,data,color,"Mouse.txt","abc\ndef\n",{},extra,0,snes);
-    if (snes) {
+    if (v2) { s.core.SetIGKBMode(3); Select(s,snes ? 8 : 7); }
+    else if (snes) {
         Select(s,4);
     } else { s.core.SetIGKBMode(1); Select(s,2); LegacyMouse(s); }
     unsigned oam=s.syms.at("oam_buffer")+8;
@@ -349,7 +351,8 @@ static void MouseUI(const char* image, const char* symbols, const char* data, bo
     if(snes) {
         GearboyCore cold; cold.Init(); cold.SetForceSGB(true); cold.SetEverdriveFolder(s.root.c_str());
         Check(cold.LoadROM(image,false),"cold SGB OS"); Frames(cold,1400);
-        Check(cold.GetMemory()->Read(s.syms.at("_kb_type"))==4 && cold.GetMemory()->Read(s.syms.at("_kb_driver"))==4,"cold SGB boot restores the saved SNES driver");
+        { unsigned saved=v2?8:4; // (SGBIGKB2.DRV: iGKBv2 and the SNES mouse)
+        Check(cold.GetMemory()->Read(s.syms.at("_kb_type"))==saved && cold.GetMemory()->Read(s.syms.at("_kb_driver"))==saved,"cold SGB boot restores the saved SNES driver"); }
         Select(s,5);
         Check(Byte(s,"_kb_type")==5,"KEYBOARD > NONE on an SGB keeps the SNES mouse (type 5)");
         s.core.QueuePS2KeyboardScanCode(0x1C); Frames(s.core,60);
@@ -363,7 +366,7 @@ static void MouseUI(const char* image, const char* symbols, const char* data, bo
         s.core.QueueIGKBKey(4,false); Frames(s.core,80);
         Check(Byte(s,"_kb_interrupt_count")!=before,"SGBIGKB.DRV reads the iGKB's bytes");
     }
-    printf("%s pointer tile/timeout, editor click/drag, menu hover/actions/dismissal and browser clicks passed\n",snes?"SGB mailbox":color?"CGB":"DMG"); fflush(stdout);
+    printf("%s%s pointer tile/timeout, editor click/drag, menu hover/actions/dismissal and browser clicks passed\n",snes?"SGB mailbox":color?"CGB":"DMG",v2?" iGKBv2":""); fflush(stdout);
 }
 // The scroll bar (src/ui/scrollbar.asm): shown while the pointer is, the window at the track on the text rows
 // only, its thumb dragged and the view moved when it's let go: in the editor, the browser and HEXVIEW
@@ -628,9 +631,9 @@ static void CaptureUI(const char* image, const char* symbols, const char* data, 
     s.pad(Start_Key); s.pad(Down_Key); s.pad(Down_Key); s.pad(A_Key);
     for(unsigned n=0;n<5;++n) s.pad(Down_Key);
     s.pad(A_Key);
-    Check(s.lines().find("TEST")!=std::string::npos,"TEST is inside the keyboard submenu");
-    s.pad(Down_Key); s.pad(A_Key); Frames(s.core,100); // iGKB is selected; TEST follows it
-    Check(s.row(0)=="KEYBOARD TEST" && s.row(1)=="iGKB USB","diagnostics identifies the combined adapter");
+    Check(s.lines().find("TEST")!=std::string::npos,"TEST is inside DRIVERS");
+    s.pad(Down_Key); s.pad(Down_Key); s.pad(A_Key); Frames(s.core,100); // iGKBv1 is selected; iGKBv2, then TEST follow it
+    Check(s.row(0)=="KEYBOARD TEST" && s.row(1)=="iGKBv1","diagnostics identifies the combined adapter");
     Check(s.core.QueueIGKBKey(4,false) && s.core.QueueIGKBMouse(1,127,1) && s.core.QueueIGKBKey(0x28,false),"queue interleaved keyboard and mouse reports");
     Frames(s.core,180);
     auto dump=[&](){std::string text;for(unsigned row=5;row<16;++row)text+=s.row(row)+"|";return text;};
@@ -645,8 +648,106 @@ static void CaptureUI(const char* image, const char* symbols, const char* data, 
     s.pad(B_Key); Check(!Byte(s,"_module_busy") && Byte(s,"_kb_type")==2 && Byte(s,"_kb_driver")==2 && Byte(s,"_render_text")==1 && Byte(s,"_tb_rows")==16,"TEST preserves the selected driver and restores the editor layout");
     printf("%s combined iGKB raw capture, FF, pause/resume and return passed\n",color?"CGB":"DMG"); fflush(stdout);
 }
+// iGKBv2 (IGKB2.DRV, type 7; SGBIGKB2.DRV, type 8): the raw HID event firmware's stream through the real menus
+enum { PADF_A = 0x01, PADF_DOWN = 0x80, PADF_LEFT = 0x20 }; // src/hardware.inc
+static void KeyV2(Session& s, u8 hid, unsigned frames = 6) {
+    Check(s.core.QueueIGKBKeyEvent(hid,true) && s.core.QueueIGKBKeyEvent(hid,false),"queue a v2 key"); Frames(s.core,frames);
+}
+static void V2UI(const char* image, const char* symbols, const char* data, bool color, bool snes = false) {
+    Session s(image,symbols,data,color,"V2.txt","abc\ndef\n",{},{},0,snes);
+    auto before=Page(s.memory,15);
+    s.core.SetIGKBMode(3); Select(s,snes ? 8 : 7);
+    Check(Page(s.memory,15)!=before,"iGKBv2 replaces the driver payload");
+    const char* model=snes?"SGB":color?"CGB":"DMG";
+    s.pad(Start_Key); s.pad(Down_Key); s.pad(Down_Key); s.pad(A_Key);
+    for(unsigned n=0;n<5;++n) s.pad(Down_Key);
+    s.pad(A_Key);
+    Check(s.lines().find("iGKBv1")!=std::string::npos && s.lines().find("\x1d iGKBv2")!=std::string::npos,"DRIVERS marks iGKBv2 in use");
+    s.pad(B_Key); s.pad(B_Key); Frames(s.core,60);
+    Check(!Byte(s,"_module_busy") && Byte(s,"_render_box_top")==255,"back to the editor");
+    // typing: a press is the usage, F0 the release; Shift (E1) is a key like any other
+    KeyV2(s,0x04);
+    s.core.QueueIGKBKeyEvent(0xE1,true); KeyV2(s,0x04); KeyV2(s,0x1E); s.core.QueueIGKBKeyEvent(0xE1,false);
+    KeyV2(s,0x2D); KeyV2(s,0x2C); Frames(s.core,60);
+    if(s.row(0).find("aA!- abc")!=0) fprintf(stderr,"typed: %s cursor%u\n",s.row(0).c_str(),s.word("_cursor"));
+    Check(s.row(0).find("aA!- abc")==0 && s.word("_cursor")==5,"letters, Shift, shifted digits, punctuation and space");
+    Check(!(Byte(s,"kb_modifiers")&0x40),"Shift's release lets it go");
+    KeyV2(s,0x39); KeyV2(s,0x05); s.core.QueueIGKBKeyEvent(0xE5,true); KeyV2(s,0x05); s.core.QueueIGKBKeyEvent(0xE5,false); KeyV2(s,0x39); KeyV2(s,0x05);
+    Frames(s.core,60);
+    Check(s.row(0).find("aA!- Bbbabc")==0,"Caps Lock: capitals, the right Shift lower case, again off");
+    KeyV2(s,0x2A,30);
+    Check(s.word("_cursor")==7 && s.row(0).find("aA!- Bbabc")==0,"Backspace deletes once");
+    // held keys repeat on the GB (the firmware sends none): after PAD_REPEAT_DELAY, every PAD_REPEAT_RATE frames
+    Check(s.core.QueueIGKBKeyEvent(0x1B,true),"hold x"); Frames(s.core,64);
+    Check(s.core.QueueIGKBKeyEvent(0x1B,false),"let x go"); Frames(s.core,30);
+    unsigned typed=s.word("_cursor")-7;
+    if(typed<3 || typed>14) fprintf(stderr,"repeat typed %u: %s\n",typed,s.row(0).c_str());
+    Check(typed>=3 && typed<=14,"a held key repeats (as fast as the editor takes them)");
+    Frames(s.core,40); Check(s.word("_cursor")==7+typed,"its release stops it");
+    // the left and right modifiers are held separately
+    s.core.QueueIGKBKeyEvent(0xE0,true); s.core.QueueIGKBKeyEvent(0xE4,true); s.core.QueueIGKBKeyEvent(0xE0,false); Frames(s.core,10);
+    Check(Byte(s,"kb_modifiers")&0x20,"Ctrl still held by the right one");
+    s.core.QueueIGKBKeyEvent(0xE4,false); Frames(s.core,10);
+    Check(!(Byte(s,"kb_modifiers")&0x20),"both let go: no Ctrl");
+    // arrows and Home queue keys; Shift + an arrow selects
+    unsigned at=s.word("_cursor");
+    KeyV2(s,0x50,20); Check(s.word("_cursor")==at-1,"Left moves the cursor");
+    s.core.QueueIGKBKeyEvent(0xE1,true); KeyV2(s,0x4A,20); s.core.QueueIGKBKeyEvent(0xE1,false); Frames(s.core,20);
+    Check(s.word("_cursor")==0 && Byte(s,"_selecting"),"Shift + Home selects to the line's start");
+    KeyV2(s,0x4F,20);
+    // the wheel: a line a notch
+    Check(s.core.QueueIGKBWheel(-1),"queue the wheel"); Frames(s.core,30);
+    Check(s.word("_cursor")>=s.row(0).size(),"the wheel down moves a line down");
+    // the chatpad: Green (DE) held with Q is '!', Orange (DF) with P '='
+    Frames(s.core,20); at=s.word("_cursor");
+    const u8 chatpad[]={0xDE,0x14,0xF0,0x14,0xF0,0xDE,0xDF,0x13,0xF0,0x13,0xF0,0xDF};
+    Check(s.core.QueueIGKBBytes(chatpad,sizeof(chatpad)),"queue chatpad keys"); Frames(s.core,60);
+    Check(s.word("_cursor")==at+2 && s.memory->Read(s.syms.at("kb_event_write"))==s.memory->Read(s.syms.at("kb_event_read")),"the chatpad's layers type their symbols");
+    // the mouse: E8 dx dy (00 is data within an event, not the idle byte), captured for TEST whole
+    Frames(s.core,20);
+    unsigned write=Byte(s,"_kb_buffer_write"), y=Byte(s,"_mouse_y"), x=Byte(s,"_mouse_x");
+    Check(s.core.QueueIGKBMouse(0,5,0),"queue motion without dx"); Frames(s.core,20);
+    if(!snes) Check(Byte(s,"_mouse_y")==y+5 && Byte(s,"_mouse_x")==x,"motion with a 00 byte decodes");
+    unsigned buffer=s.syms.at("_kb_scan_code_buffer");
+    Check(s.memory->Read(buffer+write)==0xE8 && s.memory->Read(buffer+((write+1)&63))==0 && s.memory->Read(buffer+((write+2)&63))==5,"TEST's capture keeps the event's 00");
+    if(!snes) {
+        Check(s.core.QueueIGKBMouse(500,500,0),"queue motion off the screen"); Frames(s.core,30);
+        Check(Byte(s,"_mouse_x")==159 && Byte(s,"_mouse_y")==143,"the pointer stays on the screen");
+    }
+    // the gamepad: by position (east the GB's A), the d-pad and left stick the GB's
+    const unsigned hram=s.syms.at("kb_button_state");
+    const u8 east[]={0xFA,0xA6}, down[]={0xF2}, stick[]={0xF5,0x80,0x00}, center[]={0xF5,0x00,0x00};
+    s.core.QueueIGKBBytes(down,1); Frames(s.core,12);
+    Check(s.memory->Read(hram)==PADF_DOWN,"the gamepad's d-pad is the GB's");
+    const u8 up[]={0xF0,0xF2}; s.core.QueueIGKBBytes(up,2); Frames(s.core,12);
+    Check(!s.memory->Read(hram),"its release");
+    s.core.QueueIGKBBytes(stick,3); Frames(s.core,12);
+    if(s.memory->Read(hram)!=PADF_LEFT) { unsigned w=Byte(s,"_kb_buffer_write"); fprintf(stderr,"stick: %02x bytes",s.memory->Read(hram)); for(unsigned i=8;i;--i) fprintf(stderr," %02x",s.memory->Read(s.syms.at("_kb_scan_code_buffer")+((w-i)&63))); fprintf(stderr,"\n"); }
+    Check(s.memory->Read(hram)==PADF_LEFT,"the left stick, out left, is Left");
+    s.core.QueueIGKBBytes(center,3); s.core.QueueIGKBBytes(east,2); Frames(s.core,12);
+    Check(s.memory->Read(hram)==PADF_A,"east is A, after the player's code");
+    const u8 east_up[]={0xF0,0xA6}; s.core.QueueIGKBBytes(east_up,2); Frames(s.core,30);
+    Check(!s.memory->Read(hram),"released");
+    // Super (the GUI key) is the menu, as PS/2's
+    Frames(s.core,60); KeyV2(s,0xE3,40);
+    Check(!s.lines().empty(),"the GUI key opens the menu");
+    KeyV2(s,0x29,40); Check(s.lines().empty(),"Escape closes it");
+    if(!snes) {
+        GearboyCore cold; cold.Init(); cold.SetEverdriveFolder(s.root.c_str()); cold.SetIGKBMode(3);
+        Check(cold.LoadROM(image,!color),"cold boot iGKBv2"); Frames(cold,1000);
+        Check(cold.GetMemory()->Read(s.syms.at("_kb_type"))==7 && cold.GetMemory()->Read(s.syms.at("_kb_driver"))==7,"cold boot restores iGKBv2");
+    }
+    printf("%s iGKBv2 typing, Shift, Caps Lock, repeat, modifiers, arrows, wheel, chatpad, mouse, capture, gamepad and menu passed\n",model); fflush(stdout);
+}
 int main(int argc,char** argv) {
-    Check(argc==4 || (argc==5 && (!strcmp(argv[4],"mouse") || !strcmp(argv[4],"scroll") || !strcmp(argv[4],"find") || !strcmp(argv[4],"column") || !strcmp(argv[4],"carets"))),"usage: test ROM SYM DATA [mouse|scroll|find|column|carets]");
+    Check(argc==4 || (argc==5 && (!strcmp(argv[4],"mouse") || !strcmp(argv[4],"v2") || !strcmp(argv[4],"scroll") || !strcmp(argv[4],"find") || !strcmp(argv[4],"column") || !strcmp(argv[4],"carets"))),"usage: test ROM SYM DATA [mouse|v2|scroll|find|column|carets]");
+    if (argc==5 && !strcmp(argv[4],"v2")) {
+        for(unsigned color=0;color<2;++color) V2UI(argv[1],argv[2],argv[3],color);
+        V2UI(argv[1],argv[2],argv[3],false,true);
+        MouseUI(argv[1],argv[2],argv[3],false,false,true);
+        MouseUI(argv[1],argv[2],argv[3],false,true,true);
+        return 0;
+    }
     if (argc==5 && !strcmp(argv[4],"carets")) {
         for(unsigned color=0;color<2;++color) CaretUI(argv[1],argv[2],argv[3],color);
         return 0;
@@ -670,6 +771,10 @@ int main(int argc,char** argv) {
     for(unsigned color=0;color<2;++color) ColumnUI(argv[1],argv[2],argv[3],color);
     for(unsigned color=0;color<2;++color) CaretUI(argv[1],argv[2],argv[3],color);
     MouseUI(argv[1],argv[2],argv[3],false,true);
+    for(unsigned color=0;color<2;++color) V2UI(argv[1],argv[2],argv[3],color);
+    V2UI(argv[1],argv[2],argv[3],false,true);
+    MouseUI(argv[1],argv[2],argv[3],false,false,true);
+    MouseUI(argv[1],argv[2],argv[3],false,true,true);
     for(unsigned color=0;color<2;++color) {
         MouseUI(argv[1],argv[2],argv[3],color);
         CaptureUI(argv[1],argv[2],argv[3],color);

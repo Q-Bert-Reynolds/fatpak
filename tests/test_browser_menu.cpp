@@ -1170,7 +1170,7 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     Check(Text(memory,syms.at("tile_buffer")+20*40+20)==" THEME","theme is a browser setting");
     Check(Text(memory,syms.at("tile_buffer")+20*40+40)==" LANGUAGE","language is a browser setting");
     Check(Text(memory,syms.at("tile_buffer")+20*40+60)==" CLOCK","clock is a browser setting");
-    Check(Text(memory,syms.at("tile_buffer")+20*40+80)==" KEYBOARD","keyboard is a browser setting");
+    Check(Text(memory,syms.at("tile_buffer")+20*40+80)==" DRIVERS","drivers is a browser setting");
     pad(Down_Key);pad(Down_Key);pad(Down_Key);pad(A_Key);Frames(core,120); // clock settings
     Check(row(19).find("\025 Edit \001Set \002Back")!=std::string::npos,"clock footer uses direction and action icons");
     auto field=[&](unsigned line){return Text(memory,syms.at("tile_buffer")+20*40+line*20);};
@@ -1191,9 +1191,11 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     pad(Up_Key);pad(A_Key);Frames(core,120);
     Check(byte("_language")==0 && row(19).find("Open")!=std::string::npos,"back to English");
     menu();pad(Down_Key);pad(Down_Key);pad(A_Key);
-    pad(Down_Key);pad(Down_Key);pad(Down_Key);pad(Down_Key);pad(A_Key); // KEYBOARD
-    Check(byte("_render_box_rows")==6 && Text(memory,syms.at("tile_buffer")+20*40+60)=="  TEST","keyboard submenu contains TEST");
-    pad(Down_Key);pad(Down_Key);pad(A_Key);Frames(core,180);Check(row(0)=="KEYBOARD TEST","keyboard submenu launches test");pad(B_Key);
+    Check(Text(memory,syms.at("tile_buffer")+20*40+80)==" DRIVERS","SETTINGS names the keyboard, mouse and gamepad drivers DRIVERS");
+    pad(Down_Key);pad(Down_Key);pad(Down_Key);pad(Down_Key);pad(A_Key); // DRIVERS
+    Check(byte("_render_box_rows")==7 && Text(memory,syms.at("tile_buffer")+20*40+40)=="  iGKBv1" &&
+          Text(memory,syms.at("tile_buffer")+20*40+60)=="  iGKBv2" && Text(memory,syms.at("tile_buffer")+20*40+80)=="  TEST","DRIVERS: iGKBv1, iGKBv2 and TEST");
+    pad(Down_Key);pad(Down_Key);pad(Down_Key);pad(A_Key);Frames(core,180);Check(row(0)=="KEYBOARD TEST","DRIVERS launches test");pad(B_Key);
     Check(byte("_render_text")==0 && byte("_tb_rows")==16 && byte("_bars")==1,"settings restore browser layout");
     menu();pad(Down_Key);pad(Down_Key);pad(Down_Key);pad(A_Key); // HELP.MOD: wait for its page
     for(unsigned waited=0;row(18).find("FILE BROWSER")==std::string::npos && waited<300;++waited)Frames(core,1);

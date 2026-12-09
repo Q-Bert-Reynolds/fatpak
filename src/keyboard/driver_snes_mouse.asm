@@ -4,7 +4,7 @@ ENDC
 DEF SNES_MOUSE_DRIVER EQU 1 ; (driver_mouse.asm without the iGKB packet parser)
 ; The SGB's drivers: the SNES mouse in port 2, whatever the keyboard. SGBMOUSE.DRV: a PS/2 keyboard
 ; (KB_TYPE_SNES_MOUSE: PS2KeyboardInterrupt takes its bytes then too) or none (KB_TYPE_SNES_ONLY); SGBIGKB.DRV
-; (SNES_IGKB_DRIVER): the iGKB (KB_TYPE_SNES_IGKB). The mouse: four SGB input bytes, BIOS pad 1, commit/buttons,
+; (SNES_IGKB_DRIVER): the iGKB (KB_TYPE_SNES_IGKB); SGBIGKB2.DRV (SNES_IGKB2_DRIVER): iGKBv2 (KB_TYPE_SNES_IGKB2). The mouse: four SGB input bytes, BIOS pad 1, commit/buttons,
 ; absolute X, absolute Y. Read commit twice around the coordinates, and always leave pad 1 selected.
 INCLUDE "src/keyboard/ps2_keys.asm"
 SNESMouseProcess:
@@ -13,6 +13,8 @@ SNESMouseProcess:
   ret c
 IF DEF(SNES_IGKB_DRIVER)
   call IGKBProcess ; (its own type check: KB_TYPE_SNES_IGKB reads keys)
+ELIF DEF(SNES_IGKB2_DRIVER)
+  call IGKB2Process ; (its own type check: KB_TYPE_SNES_IGKB2 reads keys)
 ELSE
   jr nz, .mouse ; (KB_TYPE_SNES_ONLY: no keyboard)
   ld a, [kb_mode]
@@ -113,6 +115,8 @@ INCLUDE "src/sgb/mouse_input.asm"
 
 IF DEF(SNES_IGKB_DRIVER)
 INCLUDE "src/keyboard/driver_igkb.asm" ; (driver_mouse.asm too)
+ELIF DEF(SNES_IGKB2_DRIVER)
+INCLUDE "src/keyboard/driver_igkb2.asm" ; (driver_mouse.asm too)
 ELSE
 INCLUDE "src/keyboard/driver_mouse.asm"
 INCLUDE "src/keyboard/driver_ps2.asm"
