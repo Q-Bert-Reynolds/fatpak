@@ -31,10 +31,15 @@ typedef char BuildTextFitsScratch[FS_NAME_SIZE + 3 * LANG_MAX <= 256 ? 1 : -1];
 extern unsigned char build_c;
 // Only the explicit terminal build polls input. All module pages and buffers
 // have been restored before this runs; never abort from ModProgress or SD I/O.
+unsigned char StopPoll(void);
 unsigned char BuildPoll(void) { // also the terminal's CC passes (src/browser/terminal.c)
+  return build_c & 2 ? StopPoll() : 0;
+}
+// Held B, or Escape or Ctrl+C at the queue's head: also ModStat(MODULE_STAT_STOP), the
+// terminal's sequences and scripts between commands. Waits a frame.
+unsigned char StopPoll(void) {
   unsigned int window;
-  unsigned char stopped, key;
-  if (!(build_c & 2)) return 0;
+  unsigned char stopped;
   window = *(volatile unsigned int*)0xBD02;
   // Wait for input without FooterTick's redraw: the shared buffer may still
   // contain CCERR's diagnostic until the host copies it to the output arena.
@@ -45,9 +50,7 @@ unsigned char BuildPoll(void) { // also the terminal's CC passes (src/browser/te
   // Held B is the reliable request: a wide phase cannot poll input itself.
   stopped = (PadPressed() | button_state) & PADF_B;
   // Only Escape or Ctrl+C is consumed: other type-ahead stays queued for the prompt.
-  key = KBPeekKey();
-  if (key == KEY_ESCAPE) { KBPopEvent(); stopped = 1; }
-  else if ((key | 0x20) == 'c' && (KBPopEvent() >> 8) & KB_MOD_CTRL) stopped = 1;
+  if (KBStopKey()) stopped = 1;
   SetWindowBlock(window);
   return stopped;
 }

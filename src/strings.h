@@ -4,8 +4,8 @@
 // PutStr(dest, id) and Str(id) (src/strings.asm), ModString in modules; S_PART(id, n) is the
 // text after its nth {}, up to the next
 #define S_PART(id, n) ((id) | ((n) << 12))
-#define STR_COUNT 382
-#define STR_HASH 0xEE00u
+#define STR_COUNT 383
+#define STR_HASH 0x1688u
 #define LANGUAGES 2
 #define LANG_CODES "ENES" // 2 characters each: /GBCSYS/LANG/<code>.DAT
 #define S_MENU_FILE 0 // FILE
@@ -385,9 +385,10 @@
 #define S_TERMINAL_SEQUENCE_SYNTAX 374 // Missing command near ; && ||
 #define S_TERMINAL_SCRIPT_NESTED 375 // A script can't run source
 #define S_TERMINAL_SCRIPT_LONG 376 // Script line {} is too long
-#define S_TERMINAL_SYNTAX 377 // Syntax: command [word]
-#define S_TERMINAL_UNKNOWN 378 // Unknown command. Try help.
-#define S_TERMINAL_UNEXPECTED 379 // Unexpected argument
-#define S_TERMINAL_BAD_PATH 380 // Invalid/long path
-#define S_TERMINAL_USE_PROJECT 381 // Use project.gbp
+#define S_TERMINAL_STOPPED 377 // Stopped
+#define S_TERMINAL_SYNTAX 378 // Syntax: command [word]
+#define S_TERMINAL_UNKNOWN 379 // Unknown command. Try help.
+#define S_TERMINAL_UNEXPECTED 380 // Unexpected argument
+#define S_TERMINAL_BAD_PATH 381 // Invalid/long path
+#define S_TERMINAL_USE_PROJECT 382 // Use project.gbp
 #endif

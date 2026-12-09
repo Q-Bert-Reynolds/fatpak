@@ -4,6 +4,7 @@
 #include "../constants.h"
 
 extern unsigned char KBPeekKey(void); // next event's key without popping it (KEY_NONE if empty)
+extern unsigned char KBStopKey(void); // 1 if the next event is Escape or Ctrl+C (popped); other keys stay queued
 extern unsigned int KBPopEvent(void); // key in low byte (KEY_NONE if empty), modifiers in high byte
 extern void KBListen(void); // keep the selected driver listening (diagnostics never switches drivers)
 extern unsigned char kb_driver; // saved selection: a kb_type; legacy mouse choice 3 maps to iGKBv1

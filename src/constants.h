@@ -181,6 +181,7 @@
 #define MODULE_STAT_FILE 5//and of the file ModFile and ModLoad last opened (FIL: its directory entry's sector and place)
 #define MODULE_STAT_BOX 6//the address of the box ModMenu opened: its top screen row, rows, x and width in pixels (to read only)
 #define MODULE_STAT_ROWS 7//the text rows between the bars (TB_ROWS - 2 at 160x144, 26 at 256x224, 54 at 512x448)
+#define MODULE_STAT_STOP 8//1 if held B, or Escape or Ctrl+C next in the keyboard's queue (popped// other keys stay), asks to stop: waits a frame// always 0 in a wide module (only the LCD interrupt runs)
 
 //fonts
 #define FONT_MONO 0

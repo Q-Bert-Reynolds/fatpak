@@ -123,7 +123,7 @@ ASM = {
     '_tb_Insert': ['TBEdited', 'TBGapLength', 'TBMoveGap', 'TBPhysAddr'],
     '_tb_Copy': ['TBClipAddr', 'TBClipAdvance', 'TBClipChunk', '_tb_Read', 'mem_Copy'],
     'TBClipAddr': ['TBPhysRunFrom'], 'TBPhysRunFrom': [], 'TBClipAdvance': [], 'TBClipChunk': ['TBMin'],
-    '_KBPeekKey': [], '_UndoDeleting': ['_undo_Deleting'], '_log_SaveText': [], '_log_Write': [],
+    '_KBPeekKey': [], '_KBStopKey': ['_KBPeekKey', '_KBPopEvent'], '_UndoDeleting': ['_undo_Deleting'], '_log_SaveText': [], '_log_Write': [],
     '_tb_Paste': ['TBClipAddr', 'TBClipAdvance', 'TBClipChunk', 'TBEdited', 'TBGapLength', 'TBMoveGap', '_tb_Append', '_tb_ClipLength', 'mem_Copy'],
     '_tb_Append': ['TBEdited', 'TBGapLength', 'TBMin', 'TBPhysRun'], '_UndoInserted': ['_undo_Inserted'],
     '_tb_RenderRows': ['TBRenderRows'],

@@ -91,6 +91,11 @@ static void SequenceStep(void) {
   if (*text) { SequenceLine(text); return; }
   if (state.sequence[0]) state.options = TERMINAL_QUIET; // nothing left to run: no empty echo
   while (state.sequence[0]) {
+    // TERMINAL saw held B, Escape or Ctrl+C: the line (and a script) stops here.
+    if (state.last_status == COMMAND_STOPPED) {
+      ModString(line, S_TERMINAL_STOPPED); Print(line);
+      state.last_status = COMMAND_CANCELLED;
+    }
     if (state.last_status == COMMAND_CANCELLED) {
       if (ScriptRunning()) TerminalScriptNext(c, 1);
       break;

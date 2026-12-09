@@ -704,7 +704,9 @@ finished and TERMINAL runs again, it sees the pending rest and asks for
 next command the result allows. `TERMINAL_QUIET` (options bit 6) stops
 TERMCMD and the redirection/assembler parsers echoing it again. A command that
 hands off to the editor or a viewer resumes the line when that returns to the
-terminal. Tab completion still covers only a line's first command.
+terminal. Tab completes the line's last command, after its last `;`, `&&` or `||`
+(TERMEDIT's `Lex` starts the words again there); a line with a redirection
+still refuses completion.
 
 `bash tests/run_terminal.sh` covers each operator, skips, quoting, refused lines
 and cancellation; `FATPAK_ONLY=terminal_shell` runs sequences on DMG/CGB.
@@ -738,8 +740,19 @@ asks the shell page (`TerminalScriptNext`) for each line, which reopens the
 file, seeks to the offset and reads 64 bytes. A typed line clears a stale
 record (a session that ended inside a script). Each script line costs a full
 TERMTOOL/TERMCMD round, like a sequence's commands, and there are no
-variables, arguments, `$?`, `if` or loops. A script can't be stopped between
-commands, only by cancelling one that pages or builds.
+variables (but `$?`), arguments, `if` or loops.
+
+Holding B, or Escape or Ctrl+C, stops a script or a `;`/`&&`/`||` line
+before its next command: "Stopped", result 130, and the rest of the line
+doesn't run, as after a cancelled command. TERMINAL asks
+`ModStat(MODULE_STAT_STOP)` each time it hands a line's next command (or
+script line) on, never for a single command, and sets the result to
+`COMMAND_STOPPED` (255), which the history page reports and turns into 130.
+TERMTOOL can't ask: a wide module runs with only the LCD interrupt (no
+frames, no keys), so `ModStat` answers 0 there. The check is the host's build
+one (`StopPoll`, BuildPoll's), which waits a frame, so each step costs one.
+Only Escape or Ctrl+C at the head of the keyboard's queue counts; a key
+typed ahead of it hides it (see TODO).
 
 `bash tests/run_terminal_redirect.sh` covers scripts against a mock card;
 `FATPAK_ONLY=terminal_shell` runs one on DMG/CGB.

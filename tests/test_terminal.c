@@ -45,6 +45,8 @@ unsigned char ModClipboard(unsigned char write, char* text, unsigned char capaci
 }
 char* ModString(char* dest, unsigned int id) { (void)id; *dest = 0; return dest; }
 unsigned char ModWidth(const char* text) { return strlen(text) * 4; }
+static unsigned stop_poll, stop_polls; // ModStat(MODULE_STAT_STOP): a stop on poll number stop_poll (0: never); polls so far
+unsigned long ModStat(unsigned char which) { return which == MODULE_STAT_STOP && ++stop_polls == stop_poll; }
 void ModText(unsigned char row, unsigned char col, const char* text) {
   (void)col;
   if (row == MOD_HEADER) row = 18;

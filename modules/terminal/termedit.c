@@ -20,7 +20,8 @@ static unsigned char Starts(const char* name, const char* prefix) {
   return 1;
 }
 
-// Same words/quotes/escapes as Execute, accepting an unfinished quote at EOF.
+// Same words/quotes/escapes as Execute, accepting an unfinished quote at EOF;
+// the words are the last command's of a ; && || line.
 // Replacing the whole active word lets completion safely escape its spelling.
 // Operands completion may fill: asm src -o out; cc -S src -o out; cp/mv's two paths.
 static unsigned char ArgLimit(void) {
@@ -46,6 +47,13 @@ static unsigned char Lex(void) {
       }
       continue;
     }
+    if (!quote && (ch == ';' || ch == '&' || ch == '|')) {
+      // ; && ||: the next command's words start again (completion is for the line's
+      // last one). A single & or | refuses the line, as Parse does.
+      if (ch != ';' && state.input.text[++i] != ch) return 0;
+      word = have_arg = active = 0; options = 1;
+      continue;
+    }
     if (!active) {
       if (have_arg >= ArgLimit() || ++word > 5) return 0;
       start = i;
@@ -60,7 +68,7 @@ static unsigned char Lex(void) {
       if (!quote) { quote = ch; continue; }
       if (quote == ch) { quote = 0; continue; }
     }
-    else if (!quote && (ch == ';' || ch == '|' || ch == '&' || ch == '<' || ch == '>' || ch == '$')) return 0;
+    else if (!quote && (ch == '<' || ch == '>' || ch == '$')) return 0;
     token[n++] = ch;
   }
   if (!active) { if (have_arg >= ArgLimit() || ++word > 5) return 0; start = state.input.length; n = 0; }

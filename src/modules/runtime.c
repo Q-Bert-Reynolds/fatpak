@@ -495,15 +495,68 @@ unsigned int Seconds(unsigned long frames) { // 60 a second: the Game Boy's 59.7
   for (; (unsigned int)frames >= 60; frames -= 60) ++seconds;
   return seconds;
 }
-unsigned long ModuleAPIStat(unsigned char which) {
-  CountFrames();
-  if (which == MODULE_STAT_SECONDS) return Seconds(module_frames);
-  if (which == MODULE_STAT_FRAMES) return module_frames;
-  if (which == MODULE_STAT_FS) return (unsigned int)&fs;
-  if (which == MODULE_STAT_FILE) return (unsigned int)&save_file;
-  if (which == MODULE_STAT_BOX) return (unsigned int)&render_box_top;
-  if (which == MODULE_STAT_ROWS) return tb_rows;
-  return module_retries;
+// MODULE_STAT_*: in asm, FIXED is full (SDCC's long compares and returns took ~240 bytes). A long is
+// returned in DEBC. STOP is the build's check (StopPoll).
+unsigned long ModuleAPIStat(unsigned char which) __naked {
+  (void)which;
+  __asm
+    push af
+    call _CountFrames
+    pop af
+    or a, a                 ;// MODULE_STAT_SECONDS
+    jr z, .seconds
+    dec a                   ;// MODULE_STAT_FRAMES
+    jr z, .frames
+    ld de, 0
+    ld bc, _fs
+    sub a, 3                ;// MODULE_STAT_FS
+    ret z
+    ld bc, _save_file
+    dec a                   ;// MODULE_STAT_FILE
+    ret z
+    ld bc, _render_box_top
+    dec a                   ;// MODULE_STAT_BOX
+    ret z
+    dec a                   ;// MODULE_STAT_ROWS
+    jr z, .rows
+    dec a                   ;// MODULE_STAT_STOP
+    jr z, .stop
+    ld hl, _module_retries  ;// MODULE_STAT_RETRIES, and the rest
+    ld a, [hl+]
+    ld c, a
+    ld b, [hl]
+    ret
+.rows:
+    ld a, [_tb_rows]
+    ld c, a
+    ld b, d
+    ret
+.stop:
+    ld a, [_module_wide]    ;// 0 for a wide module: its interrupts are the LCD's only (no frame, no keys)
+    or a, a
+    ld a, 0
+    call Z, _StopPoll
+    ld c, a
+    ld b, 0
+    ld d, b
+    ld e, b
+    ret
+.seconds:
+    call .frames
+    call _Seconds
+    ld de, 0
+    ret
+.frames:
+    ld hl, _module_frames
+    ld a, [hl+]
+    ld c, a
+    ld a, [hl+]
+    ld b, a
+    ld a, [hl+]
+    ld e, a
+    ld d, [hl]
+    ret
+  __endasm;
 }
 // ABI 10: ModSector, a card sector into PSRAM block (ASM.MOD's build.cache reads files by their
 // clusters); 0 if it was read

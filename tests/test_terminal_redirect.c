@@ -139,6 +139,7 @@ static unsigned char Shell(const char* command) {
 // A typed line as the host runs it: the history page, TERMCMD, TERMTOOL for
 // what TERMCMD hands over, again while TERMINAL continues it (a sequence or a
 // script). stop: the step after which a command reports a cancel (0: none).
+// ModStat(MODULE_STAT_STOP) is TERMINAL's check before each later step.
 static unsigned long Typed(const char* text, unsigned stop) {
   unsigned long rows=state.total;
   browser.terminal=TERMINAL_COMMANDS_HOST;
@@ -155,6 +156,7 @@ static unsigned long Typed(const char* text, unsigned stop) {
     else assert(!action);
     if(step==stop){state.last_status=COMMAND_CANCELLED;Save(0);}
     if(!state.sequence[0])break;
+    if(ModStat(MODULE_STAT_STOP)){state.last_status=COMMAND_STOPPED;Save(0);} // TERMINAL's check before going on
   }
   assert(!open_handles);
   if(getenv("SHELL_DEBUG")){fprintf(stderr,"%s -> %u\n",text,state.last_status);for(unsigned long r=rows;r<state.total;++r)fprintf(stderr,"  [%s]\n",Slot(r&(LINES-1)));}
@@ -195,6 +197,14 @@ static void TestScripts(void) {
   // A cancelled command ends the script and the line.
   Make("/c.sh","pwd\npwd\n");
   assert(Typed("source c.sh ; pwd",2)==3 && state.last_status==COMMAND_CANCELLED && !ScriptRunning() && !state.sequence[0]);
+  // A stop request (held B, Escape, Ctrl+C) before a later command ends the line
+  // with "Stopped" (empty here); a single command never polls.
+  Reset();stop_polls=0;stop_poll=1;assert(Typed("pwd",0)==2 && !stop_polls && !state.last_status);
+  stop_poll=2;assert(Typed("pwd ; pwd ; pwd",0)==4 && !strcmp(Back(2),"/") && !*Back(1));
+  assert(state.last_status==COMMAND_CANCELLED && stop_polls==2 && !state.sequence[0]);
+  Make("/c.sh","pwd\npwd\n");stop_polls=0;assert(Typed("source c.sh ; pwd",0)==4 && !strcmp(Back(2),"/") && !*Back(1));
+  assert(state.last_status==COMMAND_CANCELLED && stop_polls==2 && !ScriptRunning() && !state.sequence[0]);
+  stop_poll=0;
   // echo: words unquoted, one space between; any number of them; redirected or not.
   Reset();assert(!Shell("echo hello   world > out"));Contents("/out","hello world\n");
   Reset();assert(!Shell("echo 'a  b' \"c\" d\\ e '' f >> out"));Contents("/out","a  b c d e  f\n");

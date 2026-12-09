@@ -97,7 +97,14 @@ int main(void) {
   Reset("cd ..");Complete();assert(!strcmp(state.input.text,"cd ..") && !strcmp(Last(),"no match"));
   Reset("cat semi");names=files;counts[0]=6;Complete();assert(!strcmp(state.input.text,"cat semi\\;name.txt "));
   Reset("cat doll");names=files;counts[0]=6;Complete();assert(!strcmp(state.input.text,"cat dollar\\$.txt "));
-  Reset("cat x;clear");Complete();assert(!strcmp(Last(),"syntax") && !*listed);
+  // After ; && ||, the line's last command completes as a first one.
+  Reset("cat x;cle");Complete();assert(!strcmp(state.input.text,"cat x;clear ") && !*listed);
+  Reset("cd x && pw");Complete();assert(!strcmp(state.input.text,"cd x && pwd "));
+  Reset("pwd||cat oth");names=files;dirs=folders;counts[0]=6;Complete();assert(!strcmp(state.input.text,"pwd||cat Other.txt "));
+  Reset("cat a ; cp a b extra");Complete();assert(!strcmp(Last(),"syntax") && !*listed); // still the last command's rules
+  Reset("pwd ';' pw");Complete();assert(!strcmp(Last(),"syntax")); // quoted: one command, pwd's operand
+  Reset("pwd & pw");Complete();assert(!strcmp(Last(),"syntax") && !*listed);
+  Reset("pwd > o; pw");Complete();assert(!strcmp(Last(),"syntax")); // redirections stay unsupported
   Reset("cat x\\");Complete();assert(!strcmp(Last(),"syntax"));
   Reset("ls x y");Complete();assert(!strcmp(Last(),"syntax"));
   Reset("pw");state.input.caret=1;Complete();assert(!strcmp(state.input.text,"pw") && !strcmp(Last(),"position"));

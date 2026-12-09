@@ -229,6 +229,7 @@ DEF MODULE_STAT_FS EQU 4;the address of FatFs's volume (FATFS), to read only
 DEF MODULE_STAT_FILE EQU 5;and of the file ModFile and ModLoad last opened (FIL: its directory entry's sector and place)
 DEF MODULE_STAT_BOX EQU 6;the address of the box ModMenu opened: its top screen row, rows, x and width in pixels (to read only)
 DEF MODULE_STAT_ROWS EQU 7;the text rows between the bars (TB_ROWS - 2 at 160x144, 26 at 256x224, 54 at 512x448)
+DEF MODULE_STAT_STOP EQU 8;1 if held B, or Escape or Ctrl+C next in the keyboard's queue (popped; other keys stay), asks to stop: waits a frame; always 0 in a wide module (only the LCD interrupt runs)
 
 ;fonts
 DEF FONT_MONO EQU 0

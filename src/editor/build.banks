@@ -3,6 +3,6 @@
 FIXED: BuildProgress PutTime
 # after the module, with the editor's pages back (page 15 is the SGB keyboard driver's)
 12: FolderPath ErrorCursor WriteOutputs OutputPath BuildStart TerminalBuild BuildClipboard BuildOutput
-6: BuildModule BuildPoll
+6: BuildModule BuildPoll StopPoll
 # a project's C units, before PREP.MOD again: page 14 has room
 14: CompileUnit InProject CompilingBox

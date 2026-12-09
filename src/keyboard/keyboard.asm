@@ -86,6 +86,25 @@ _KBPeekKey::;returns the next event's key in a without popping it (KEY_NONE if q
   ld a, [hl]
   ret
 
+_KBStopKey::;a = 1 if the next event is Escape, or C with Ctrl (popped); else 0, the queue as it was (BuildPoll)
+  call _KBPeekKey;hl: the event's key, if there is one
+  cp a, KEY_ESCAPE
+  jr z, .pop
+  or a, $20
+  cp a, "c"
+  jr nz, .none
+  inc hl
+  ld a, [hl];its modifiers
+  and a, KB_MOD_CTRL
+  ret z
+.pop
+  call _KBPopEvent
+  ld a, 1
+  ret
+.none
+  xor a, a
+  ret
+
 _KBPopEvent::
 KBPopEvent::;returns key in c (KEY_NONE if queue is empty), modifiers in b
   ld bc, 0

@@ -18,6 +18,7 @@
 #define COMMAND_IO 126
 #define COMMAND_UNAVAILABLE 127
 #define COMMAND_CANCELLED 130
+#define COMMAND_STOPPED 255 // TERMINAL: held B, Escape or Ctrl+C before a sequence's next command (TERMTOOL makes it 130)
 #define COMMAND_NULL 0
 #define COMMAND_CONSOLE 1
 #define COMMAND_FILE 2
