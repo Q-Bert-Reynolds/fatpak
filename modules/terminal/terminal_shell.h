@@ -28,8 +28,8 @@ static unsigned char Execute(void) {
   if (state.options & 128) { state.last_status = COMMAND_USAGE; return TERMINAL_BUILD; }
   // A sequence's command was echoed with its whole line.
   if (!(state.options & TERMINAL_QUIET)) {
-    Copy(Copy(line, ">"), state.input.text);
-    Print(line);
+    echo_prefix = '>';
+    Print(lines.input.text);
   }
   // Failures below are usage errors unless marked; a returned action's module
   // reports its own result. An empty line keeps the last one.

@@ -1,6 +1,7 @@
 // Read-only terminal commands. The host opens the exact file before this module
 // runs; ModRead streams it without touching the editor document or loading it whole.
 #define TERMINAL_READER
+#define TERMINAL_LINES_NONE
 #include "terminal_console.h"
 #include "../lib/text.h"
 #include "../../build/modules/catalog.h"

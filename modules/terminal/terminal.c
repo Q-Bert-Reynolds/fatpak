@@ -3,32 +3,33 @@
 #define TERMINAL_PROMPT
 #include "terminal_console.h"
 #include "terminal_say.h"
+#include "../lib/field_edit.c" // here, not in modules.json: its fields are TERMINAL_LINE long
 
-#define words piece // clipboard scratch is unused while rows are wrapped
+#define words path // clipboard scratch (TERMINAL_LINE fits): Draw fills path again before it's shown
 static char menu_lines[BOX_STRIDE * 5];
 
 // The same text clipboard as the editor, with all-or-nothing bounded paste.
 static void Edit(unsigned char action) {
   unsigned char first, last, count, i, ch;
-  first = state.input.caret < state.input.anchor ? state.input.caret : state.input.anchor;
-  last = state.input.caret > state.input.anchor ? state.input.caret : state.input.anchor;
-  if (action == 3) { FieldKey(&state.input, 'a', KB_MOD_CTRL); return; }
+  first = lines.input.caret < lines.input.anchor ? lines.input.caret : lines.input.anchor;
+  last = lines.input.caret > lines.input.anchor ? lines.input.caret : lines.input.anchor;
+  if (action == 3) { FieldKey(&lines.input, 'a', KB_MOD_CTRL); return; }
   if (action == 2) {
-    count = ModClipboard(0, words, FIELD_MAX - state.input.length + last - first);
+    count = ModClipboard(0, words, FIELD_MAX - lines.input.length + last - first);
     if (count == 0xFF) { Say(S_TERMINAL_CLIP_LONG); return; }
     for (i = 0; i < count; ++i) {
       ch = words[i];
       if (ch < ' ' || (ch >= 0x7F && ch < 0xA0)) { Say(S_TERMINAL_PASTE_LINE); return; }
     }
     if (!count) return;
-    if (first != last) FieldKey(&state.input, KEY_DELETE, 0);
-    for (i = 0; i < count; ++i) FieldKey(&state.input, words[i], 0);
+    if (first != last) FieldKey(&lines.input, KEY_DELETE, 0);
+    for (i = 0; i < count; ++i) FieldKey(&lines.input, words[i], 0);
   }
   else if (first != last) {
     count = last - first;
-    for (i = 0; i < count; ++i) words[i] = state.input.text[first + i];
+    for (i = 0; i < count; ++i) words[i] = lines.input.text[first + i];
     if (ModClipboard(1, words, count) == 0xFF) { Say(S_TERMINAL_CLIP_UNAVAILABLE); return; }
-    if (!action) FieldKey(&state.input, KEY_DELETE, 0);
+    if (!action) FieldKey(&lines.input, KEY_DELETE, 0);
   }
   offset = 0;
 }
@@ -97,6 +98,7 @@ unsigned char ModuleMain(BrowseContext* context) {
     request = TERMINAL_HISTORY_INIT;
     Window(TERMINAL_BLOCK);
     for (i = 0; i < TERMINAL_OUTPUT_BYTES; ++i) WINDOW[TERMINAL_OUTPUT_OFFSET + i] = 0;
+    *LineAt(LINE_HISTORY) = *LineAt(LINE_SEQUENCE) = 0;
     Copy(state.cwd, c->path);
     state.spool = !OpenStream(TERMINAL_SPOOL, STREAM_REPLACE_OPEN);
     if (state.spool && ModStream(STREAM_CLOSE, &stream)) state.spool = 0;
@@ -110,7 +112,7 @@ unsigned char ModuleMain(BrowseContext* context) {
 
   // A ; && || line (or a script) runs its next command without waiting for a key,
   // unless held B, Escape or Ctrl+C stops it: TERMTOOL can't look (a wide module).
-  if (!request && state.sequence[0]) {
+  if (!request && *LineAt(LINE_SEQUENCE)) {
     request = TERMINAL_EXECUTE;
     if (ModStat(MODULE_STAT_STOP)) state.last_status = COMMAND_STOPPED;
   }
@@ -128,10 +130,10 @@ unsigned char ModuleMain(BrowseContext* context) {
     }
     if (mods & KB_MOD_CTRL) {
       i = key | 0x20;
-      if (i == 'c' && state.input.caret == state.input.anchor) {
-        Copy(Copy(Copy(line, ">"), state.input.text), "^C");
-        Print(line);
-        FieldSet(&state.input, "", 0);
+      if (i == 'c' && lines.input.caret == lines.input.anchor) {
+        Copy(Copy(Copy(path, ">"), lines.input.text), "^C"); // path: the line may be longer than line
+        Print(path);
+        FieldSet(&lines.input, "", 0);
 
         continue;
       }
@@ -170,7 +172,7 @@ unsigned char ModuleMain(BrowseContext* context) {
       }
       else offset = offset > i ? offset - i : 0;
     }
-    else if (FieldKey(&state.input, key, mods)) offset = 0;
+    else if (FieldKey(&lines.input, key, mods)) offset = 0;
   }
 finished:
   ModPanel(0);

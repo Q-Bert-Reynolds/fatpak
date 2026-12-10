@@ -5,8 +5,9 @@
 #include "terminal_path.h"
 #include "terminal_commands.h"
 
-static char command_word[FIELD_MAX + 1], token[FIELD_MAX + 1];
-static char common[FS_NAME_SIZE], edited[FIELD_MAX + 1];
+static char command_word[TERMINAL_WORD + 1], token[TERMINAL_WORD + 1];
+static char common[FS_NAME_SIZE];
+#define edited path // the completed line (TERMINAL_LINE fits): path is free once the folder's listed
 static unsigned char start, word, stem, only_dirs, directory, common_length;
 static unsigned int matches;
 
@@ -31,8 +32,8 @@ static unsigned char Lex(void) {
   unsigned char i, n = 0, active = 0, quote = 0, ch, have_arg = 0, options = 1;
   word = 0;
   command_word[0] = token[0] = 0;
-  for (i = 0; i < state.input.length; ++i) {
-    ch = state.input.text[i];
+  for (i = 0; i < lines.input.length; ++i) {
+    ch = lines.input.text[i];
     if (!quote && (ch == ' ' || ch == '\t')) {
       if (active) {
         token[n] = 0;
@@ -50,7 +51,7 @@ static unsigned char Lex(void) {
     if (!quote && (ch == ';' || ch == '&' || ch == '|')) {
       // ; && ||: the next command's words start again (completion is for the line's
       // last one). A single & or | refuses the line, as Parse does.
-      if (ch != ';' && state.input.text[++i] != ch) return 0;
+      if (ch != ';' && lines.input.text[++i] != ch) return 0;
       word = have_arg = active = 0; options = 1;
       continue;
     }
@@ -61,17 +62,18 @@ static unsigned char Lex(void) {
       active = 1;
     }
     if (ch == '\\' && quote != '\'') {
-      if (++i == state.input.length) return 0;
-      ch = state.input.text[i];
+      if (++i == lines.input.length) return 0;
+      ch = lines.input.text[i];
     }
     else if (ch == '\'' || ch == '"') {
       if (!quote) { quote = ch; continue; }
       if (quote == ch) { quote = 0; continue; }
     }
     else if (!quote && (ch == '<' || ch == '>' || ch == '$')) return 0;
+    if (n == TERMINAL_WORD) return 0;
     token[n++] = ch;
   }
-  if (!active) { if (have_arg >= ArgLimit() || ++word > 5) return 0; start = state.input.length; n = 0; }
+  if (!active) { if (have_arg >= ArgLimit() || ++word > 5) return 0; start = lines.input.length; n = 0; }
   token[n] = 0;
   return 1;
 }
@@ -95,17 +97,17 @@ static unsigned char Escaped(unsigned char n, unsigned char ch) {
   if (ch < 32 || ch == 127) return 0xFF;
   if (ch == ' ' || ch == '\t' || ch == '\\' || ch == '\'' || ch == '"' ||
       ch == ';' || ch == '|' || ch == '&' || ch == '<' || ch == '>' || ch == '$' || ch == '#') {
-    if (n == FIELD_MAX) return 0xFF;
+    if (n == TERMINAL_LINE) return 0xFF;
     edited[n++] = '\\';
   }
-  if (n == FIELD_MAX) return 0xFF;
+  if (n == TERMINAL_LINE) return 0xFF;
   edited[n++] = ch;
   return n;
 }
 
 static void Apply(void) {
   unsigned char i, n;
-  for (n = 0; n < start; ++n) edited[n] = state.input.text[n];
+  for (n = 0; n < start; ++n) edited[n] = lines.input.text[n];
   for (i = 0; i < stem; ++i) {
     n = Escaped(n, token[i]); if (n == 0xFF) goto long_input;
   }
@@ -114,15 +116,15 @@ static void Apply(void) {
   }
   if (matches == 1) {
     if (word > 1 && directory) {
-      if (n == FIELD_MAX) goto long_input;
+      if (n == TERMINAL_LINE) goto long_input;
       edited[n++] = '/';
     }
-    else if (n < FIELD_MAX) edited[n++] = ' ';
+    else if (n < TERMINAL_LINE) edited[n++] = ' ';
   }
   edited[n] = 0;
-  Copy(state.input.text, edited);
-  state.input.length = state.input.caret = state.input.anchor = n;
-  state.input.left = 0;
+  Copy(lines.input.text, edited);
+  lines.input.length = lines.input.caret = lines.input.anchor = n;
+  lines.input.left = 0;
   return;
 long_input:
   Message(S_TERMINAL_COMPLETE_LONG);
@@ -131,7 +133,7 @@ long_input:
 static void Complete(void) {
   unsigned int at, total = 0;
   unsigned char i, action, n;
-  if (state.input.caret != state.input.length || state.input.anchor != state.input.caret) {
+  if (lines.input.caret != lines.input.length || lines.input.anchor != lines.input.caret) {
     Message(S_TERMINAL_COMPLETE_POSITION); return;
   }
   if (!Lex()) { Message(S_TERMINAL_COMPLETE_SYNTAX); return; }
@@ -152,9 +154,9 @@ static void Complete(void) {
       Copy(common, token); common_length = Length(common); matches = directory = 1;
       Apply(); return;
     }
-    for (i = 0; i < stem; ++i) edited[i] = token[i];
-    edited[stem] = 0;
-    if (!Resolve(stem ? (const char*)edited : ".")) { Message(S_TERMINAL_NO_MATCH); return; }
+    for (i = 0; i < stem; ++i) line[i] = token[i]; // not in path: Resolve writes there
+    line[stem] = 0;
+    if (!Resolve(stem ? (const char*)line : ".")) { Message(S_TERMINAL_NO_MATCH); return; }
     Copy(c->path, path); // FatFs needs the host's memory while its pages are mapped.
     if (ModList(c->path, 0)) { Message(S_TERMINAL_DIRECTORY_ERROR); return; }
     total = c->counts[0];

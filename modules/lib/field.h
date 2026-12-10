@@ -4,7 +4,9 @@
 // drawn in one of the panel's rows over the on screen keyboard (ModText's MOD_FIELD rows, ModField) or, where the
 // panel has no rows (SGB fullscreen), in the status bar. Undo and redo keep the fields' states in PSRAM
 // (NAME_HISTORY_BLOCK's 16 blocks: NAME.MOD's, never running at the same time). FIND.MOD's find and replace bars.
+#ifndef FIELD_MAX // the terminal's modules make it TERMINAL_LINE
 #define FIELD_MAX 40 // characters
+#endif
 
 typedef struct {
   char text[FIELD_MAX + 1];

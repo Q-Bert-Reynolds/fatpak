@@ -80,8 +80,8 @@ a distance before the start.
 TERMCMD knows `git` by name only: its words aren't checked (like `echo`), and it returns
 `TERMINAL_GIT` when the host can write (`TERMINAL_WRITES`). The host runs `GIT.MOD` the way it
 runs TERMREAD (`TerminalCommand`'s `.reader`), and the module splits the line TERMCMD left in
-`state.history[0]` itself (quotes and backslashes as the shell does them). A typed line is at
-most 40 characters (`FIELD_MAX`), which will matter for `commit -m`.
+the line block's `history` itself (quotes and backslashes as the shell does them). A typed line
+is at most 120 characters (`TERMINAL_LINE`), so `commit -m` takes a message of about 100.
 
 It's a wide module: it prints without paging and never waits for a frame (wide modules have no
 VBlank or keys). Its pages (`git_module.h` declares what they share):
@@ -245,9 +245,6 @@ the native tests wrap the same way.
 ## Next
 
 - A real index checksum as an option (see above).
-- Typed lines longer than 40 characters (`FIELD_MAX`), a project of its own: TERMINAL's state
-  block (PSRAM, 512 bytes, nearly full), HISTORY.DAT's records, scripts and five full terminal
-  modules all assume 40. `-F` covers long commit messages meanwhile, and IDs can be abbreviated.
 - The wide modules' load time (about 130 DMG frames before any command runs).
 - Space: pages 2, 4 and 5 are nearly full; 1 and 3 have room (about 1.6 KB each).
 

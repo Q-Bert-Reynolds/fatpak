@@ -10,12 +10,14 @@
 #define SeekStream history_SeekStream
 #define Flush history_Flush
 #define Save history_Save
+#define Move history_Move
+#define LineAt history_LineAt
+#define echo_prefix history_echo_prefix
 #define Segment history_Segment
 #define Print history_Print
 #define c history_c
 #define path history_path
 #define line history_line
-#define piece history_piece
 #define rows history_rows
 #define visible history_visible
 #define offset history_offset
@@ -28,6 +30,7 @@
 #define TERMINAL_HISTORY_WRITER
 #define TERMINAL_HISTORY_READER
 #define TERMINAL_STATE_SHARED
+#define TERMINAL_LINES_ALL
 #include "terminal_console.h"
 #include "terminal_history.h"
 unsigned char TerminalAsmParse(TerminalCommandContext* request);
@@ -60,9 +63,9 @@ static unsigned char ScriptRunning(void) { Window(FIND_BLOCK); return WINDOW[SCR
 // rest into the sequence. An empty command refuses the line (and ends a script).
 static void SequenceLine(char* text) {
   unsigned char at, n, start, end;
-  state.sequence[0] = 0;
+  lines.sequence[0] = 0;
   if ((at = SequenceOperator(text)) == 0xFF) return;
-  Copy(Copy(line, ">"), text); Print(line);
+  echo_prefix = '>'; Print(text);
   state.options = TERMINAL_QUIET;
   for (start = 0;;) {
     n = SequenceOperator(text + start);
@@ -70,7 +73,7 @@ static void SequenceLine(char* text) {
     if (SequenceBlank(text + start, end) && !(n == 0xFF && start && text[start - 1] == ';')) {
       ModString(line, S_TERMINAL_SEQUENCE_SYNTAX); Print(line);
       state.last_status = COMMAND_USAGE;
-      text[0] = 0; state.input.length = 0;
+      text[0] = 0; lines.input.length = 0;
       if (ScriptRunning()) TerminalScriptNext(c, 1);
       return;
     }
@@ -78,19 +81,19 @@ static void SequenceLine(char* text) {
     start = start + n;
     start = start + (text[start] == ';' ? 1 : 2);
   }
-  Copy(state.sequence, text + at);
-  text[at] = 0; state.input.length = at;
+  Copy(lines.sequence, text + at);
+  text[at] = 0; lines.input.length = at;
 }
 // Take the next command into the input: the pending sequence's that its
 // operator and the last result allow, or a running script's next line. A
 // skipped command leaves the result as it was; a cancelled one ends the line.
 static void SequenceStep(void) {
   unsigned char at, n, run;
-  char* text = state.input.text;
+  char* text = lines.input.text;
   const char* rest;
   if (*text) { SequenceLine(text); return; }
-  if (state.sequence[0]) state.options = TERMINAL_QUIET; // nothing left to run: no empty echo
-  while (state.sequence[0]) {
+  if (lines.sequence[0]) state.options = TERMINAL_QUIET; // nothing left to run: no empty echo
+  while (lines.sequence[0]) {
     // TERMINAL saw held B, Escape or Ctrl+C: the line (and a script) stops here.
     if (state.last_status == COMMAND_STOPPED) {
       ModString(line, S_TERMINAL_STOPPED); Print(line);
@@ -100,24 +103,24 @@ static void SequenceStep(void) {
       if (ScriptRunning()) TerminalScriptNext(c, 1);
       break;
     }
-    if (state.sequence[0] == SCRIPT_MARK) {
+    if (lines.sequence[0] == SCRIPT_MARK) {
       TerminalScriptNext(c, 0);
       if (*text) { state.options = 0; SequenceLine(text); return; }
       continue; // the script ended: the rest of the line that ran it
     }
-    n = state.sequence[0] == ';' ? 1 : 2;
-    run = n == 1 || (state.sequence[0] == '&' ? !state.last_status : state.last_status);
-    rest = state.sequence + n;
+    n = lines.sequence[0] == ';' ? 1 : 2;
+    run = n == 1 || (lines.sequence[0] == '&' ? !state.last_status : state.last_status);
+    rest = lines.sequence + n;
     at = SequenceOperator(rest);
     if (at == 0xFF) at = Length(rest);
     if (run) {
       for (n = 0; n < at; ++n) text[n] = rest[n];
-      text[at] = 0; state.input.length = at;
+      text[at] = 0; lines.input.length = at;
     }
-    Copy(state.sequence, rest + at); // forward, in place
+    Copy(lines.sequence, rest + at); // forward, in place
     if (run) return;
   }
-  state.sequence[0] = 0;
+  lines.sequence[0] = 0;
 }
 
 unsigned char TerminalHistory(TerminalCommandContext* request) {
@@ -127,17 +130,17 @@ unsigned char TerminalHistory(TerminalCommandContext* request) {
   if (request->command == TERMINAL_EXECUTE) {
     HistoryAppend(); // the whole line; a sequence's later commands come empty
     state.recalled = state.history_count;
-    if (state.input.text[0]) { Window(FIND_BLOCK); WINDOW[SCRIPT_OFFSET] = 0; } // typed: no script runs
+    if (lines.input.text[0]) { Window(FIND_BLOCK); WINDOW[SCRIPT_OFFSET] = 0; } // typed: no script runs
     SequenceStep();
     // A script's lines keep coming once this one's commands are done.
-    if (!state.sequence[0] && ScriptRunning()) { state.sequence[0] = SCRIPT_MARK; state.sequence[1] = 0; }
+    if (!lines.sequence[0] && ScriptRunning()) { lines.sequence[0] = SCRIPT_MARK; lines.sequence[1] = 0; }
     TerminalExpand(c); // $?, now that the previous command's result is in
   }
   else if (request->command == TERMINAL_HISTORY) {
     state.last_status = 0;
     for (index = 0; index < state.history_count; ++index)
-      if (!HistoryRead(index, line)) { state.last_status = COMMAND_IO; break; }
-      else Print(line);
+      if (!HistoryRead(index, path)) { state.last_status = COMMAND_IO; break; } // path: a record is longer than line
+      else Print(path);
   }
   else if (request->command >= TERMINAL_HISTORY_INIT && request->command <= TERMINAL_HISTORY_DOWN) {
     if (request->command == TERMINAL_HISTORY_INIT) {
@@ -145,14 +148,14 @@ unsigned char TerminalHistory(TerminalCommandContext* request) {
       state.recalled = state.history_count;
     }
     else {
-      if (!state.input.length) state.recalled = state.history_count;
+      if (!lines.input.length) state.recalled = state.history_count;
       if (request->command == TERMINAL_HISTORY_UP && state.recalled) --state.recalled;
       if (request->command == TERMINAL_HISTORY_DOWN && state.recalled < state.history_count) ++state.recalled;
-      if (state.recalled == state.history_count) line[0] = 0;
-      else if (!HistoryRead(state.recalled, line)) goto saved;
-      Copy(state.input.text, line);
-      state.input.length = state.input.caret = state.input.anchor = Length(line);
-      state.input.left = 0;
+      if (state.recalled == state.history_count) path[0] = 0;
+      else if (!HistoryRead(state.recalled, path)) goto saved;
+      Copy(lines.input.text, path);
+      lines.input.length = lines.input.caret = lines.input.anchor = Length(path);
+      lines.input.left = 0;
     }
   }
 saved:
@@ -203,7 +206,7 @@ unsigned char TerminalOutput(TerminalCommandContext* request) {
 #include "../cc/cc_ctx.h"
 #include <stddef.h>
 #include "terminal_asm.h"
-static char asm_tokens[FIELD_MAX + 1];
+static char asm_tokens[TERMINAL_LINE + 1];
 // Decode only this command's bounded words, with the ordinary shell's quoting
 // and escape rules. Leave rejected input for TERMCMD's normal syntax reporting.
 unsigned char TerminalAsmParse(TerminalCommandContext* request) {
@@ -213,7 +216,7 @@ unsigned char TerminalAsmParse(TerminalCommandContext* request) {
   unsigned char n = 0, active = 0, quote = 0, ch, i, bytes, mode, dot;
   c = request->browser; Save(1);
   AsmSet(A_VALID, 0);
-  s = state.input.text; d = asm_tokens;
+  s = lines.input.text; d = asm_tokens;
   while ((ch = *s++)) {
     if (!quote && (ch == ' ' || ch == '\t')) { if (active) { *d++ = 0; active = 0; } continue; }
     if (!active) { if (n == COMMAND_ARG_MAX) return 0; args[n++] = d; active = 1; }
@@ -237,6 +240,7 @@ unsigned char TerminalAsmParse(TerminalCommandContext* request) {
   if ((ch != 1 && ch != 3) || !*args[i] || args[i][0] == '-' ||
       (ch == 3 && (!Equal(args[i + 1], "-o") || !*args[i + 2]))) goto normalized;
   bytes = d - asm_tokens + (active ? 1 : 0);
+  if (bytes > A_INV - A_WORDS) goto normalized; // the words' room in the asm block (and so each path's)
   AsmText(A_SOURCE, args[i], 0);
   if (ch == 3) AsmText(A_ARGOUT, args[i + 2], 0);
   else { // the source's extension replaced: .gb, or .asm for cc -S
@@ -250,10 +254,10 @@ unsigned char TerminalAsmParse(TerminalCommandContext* request) {
   for (i = 0; i < bytes; ++i) WINDOW[A_WORDS + i] = asm_tokens[i];
   WINDOW[A_ARGC] = n; WINDOW[A_BYTES] = bytes; WINDOW[A_MODE] = mode; WINDOW[A_VALID] = 1;
 normalized:
-  if (!(state.options & (128 | TERMINAL_QUIET))) { Copy(Copy(line, ">"), state.input.text); Print(line); }
+  if (!(state.options & (128 | TERMINAL_QUIET))) { echo_prefix = '>'; Print(lines.input.text); }
   state.options = 128;
-  Copy(state.input.text, mode ? "cc" : "asm");
-  state.input.length = state.input.caret = state.input.anchor = mode ? 2 : 3; state.input.left = 0;
+  Copy(lines.input.text, mode ? "cc" : "asm");
+  lines.input.length = lines.input.caret = lines.input.anchor = mode ? 2 : 3; lines.input.left = 0;
   Save(0);
   return 0;
 }

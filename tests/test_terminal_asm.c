@@ -21,7 +21,7 @@ static void AsmReset(void) {
 }
 static unsigned char Begin(const char* text) {
   assert(strlen(text)<=FIELD_MAX);
-  Copy(state.input.text,text);state.input.length=strlen(text);Save(0);
+  Copy(lines.input.text,text);lines.input.length=strlen(text);Save(0);
   request.command=TERMINAL_EXECUTE;
   TerminalRedirectParse(&request);TerminalAsmParse(&request);
   assert(CommandMain(&request)==TERMINAL_BUILD);
@@ -52,10 +52,15 @@ int main(void) {
   assert(request.invocation.status==COMMAND_SUCCESS && request.invocation.phase==COMMAND_DONE && source_loads==1);
   request.command=TERMINAL_BUILD_RESULT;assert(!ToolMain(&request));Save(1);assert(!state.last_status);
   AsmReset();Make("/main name.asm","source");assert(Begin("asm 'main name.asm' -o 'out file.gb'")==TERMINAL_COMMAND_FILE);
-  assert(request.invocation.argc==4);assert(!strcmp(state.history[0]+request.invocation.argv[2],"-o"));
+  assert(request.invocation.argc==4);assert(!strcmp(lines.history+request.invocation.argv[2],"-o"));
   Linked();assert(Step(0,0)==TERMINAL_BUILD);assert(Lookup("/out file.gb")>=0);Clipboard();
   AsmReset();Make("/main.gb","old");assert(Begin("asm main.asm")==TERMINAL_BUILD);assert(request.invocation.status==COMMAND_USAGE && !source_loads);Contents("/main.gb","old");Clipboard();
   AsmReset();assert(Begin("asm")==TERMINAL_BUILD);assert(request.invocation.status==COMMAND_USAGE && !source_loads);Clipboard();
+  { // words past the asm block's room (A_WORDS to A_INV): usage, and nothing written past it
+    char typed[TERMINAL_LINE+1]="asm ";memset(typed+4,'a',TERMINAL_LINE-8);strcpy(typed+TERMINAL_LINE-4,".asm");
+    AsmReset();Window(ASM_COMMAND_BLOCK);WINDOW[A_INV+2]=0x5A;
+    assert(Begin(typed)==TERMINAL_BUILD);assert(request.invocation.status==COMMAND_USAGE && !source_loads);
+    Window(ASM_COMMAND_BLOCK);assert(WINDOW[A_INV+2]==0x5A); }
   AsmReset();assert(Begin("asm -o main.gb")==TERMINAL_BUILD);assert(request.invocation.status==COMMAND_USAGE && !source_loads);
   AsmReset();assert(Begin("asm main.asm -x out.gb")==TERMINAL_BUILD);assert(request.invocation.status==COMMAND_USAGE && !source_loads);
   AsmReset();Make("/bad.c","source");assert(Begin("asm bad.c")==TERMINAL_BUILD);assert(request.invocation.status==COMMAND_USAGE && !source_loads);

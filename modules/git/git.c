@@ -1,15 +1,16 @@
 // GIT.MOD: the terminal's git command (notes/GIT.md). TERMCMD checked nothing past the
-// command's name and left the whole line in state.history[0]; the host runs this like
+// command's name and left the whole line in TERMINAL_LINE_BLOCK's history; the host runs this like
 // TERMREAD. A wide module: no frame waits (no paging, no stop key). This page has the console,
 // init and config; the other commands are on pages 3-5 (git_module.h), which call back here for
 // the console and the repository. Literals passed to another page must be copied to WRAM first.
+#define TERMINAL_LINES_NONE
 #include "../terminal/terminal_console.h"
 #include "../terminal/terminal_path.h"
 #include "git_module.h"
 #include "git_inflate.h"
 
 #define ARGS GIT_ARGS
-static char words[FIELD_MAX + 1];
+static char words[TERMINAL_LINE + 1];
 char* git_arg[ARGS];
 unsigned char git_args;
 #define arg git_arg
@@ -49,7 +50,7 @@ char* GitResolve(const char* name) { return Resolve(name) ? path : 0; }
 
 // Words as the shell splits them: blanks, quotes, backslashes.
 static unsigned char Split(void) {
-  const char* s = state.history[0];
+  const char* s = LineAt(LINE_HISTORY); // read from the block: nothing here maps another
   char* d = words;
   unsigned char quote = 0, active = 0, ch;
   args = 0;

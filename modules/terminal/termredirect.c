@@ -10,13 +10,15 @@
 #define SeekStream redirect_SeekStream
 #define Flush redirect_Flush
 #define Save redirect_Save
+#define Move redirect_Move
+#define LineAt redirect_LineAt
+#define echo_prefix redirect_echo_prefix
 #define Segment redirect_Segment
 #define Print redirect_Print
 #define Say redirect_Say
 #define c redirect_c
 #define path redirect_path
 #define line redirect_line
-#define piece redirect_piece
 #define rows redirect_rows
 #define visible redirect_visible
 #define offset redirect_offset
@@ -28,6 +30,7 @@
 #define CommandValid redirect_CommandValid
 #endif
 #define TERMINAL_STATE_SHARED
+#define TERMINAL_LINES_ALL
 #include "terminal_console.h"
 #include "terminal_path.h"
 #include "terminal_say.h"
@@ -56,8 +59,8 @@ unsigned char TerminalRedirectParse(TerminalCommandContext* request) {
   redirect.mode = redirect.stage = redirect.error = 0;
   RedirectSave(0);
   // Any command: TERMTOOL's shell page refuses the builtins without streams.
-  for (; (ch = state.input.text[i]); ++i) {
-    if (ch == '\\' && quote != '\'') { if (state.input.text[i + 1]) ++i; continue; }
+  for (; (ch = lines.input.text[i]); ++i) {
+    if (ch == '\\' && quote != '\'') { if (lines.input.text[i + 1]) ++i; continue; }
     if (ch == '\'' || ch == '"') {
       if (quote == ch) quote = 0;
       else if (!quote) quote = ch;
@@ -67,24 +70,24 @@ unsigned char TerminalRedirectParse(TerminalCommandContext* request) {
   if (!ch) return 0;
   start = i;
   channel = COMMAND_STDOUT;
-  if (i && (state.input.text[i - 1] == '1' || state.input.text[i - 1] == '2') &&
-      (i == 1 || state.input.text[i - 2] == ' ' || state.input.text[i - 2] == '\t')) {
-    channel = state.input.text[--start] == '2' ? COMMAND_STDERR : COMMAND_STDOUT;
+  if (i && (lines.input.text[i - 1] == '1' || lines.input.text[i - 1] == '2') &&
+      (i == 1 || lines.input.text[i - 2] == ' ' || lines.input.text[i - 2] == '\t')) {
+    channel = lines.input.text[--start] == '2' ? COMMAND_STDERR : COMMAND_STDOUT;
   }
-  mode = state.input.text[++i] == '>' ? (++i, 2) : 1;
-  while (state.input.text[i] == ' ' || state.input.text[i] == '\t') ++i;
+  mode = lines.input.text[++i] == '>' ? (++i, 2) : 1;
+  while (lines.input.text[i] == ' ' || lines.input.text[i] == '\t') ++i;
   at = i; quote = 0;
-  while ((ch = state.input.text[i++])) {
+  while ((ch = lines.input.text[i++])) {
     escaped = 0;
-    if (ch == '\\' && quote != '\'') { if (!(ch = state.input.text[i++])) return 0; escaped = 1; }
+    if (ch == '\\' && quote != '\'') { if (!(ch = lines.input.text[i++])) return 0; escaped = 1; }
     if (!escaped && (ch == '\'' || ch == '"')) {
       if (!quote) { quote = ch; continue; }
       if (quote == ch) { quote = 0; continue; }
     }
     if (!escaped && !quote) {
       if (ch == ' ' || ch == '\t') {
-        while (state.input.text[i] == ' ' || state.input.text[i] == '\t') ++i;
-        if (state.input.text[i]) return 0;
+        while (lines.input.text[i] == ' ' || lines.input.text[i] == '\t') ++i;
+        if (lines.input.text[i]) return 0;
         break;
       }
       if (ch == ';' || ch == '|' || ch == '&' || ch == '<' || ch == '>' || ch == '$') return 0;
@@ -95,11 +98,11 @@ unsigned char TerminalRedirectParse(TerminalCommandContext* request) {
   redirect.name[n] = 0;
   redirect.mode = mode; redirect.channel = channel;
   RedirectSave(0);
-  Copy(state.history[0], state.input.text); // echo/history retain original syntax
-  if (!(state.options & TERMINAL_QUIET)) { Copy(Copy(line, ">"), state.input.text); Print(line); }
-  while (start && (state.input.text[start - 1] == ' ' || state.input.text[start - 1] == '\t')) --start;
-  state.input.text[start] = 0;
-  state.input.length = start;
+  Copy(lines.history, lines.input.text); // echo/history retain original syntax
+  if (!(state.options & TERMINAL_QUIET)) { echo_prefix = '>'; Print(lines.input.text); }
+  while (start && (lines.input.text[start - 1] == ' ' || lines.input.text[start - 1] == '\t')) --start;
+  lines.input.text[start] = 0;
+  lines.input.length = start;
   state.options = 128;
   Save(0);
   return 0;

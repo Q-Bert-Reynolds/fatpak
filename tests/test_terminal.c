@@ -55,6 +55,8 @@ void ModText(unsigned char row, unsigned char col, const char* text) {
   strcpy(screen[row], text);
 }
 void psram_select(unsigned int block) {
+  static unsigned char line_block[512];
+  if (block == TERMINAL_LINE_BLOCK) { psram_window = line_block; return; }
   if (block == ASM_COMMAND_BLOCK) { psram_window=memory[5]; return; }
   if (block == ASM_IMAGE_BLOCK) { psram_window=memory[6]; return; }
   if (block == CC_OUT_BLOCK) { psram_window=memory[7]; return; } // ASM_COMMAND_SOURCE too
@@ -85,19 +87,19 @@ unsigned char ModDirectory(unsigned char mode, const char* path, void* entry) {
 }
 #endif
 static unsigned char Run(const char* text) {
-  strcpy(state.input.text, text);
+  strcpy(lines.input.text, text);
   return Execute();
 }
 static unsigned char ToolRun(TerminalCommandContext* request, const char* text) {
   request->command=TERMINAL_EXECUTE;
   c->terminal &= ~(TERMINAL_RETURN | TERMINAL_RESUME); // the prompt clears transient handoff bits
-  FieldSet(&state.input,text,strlen(text));Save(0);
+  FieldSet(&lines.input,text,strlen(text));Save(0);
   unsigned char action=CommandMain(request);
   assert(action>=TERMINAL_OPEN && action<=TERMINAL_BUILD);
   Save(1);unsigned char histories=state.histories;
   request->command=action;action=ToolMain(request);Save(1);
   assert(state.histories==histories);
-  assert(!state.input.length && !state.input.text[0]);
+  assert(!lines.input.length && !lines.input.text[0]);
   return action;
 }
 
@@ -105,8 +107,8 @@ static unsigned char ToolRun(TerminalCommandContext* request, const char* text) 
 // again for every later command of a ; && || line (TERMINAL asks without a key).
 static unsigned long Line(TerminalCommandContext* request, const char* text) {
   unsigned long rows = state.total;
-  FieldSet(&state.input, text, strlen(text)); state.options = 0; Save(0);
-  do { request->command = TERMINAL_EXECUTE; ToolMain(request); CommandMain(request); Save(1); } while (state.sequence[0]);
+  FieldSet(&lines.input, text, strlen(text)); state.options = 0; Save(0);
+  do { request->command = TERMINAL_EXECUTE; ToolMain(request); CommandMain(request); Save(1); } while (lines.sequence[0]);
   return state.total - rows;
 }
 static const char* Back(unsigned char n) { return Slot((state.next + LINES - n) & (LINES - 1)); }
@@ -213,8 +215,8 @@ int main(void) {
   ModuleCommand* invocation = &copy_request.invocation;
   assert(CommandValid(invocation) && invocation->argc == 2);
   assert(invocation->phase == COMMAND_SERVICE && invocation->id == COMMAND_BUILD);
-  assert(!strcmp(state.history[0], "build"));
-  assert(!strcmp(state.history[0] + invocation->argv[1], "project.gbp"));
+  assert(!strcmp(lines.history, "build"));
+  assert(!strcmp(lines.history + invocation->argv[1], "project.gbp"));
   assert(invocation->output == COMMAND_CONSOLE && invocation->input == COMMAND_NULL);
   unsigned int id = state.invocation;
   assert(ToolRun(&copy_request, "build /Folder/project.gbp") == TERMINAL_BUILD);
@@ -234,21 +236,24 @@ int main(void) {
   memset(&state, 0, sizeof(state));
   c->terminal = 0;
   assert(sizeof(state) <= 512);
-  strcpy(state.input.text, "cd 'Space name'");
+  strcpy(lines.input.text, "cd 'Space name'");
   assert(Parse(&command, &arg) && !strcmp(command, "cd") && !strcmp(arg, "Space name"));
-  strcpy(state.input.text, "cd \"\"");
+  strcpy(lines.input.text, "cd \"\"");
   assert(Parse(&command, &arg) && arg && !*arg);
-  strcpy(state.input.text, "cd broken\\"); assert(!Parse(&command, &arg));
-  strcpy(state.input.text, "cd 'broken"); assert(!Parse(&command, &arg));
-  strcpy(state.input.text, "ls a b"); assert(!Parse(&command, &arg));
-  strcpy(state.input.text, "clear;pwd"); assert(!Parse(&command, &arg));
+  strcpy(lines.input.text, "cd broken\\"); assert(!Parse(&command, &arg));
+  strcpy(lines.input.text, "cd 'broken"); assert(!Parse(&command, &arg));
+  strcpy(lines.input.text, "ls a b"); assert(!Parse(&command, &arg));
+  strcpy(lines.input.text, "clear;pwd"); assert(!Parse(&command, &arg));
   strcpy(state.cwd, "/Folder");
   assert(Resolve("./Space name/../.") && !strcmp(path, "/Folder"));
   assert(Resolve("../") && !*path);
   assert(!Resolve("../../"));
-  memset(words, 'a', FIELD_MAX); words[FIELD_MAX] = 0;
-  strcpy(state.cwd, "/Folder");
-  assert(Resolve(words));
+  { char word[FS_NAME_SIZE + 1]; // the longest name, then one too long
+    memset(word, 'a', FS_NAME_SIZE - 1); word[FS_NAME_SIZE - 1] = 0;
+    strcpy(state.cwd, "/Folder");
+    assert(Resolve(word) && strlen(path) == strlen("/Folder/") + FS_NAME_SIZE - 1);
+    strcat(word, "a");
+    assert(!Resolve(word)); }
   memset(state.cwd, 'a', PATH_SIZE - 1); state.cwd[0] = '/'; state.cwd[PATH_SIZE - 1] = 0;
   assert(!Resolve("long"));
   assert(Resolve(".") && !strcmp(path, state.cwd));
@@ -277,15 +282,15 @@ int main(void) {
   const char* broken[] = {"pwd &&", "&& pwd", "pwd ;; pwd", "pwd && || pwd", " ; pwd", "pwd || "};
   for (unsigned i = 0; i < sizeof(broken) / sizeof(*broken); ++i) {
     state.last_status = 0; Save(0);
-    assert(Line(&copy_request, broken[i]) == 2 && state.last_status == COMMAND_USAGE && !state.sequence[0]);
+    assert(Line(&copy_request, broken[i]) == 2 && state.last_status == COMMAND_USAGE && !lines.sequence[0]);
   }
   assert(Line(&copy_request, "pwd & pwd") == 2 && !*Back(1) && state.last_status == COMMAND_USAGE);
   // A cancelled command ends its line.
-  FieldSet(&state.input, "pwd ; pwd", 9); state.options = 0; Save(0);
+  FieldSet(&lines.input, "pwd ; pwd", 9); state.options = 0; Save(0);
   copy_request.command = TERMINAL_EXECUTE; ToolMain(&copy_request); CommandMain(&copy_request); Save(1);
-  assert(state.sequence[0]); state.last_status = COMMAND_CANCELLED; Save(0);
+  assert(lines.sequence[0]); state.last_status = COMMAND_CANCELLED; Save(0);
   { unsigned long rows = state.total; copy_request.command = TERMINAL_EXECUTE; ToolMain(&copy_request); CommandMain(&copy_request); Save(1);
-    assert(state.total == rows && !state.sequence[0] && state.last_status == COMMAND_CANCELLED); }
+    assert(state.total == rows && !lines.sequence[0] && state.last_status == COMMAND_CANCELLED); }
   Run("cd 'Space name'"); assert(!strcmp(state.cwd, "/Folder/Space name"));
   Run("cd /"); assert(!*state.cwd);
   Run("cd .."); assert(!*state.cwd);
@@ -379,57 +384,62 @@ int main(void) {
   assert(!strcmp(Slot((state.next + LINES - 1) & (LINES - 1)), "bad?name?"));
   for (int i = 0; i < 30; ++i) Print("output");
   assert(state.count == LINES);
-  strcpy(state.input.text, "pending");
+  strcpy(lines.input.text, "pending");
   strcpy(state.browser, "/Folder/\xC3\xBC");
   Save(0); memset(&state, 0, sizeof(state)); Save(1);
-  assert(state.count == LINES && !strcmp(state.input.text, "pending") && !strcmp(state.browser, "/Folder/\xC3\xBC"));
+  assert(state.count == LINES && !strcmp(lines.input.text, "pending") && !strcmp(state.browser, "/Folder/\xC3\xBC"));
   memset(&state, 0, sizeof(state)); rows = 16;
   Draw(); assert(!strcmp(screen[0], "> ") && !*screen[1] && caret_row == 0 && caret_column == 1);
-  strcpy(state.input.text, "abc"); state.input.length = 3; state.input.caret = 1;
+  strcpy(lines.input.text, "abc"); lines.input.length = 3; lines.input.caret = 1;
   Draw(); assert(!strcmp(screen[0], ">abc ") && caret_row == 0 && caret_column == 2);
-  memset(state.input.text, 'w', FIELD_MAX); state.input.text[FIELD_MAX] = 0;
-  state.input.length = state.input.caret = FIELD_MAX;
-  state.input.anchor = 27;
-  Draw(); assert(strlen(screen[0]) == 30 && strlen(screen[1]) == 12 && screen[1][11] == ' ');
-  assert(caret_row == 1 && caret_column == 11);
-  assert(selections[0][0] == 28 && selections[0][1] == 30 && selections[1][0] == 0 && selections[1][1] == 11);
-  memset(&state.input, 0, sizeof(state.input));
+  memset(lines.input.text, 'w', FIELD_MAX); lines.input.text[FIELD_MAX] = 0;
+  lines.input.length = lines.input.caret = FIELD_MAX;
+  lines.input.anchor = 27;
+  Draw();
+  { unsigned total = FIELD_MAX + 2, last = (total - 1) / 30, r; // ">", the text and the caret's space, in rows of 30
+    for (r = 0; r < last; ++r) assert(strlen(screen[r]) == 30);
+    assert(strlen(screen[last]) == total - 30 * last && screen[last][total - 30 * last - 1] == ' ');
+    assert(caret_row == last && caret_column == total - 1 - 30 * last);
+    assert(selections[0][0] == 28 && selections[0][1] == 30);
+    for (r = 1; r < last; ++r) assert(selections[r][0] == 0 && selections[r][1] == 30);
+    assert(selections[last][0] == 0 && selections[last][1] == total - 1 - 30 * last); }
+  memset(&lines.input, 0, sizeof(lines.input));
   Print("first"); Draw();
   assert(!strcmp(screen[0], "first") && !strcmp(screen[1], "> ") && !*screen[2]);
   for (int i = 0; i < LINES; ++i) Print("output");
   Draw(); assert(visible == 15 && !strcmp(screen[15], "> "));
-  FieldSet(&state.input, "abcdef", 6); state.input.anchor = 2; state.input.caret = 4;
+  FieldSet(&lines.input, "abcdef", 6); lines.input.anchor = 2; lines.input.caret = 4;
   Edit(1); assert(clipboard_length == 2 && !memcmp(clipboard, "cd", 2));
-  Edit(0); assert(!strcmp(state.input.text, "abef") && state.input.anchor == 2 && state.input.caret == 2);
-  Edit(2); assert(!strcmp(state.input.text, "abcdef"));
-  Edit(3); Edit(2); assert(!strcmp(state.input.text, "cd"));
-  FieldKey(&state.input, 'd', KB_MOD_CTRL); assert(state.input.caret == 2 && state.input.anchor == 2);
-  clipboard_length = 41; Edit(2); assert(!strcmp(state.input.text, "cd"));
-  memcpy(clipboard, "a\nb", 3); clipboard_length = 3; Edit(2); assert(!strcmp(state.input.text, "cd"));
-  memset(&state,0,sizeof(state));FieldSet(&state.input,"pwd",3);Save(0);
+  Edit(0); assert(!strcmp(lines.input.text, "abef") && lines.input.anchor == 2 && lines.input.caret == 2);
+  Edit(2); assert(!strcmp(lines.input.text, "abcdef"));
+  Edit(3); Edit(2); assert(!strcmp(lines.input.text, "cd"));
+  FieldKey(&lines.input, 'd', KB_MOD_CTRL); assert(lines.input.caret == 2 && lines.input.anchor == 2);
+  clipboard_length = FIELD_MAX + 1; Edit(2); assert(!strcmp(lines.input.text, "cd"));
+  memcpy(clipboard, "a\nb", 3); clipboard_length = 3; Edit(2); assert(!strcmp(lines.input.text, "cd"));
+  memset(&state,0,sizeof(state));FieldSet(&lines.input,"pwd",3);Save(0);
   { TerminalCommandContext request = {0};request.browser=c;request.command=TERMINAL_EXECUTE;
     assert(CommandMain(&request)==0);Save(1);
-    assert(!state.input.length && state.histories==1 && !strcmp(state.history[0],"pwd") && state.count==2);
-    FieldSet(&state.input,"ls -al /Folder",14);Save(0);
+    assert(!lines.input.length && state.histories==1 && !strcmp(lines.history,"pwd") && state.count==2);
+    FieldSet(&lines.input,"ls -al /Folder",14);Save(0);
     assert(CommandMain(&request)==TERMINAL_LIST);Save(1);
-    assert(!state.input.length && state.options==3 && state.histories==1 && !strcmp(c->path,"/Folder"));
+    assert(!lines.input.length && state.options==3 && state.histories==1 && !strcmp(c->path,"/Folder"));
   }
   { TerminalCommandContext request = {0}; request.browser=c;request.command=TERMINAL_EXECUTE;
     request.document_dir="/Document";c->terminal=TERMINAL_WRITES|1;
-    FieldSet(&state.input,"mkdir /new",10);Save(0);
+    FieldSet(&lines.input,"mkdir /new",10);Save(0);
     assert(CommandMain(&request)==TERMINAL_MKDIR);Save(1);
     unsigned char histories=state.histories,count=state.count;
     request.command=TERMINAL_MKDIR;request.error=0;
     assert(CommandMain(&request)==0);Save(1);
-    assert(!state.input.length && state.histories==histories && state.count==count);
+    assert(!lines.input.length && state.histories==histories && state.count==count);
     request.error=TERMINAL_NOT_DIRECTORY;assert(CommandMain(&request)==0);Save(1);
     assert(state.histories==histories && state.count==count+1);
   }
   { TerminalCommandContext request = {0};request.browser=c;request.destination=destination;
     request.command=TERMINAL_EXECUTE;c->terminal=TERMINAL_WRITES|TERMINAL_COPY_HOST|1;
-    FieldSet(&state.input,"cp regular /new",15);Save(0);
+    FieldSet(&lines.input,"cp regular /new",15);Save(0);
     assert(CommandMain(&request)==TERMINAL_COPY);Save(1);
-    assert(!strcmp(c->path,"/regular") && !strcmp(destination,"/new") && !state.input.length);
+    assert(!strcmp(c->path,"/regular") && !strcmp(destination,"/new") && !lines.input.length);
     unsigned char histories=state.histories,count=state.count;
     request.command=TERMINAL_COPY;request.error=8;
     assert(CommandMain(&request)==0);Save(1);
@@ -456,7 +466,7 @@ int main(void) {
     assert(ToolRun(&request,"open regular")==BROWSE_OPEN && c->view==VIEW_AUTO && !c->sorted);
     { unsigned char* raw=(unsigned char*)&request;unsigned n; // asm needs BuildRequest's full record
       for(n=offsetof(TerminalCommandContext,invocation);n<sizeof(request);++n)raw[n]=0xEE;
-      Save(1);strcpy(state.history[0],"asm a.asm");state.histories=1;Save(0);
+      Save(1);strcpy(lines.history,"asm a.asm");state.histories=1;Save(0);
       request.command=TERMINAL_OPEN;assert(!ToolMain(&request));
       for(n=offsetof(TerminalCommandContext,invocation);n<sizeof(request);++n)assert(raw[n]==0xEE);
       memset(raw+offsetof(TerminalCommandContext,invocation),0,sizeof(request)-offsetof(TerminalCommandContext,invocation)); }

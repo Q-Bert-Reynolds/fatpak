@@ -48,6 +48,7 @@ DEF COLUMN_MOUSE       EQU %00010000;KB_MOD_ALT: a drag with Alt+Shift (src/keyb
 ;Complete output is spooled to /GBCSYS/TERM.TMP; bounded command history persists on SD.
 ;Owned only while Browse is active; independent of sort, document and module scratch.
 DEF TERMINAL_BLOCK     EQU $3A05;3 blocks, up to SORT_BLOCK
+DEF TERMINAL_LINE_BLOCK EQU $3A89;the typed line, the last command, the rest of a ; && || line
 DEF FIND_BLOCK         EQU $3A04;FIND.MOD's last search (offset 0) and replacement (offset 64), NUL-terminated Latin-1; a terminal script's state from offset 256 (SCRIPT_OFFSET)
 DEF THEME_LIST_BLOCK   EQU $3A80;the themes in /GBCSYS/THEMES for THEME.MOD: their count, then names from offset 16, 16 bytes each
 DEF THEME_LIST_MAX     EQU 31

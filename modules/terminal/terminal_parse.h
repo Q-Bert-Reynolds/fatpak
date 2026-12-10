@@ -2,11 +2,11 @@
 #define FATPAK_TERMINAL_PARSE_H
 static char* second_argument;
 static unsigned char spelling_error;
-static char tokens[FIELD_MAX + 1];
+static char tokens[TERMINAL_LINE + 1];
 #include "terminal_say.h"
 // Bounded words, quotes and escapes. Validate all options before any I/O.
 static unsigned char Parse(char** command, char** argument) {
-  const char* s = state.input.text;
+  const char* s = lines.input.text;
   char* d = tokens;
   unsigned char quote = 0, word = 0, active = 0, ch, i, flags, options = 1;
   char* args[5];

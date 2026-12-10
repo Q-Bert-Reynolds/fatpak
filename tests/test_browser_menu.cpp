@@ -752,12 +752,13 @@ static void TerminalGit(const char* image,const char* symbols,const char* data,b
         auto shifted=[&](u8 code){core.QueuePS2KeyboardScanCode(0x12);Frames(core,4);key(code);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(0x12);Frames(core,4);};
         unsigned last_frames=0;
         auto command=[&](const std::string& t){
-            Check(t.size()<=40,"git command fits input");
+            Check(t.size()<=120,"git command fits input");
             const u8 scans[]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};
             const u8 digits[]={0x45,0x16,0x1E,0x26,0x25,0x2E,0x36,0x3D,0x3E,0x46};
             for(char ch:t) {
                 if(ch=='@')shifted(0x1E);
                 else if(ch=='>')shifted(0x49);
+                else if(ch=='"')shifted(0x52);
                 else key(ch==' '?0x29:ch=='/'?0x4A:ch=='.'?0x49:ch=='-'?0x4E:ch>='0'&&ch<='9'?digits[ch-'0']:scans[ch-'a']);
             }
             // Enter, then GIT.MOD's frames (it's running while module 29 is loaded).
@@ -852,6 +853,10 @@ static void TerminalGit(const char* image,const char* symbols,const char* data,b
         command("clear");command("git ls-files");Check(has("a.txt") && has("src/lib/x.inc") && has("src/main.asm"),"ls-files");
         command("echo third > a.txt");command("git add a.txt");command("echo from a file  > /m.txt");
         command("clear");command("git commit --file /m.txt");Check(screen().find("] from a file")!=std::string::npos,"commit --file");
+        // A line past the old 40 characters: a 59-character message.
+        command("echo fourth > a.txt");command("git add a.txt");
+        command("clear");command("git commit -m \"the fourth commit has a message well past forty characters\"");
+        Check(screen().find("] the fourth")!=std::string::npos,"a commit typed on a long line");
         fprintf(stderr,"%s git timing: status %u (untracked) %u (added) %u (clean), add -A %u, commit %u frames\n",color?"CGB":"DMG",status_new,status_added,status_clean,add,commit);
         command("clear");command("git frob");Check(has("git: unknown command"),"unknown git commands");
         for(unsigned i=0;i<32;++i)Check(memory->Read(syms.at("stack_top")+i)==0xA5,"git stays within the host stack");
@@ -872,12 +877,13 @@ static void TerminalGit(const char* image,const char* symbols,const char* data,b
     shell("mcopy -s -n -i '"+img+"' ::/w '"+out+"/'");
     std::string w="GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git -C '"+out+"/w' ";
     shell(w+"fsck --strict >/dev/null 2>&1");
-    Check(capture(w+"log --format='%s %an <%ae>' | tr '\\n' ' '")=="from a file ada <ada@example.com> second ada <ada@example.com> first ada <ada@example.com> ","desktop Git reads the device's commits");
+    Check(capture(w+"log --format='%s %an <%ae>' | tr '\\n' ' '")=="the fourth commit has a message well past forty characters ada <ada@example.com> from a file ada <ada@example.com> second ada <ada@example.com> first ada <ada@example.com> ","desktop Git reads the device's commits");
     Check(capture(w+"status --porcelain")=="","desktop Git finds the tree clean");
     Check(capture(w+"ls-files | tr '\\n' ' '")==".gitignore a.txt src/lib/x.inc src/main.asm ","the ignored files stayed out");
-    Check(capture(w+"show HEAD~:a.txt | tail -1")=="more","the second commit has the change");
-    Check(capture(w+"show HEAD:a.txt")=="third" && capture(w+"log -1 --format=%B")=="from a file","the third commit, its message from a file");
-    Check(capture(w+"reflog --format=%gs | tr '\\n' ' '")=="commit: from a file commit: second commit (initial): first ","the logs");
+    Check(capture(w+"show HEAD~2:a.txt | tail -1")=="more","the second commit has the change");
+    Check(capture(w+"show HEAD~:a.txt")=="third" && capture(w+"log -1 --format=%B HEAD~")=="from a file","the third commit, its message from a file");
+    Check(capture(w+"show HEAD:a.txt")=="fourth" && capture(w+"log -1 --format=%B")=="the fourth commit has a message well past forty characters","the fourth commit, its long message");
+    Check(capture(w+"reflog --format=%gs | tr '\\n' ' '")=="commit: the fourth commit has a message well past forty characters commit: from a file commit: second commit (initial): first ","the logs");
     shell("GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git -C '"+out+"/dr' fsck --strict >/dev/null 2>&1");
     Check(capture("mdir -b -i '"+img+"' ::/dr/.git/objects").find("tmp_obj")==std::string::npos,"no temporary object left");
     shell("rm -rf '"+root+"'");
@@ -1318,6 +1324,14 @@ static void UI(const char* image,const char* symbols,const char* data,bool color
     ctrl(0x1C);ctrl(0x21);ctrl(0x22);Check(row(0)==">","Ctrl+X cuts selected input");
     ctrl(0x2A);Check(row(0)==">pw","Ctrl+V pastes the shared text clipboard");
     ctrl(0x23);Check(byte("_carets")==0 && row(0)==">pw","Ctrl+D cannot create multiple carets");
+    { // past the old 40 characters: 50 copied, pasted twice (100), then back to pw
+        for(unsigned i=0;i<48;++i)key(0x1D);
+        std::string fifty="pw"+std::string(48,'w');
+        auto input=[&]{std::string all;for(unsigned r=0;r<5;++r)all+=row(r);while(!all.empty() && all.back()==' ')all.pop_back();return all;};
+        Check(input()==">"+fifty,"a 50-character line");
+        ctrl(0x1C);ctrl(0x21);ctrl(0x2A);ctrl(0x2A);Check(input()==">"+fifty+fifty,"Ctrl+C and Ctrl+V past 40 characters");
+        ctrl(0x1C);key(0x4D);key(0x1D);Check(row(0)==">pw" && row(1).find_first_not_of(' ')==std::string::npos,"typing replaces the selected long line");
+    }
     // Edit menu uses the same selection/clipboard operations.
     pad(Start_Key);pad(A_Key);pad(Up_Key);pad(Up_Key);pad(A_Key); // EDIT > SELECT ALL (before COMPLETE)
     pad(Start_Key);pad(A_Key);pad(Down_Key);pad(A_Key); // COPY

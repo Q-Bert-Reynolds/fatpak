@@ -34,6 +34,8 @@ static char root[] = "/tmp/fatpak-git-XXXXXX";
 static unsigned char memory[3][512], window[GIT_ARENA_BLOCKS][512];
 unsigned char* psram_window;
 void psram_select(unsigned int block) {
+  static unsigned char line_block[512];
+  if (block == TERMINAL_LINE_BLOCK) { psram_window = line_block; return; }
   if (block >= GIT_WINDOW_BLOCK && block < GIT_WINDOW_BLOCK + GIT_ARENA_BLOCKS) { psram_window = window[block - GIT_WINDOW_BLOCK]; return; }
   assert(block >= TERMINAL_BLOCK && block < TERMINAL_BLOCK + 3);
   psram_window = memory[block - TERMINAL_BLOCK];
@@ -121,7 +123,7 @@ static unsigned char Git(const char* cwd, const char* typed) {
   unsigned long first;
   unsigned char i;
   strcpy(state.cwd, cwd);
-  strcpy(state.history[0], typed);
+  strcpy(lines.history, typed);
   state.histories = 1;
   first = state.total;
   Save(0);

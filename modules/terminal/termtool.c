@@ -1,6 +1,7 @@
 // Prepare existing browser/editor actions. Return before the host invokes any
 // viewer, application, info or search module. No editor document is loaded here.
 #define TERMINAL_STATE_OWNER
+#define TERMINAL_LINES_ALL
 #include "terminal_console.h"
 #include "terminal_path.h"
 #include "terminal_commands.h"
@@ -9,6 +10,7 @@
 #include "../../src/editor/find.h"
 #include <stddef.h>
 #include "../lib/command_validate.h"
+typedef char ArenaIsTheLine[COMMAND_ARENA_MAX == TERMINAL_LINE + 1 ? 1 : -1]; // build's words fill the last command
 
 extern unsigned char TerminalRedirectStart(TerminalCommandContext* request, const char* manifest, const char* output);
 extern unsigned char TerminalRedirectFinish(TerminalCommandContext* request, const char* summary);
@@ -21,7 +23,7 @@ static unsigned char Prepare(TerminalCommandContext* request) {
   char *command, *arg;
   unsigned char action, i, slash = 0;
   if (!state.histories) return 0;
-  Copy(state.input.text, state.history[state.histories - 1]);
+  Copy(lines.input.text, lines.history);
   i = Parse(&command, &arg);
   state.last_status = COMMAND_USAGE; // the tool's handoff below reports success
   // TERMCMD sends help, source and every redirected command here unchecked. Arguments
@@ -117,13 +119,15 @@ static unsigned char Prepare(TerminalCommandContext* request) {
     cmd->version = COMMAND_VERSION; cmd->size = COMMAND_SIZE;
     cmd->id = COMMAND_BUILD; cmd->phase = COMMAND_SERVICE;
     cmd->argc = 2; cmd->argv[1] = 6;
-    Copy(state.history[0], "build");
-    Copy(state.history[0] + 6, arg);
+    Copy(lines.history, "build");
+    Copy(lines.history + 6, arg);
     cmd->arena_bytes = 7 + Length(arg);
-    cmd->arena_block[0] = cmd->cwd_block[0] = TERMINAL_BLOCK & 255;
-    cmd->arena_block[1] = cmd->cwd_block[1] = TERMINAL_BLOCK >> 8;
-    cmd->arena_offset[0] = offsetof(TerminalState, history) & 255;
-    cmd->arena_offset[1] = offsetof(TerminalState, history) >> 8;
+    cmd->cwd_block[0] = TERMINAL_BLOCK & 255;
+    cmd->cwd_block[1] = TERMINAL_BLOCK >> 8;
+    cmd->arena_block[0] = TERMINAL_LINE_BLOCK & 255; // the words, in the last command's place
+    cmd->arena_block[1] = TERMINAL_LINE_BLOCK >> 8;
+    cmd->arena_offset[0] = LINE_HISTORY & 255;
+    cmd->arena_offset[1] = LINE_HISTORY >> 8;
     ++state.invocation;
     cmd->invocation[0] = state.invocation; cmd->invocation[1] = state.invocation >> 8;
     cmd->continuation[0] = 1;
@@ -197,7 +201,7 @@ unsigned char ModuleMain(TerminalCommandContext* request) {
   }
   else {
     action = Prepare(request);
-    state.input.text[0] = 0;
+    lines.input.text[0] = 0;
   }
   Save(0);
   return action;

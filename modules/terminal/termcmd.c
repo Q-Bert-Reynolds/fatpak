@@ -29,13 +29,16 @@ unsigned char ModuleMain(TerminalCommandContext* request) {
   else {
     document_dir = c->terminal & TERMINAL_WRITES ? request->document_dir : "";
     action = Execute();
-    if (state.input.length) {
+    if (lines.input.length) {
       // TERMTOOL needs only the command that just ran; recall lives on disk.
-      Copy(state.history[0], state.input.text);
+      Copy(LineAt(LINE_HISTORY), lines.input.text);
+#ifdef HOST_TEST
+      Copy(lines.history, lines.input.text); // the native tests' lines hold the whole block, and Save writes it
+#endif
       state.histories = 1;
     }
-    state.input.text[0] = 0;
-    state.input.length = state.input.caret = state.input.anchor = state.input.left = 0;
+    lines.input.text[0] = 0;
+    lines.input.length = lines.input.caret = lines.input.anchor = lines.input.left = 0;
   }
   Save(0);
   return action;

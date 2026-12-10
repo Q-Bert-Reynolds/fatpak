@@ -21,6 +21,8 @@ static FileEntry entry;
 static unsigned int counts[2];
 
 void psram_select(unsigned int block) {
+  static unsigned char line_block[512];
+  if (block == TERMINAL_LINE_BLOCK) { psram_window = line_block; return; }
   assert(block >= TERMINAL_BLOCK && block < TERMINAL_BLOCK + 3);
   psram_window = memory[block - TERMINAL_BLOCK];
 }

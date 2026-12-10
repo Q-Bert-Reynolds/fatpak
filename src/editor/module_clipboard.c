@@ -1,31 +1,23 @@
-// Copy module strings before mapping ordinary code. No document is edited here.
+// A module's text to or from the editor's clipboard. The clipboard's routines are resident (no
+// page code maps over the module's RAM), so the module's buffer is used in place, any length.
 #include "text_buffer.h"
 
-static unsigned char ClipboardData(unsigned char write, char* text, unsigned char capacity) {
-  unsigned int length;
-  unsigned char i;
-  if (write) {
-    tb_ClipStart();
-    for (i = 0; i < capacity; ++i) if (!tb_ClipChar(text[i])) return 0xFF;
-    return capacity;
-  }
-  length = tb_ClipLength();
-  if (length > capacity) return 0xFF;
-  for (i = 0; i < length; ++i) text[i] = tb_ClipGet(i);
-  return (unsigned char)length;
-}
-
 unsigned char ModuleAPIClipboard(unsigned char write, char* text, unsigned char capacity) {
-  char copy[40];
-  unsigned char i, result, low, high;
-  if (capacity > sizeof(copy)) return 0xFF;
-  if (write) for (i = 0; i < capacity; ++i) copy[i] = text[i];
+  unsigned int length;
+  unsigned char i, result = capacity, low, high;
   low = *(volatile unsigned char*)0xBD02;
   high = *(volatile unsigned char*)0xBD03;
   *(volatile unsigned char*)0xBD03 = TB_PSRAM_HIGH;
-  result = ClipboardData(write, copy, capacity);
+  if (write) {
+    tb_ClipStart();
+    for (i = 0; i < capacity; ++i) if (!tb_ClipChar(text[i])) { result = 0xFF; break; }
+  }
+  else {
+    length = tb_ClipLength();
+    if (length > capacity) result = 0xFF;
+    else for (result = 0; result < length; ++result) text[result] = tb_ClipGet(result);
+  }
   *(volatile unsigned char*)0xBD03 = high;
   *(volatile unsigned char*)0xBD02 = low;
-  if (!write && result != 0xFF) for (i = 0; i < result; ++i) text[i] = copy[i];
   return result;
 }

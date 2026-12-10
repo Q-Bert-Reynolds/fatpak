@@ -12,18 +12,21 @@
 #define SeekStream shell_SeekStream
 #define Flush shell_Flush
 #define Save shell_Save
+#define Move shell_Move
+#define LineAt shell_LineAt
+#define echo_prefix shell_echo_prefix
 #define Segment shell_Segment
 #define Print shell_Print
 #define c shell_c
 #define path shell_path
 #define line shell_line
-#define piece shell_piece
 #define rows shell_rows
 #define visible shell_visible
 #define offset shell_offset
 #define stream_buffer shell_stream_buffer
 #endif
 #define TERMINAL_STATE_SHARED
+#define TERMINAL_LINES_ALL
 #include "terminal_console.h"
 #include "../lib/command.h"
 #include "../lib/text.h"
@@ -38,7 +41,7 @@ extern unsigned char TerminalLookup(const char* name);
 
 // Both handles stay open for the whole command; neither is the console's.
 static ModuleStream shell_sink, shell_source;
-static char shell_sink_data[128], shell_chunk[64], shell_text[128]; // chunk: a multiple of 4 (hexdump)
+static char shell_sink_data[128], shell_chunk[128], shell_text[128]; // chunk: a multiple of 4 (hexdump), and a script's whole line (TERMINAL_LINE) with its CR LF
 static char shell_hidden[11]; // a replacement's temporary file, which ls leaves out
 static unsigned char shell_sink_count, shell_sink_error, shell_redirected, shell_status;
 
@@ -158,7 +161,7 @@ static unsigned char ShellRead(void) {
 // cat/more copy bytes; head stops after ten lines (CR, LF or CRLF each).
 static void ShellFile(unsigned char action) {
   unsigned long pos = 0, at;
-  unsigned char got, i, n, ch, lines = 0, cr = 0;
+  unsigned char got, i, n, ch, newlines = 0, cr = 0;
   char* end;
   shell_source.data = c->path;
   if (ModStream(STREAM_READ_OPEN, &shell_source)) { ShellError(S_TERMINAL_FILE_ERROR, COMMAND_FAILURE); return; }
@@ -167,11 +170,11 @@ static void ShellFile(unsigned char action) {
     else if (action == TERMINAL_HEAD) {
       for (i = 0; i < got; ++i) {
         ch = shell_chunk[i];
-        if (lines == 10 && !(ch == '\n' && cr)) goto done;
+        if (newlines == 10 && !(ch == '\n' && cr)) goto done;
         ShellEmit(COMMAND_STDOUT, shell_chunk + i, 1);
         if (ch == '\n' && cr) { cr = 0; continue; }
         cr = ch == '\r';
-        if (ch == '\r' || ch == '\n') ++lines;
+        if (ch == '\r' || ch == '\n') ++newlines;
       }
     }
     else for (i = 0; i < got; i += 4) { // hexdump: the console's rows
@@ -215,7 +218,7 @@ static void ShellHistory(void) {
     shell_source.data = shell_text;
     shell_source.count = HISTORY_RECORD;
     if (ModStream(STREAM_SEEK, &shell_source) || ModStream(STREAM_READ, &shell_source) ||
-        shell_source.done != HISTORY_RECORD || shell_text[FIELD_MAX]) goto failed;
+        shell_source.done != HISTORY_RECORD || shell_text[TERMINAL_LINE]) goto failed;
     ShellEmitLine(COMMAND_STDOUT, shell_text + Length(shell_text));
   }
   ModStream(STREAM_CLOSE, &shell_source);
@@ -258,7 +261,7 @@ static void ShellHelp(void) {
 // echo: its words, unquoted, with one space between them. Prepare left the
 // command in the input (a redirection already cut off, $? already expanded).
 static void ShellEcho(void) {
-  const char* s = state.input.text;
+  const char* s = lines.input.text;
   char* d = shell_text;
   unsigned char quote = 0, ch, word = 0, active = 0;
   while ((ch = *s++)) {
@@ -293,9 +296,9 @@ static void ShellSource(void) {
   Window(FIND_BLOCK);
   for (i = 0; i < SCRIPT_REST - SCRIPT_OFFSET; ++i) WINDOW[SCRIPT_OFFSET + i] = 0; // line 0, offset 0
   WINDOW[SCRIPT_OFFSET] = 1;
-  Copy((char*)WINDOW + SCRIPT_REST, state.sequence);
+  Copy((char*)WINDOW + SCRIPT_REST, lines.sequence);
   Copy((char*)WINDOW + SCRIPT_PATH, path);
-  state.sequence[0] = SCRIPT_MARK; state.sequence[1] = 0;
+  lines.sequence[0] = SCRIPT_MARK; lines.sequence[1] = 0;
 }
 
 // The running script's next line into the input, past blank lines and # ones.
@@ -305,10 +308,10 @@ void TerminalScriptNext(BrowseContext* browser, unsigned char end) {
   unsigned long position;
   unsigned int number;
   unsigned char got, n, i, comment = 0;
-  char* text = state.input.text;
+  char* text = lines.input.text;
   c = browser;
   shell_redirected = shell_status = shell_length = shell_channel = shell_cr = 0;
-  text[0] = 0; state.input.length = 0;
+  text[0] = 0; lines.input.length = 0;
   if (end) goto ended;
   Window(FIND_BLOCK);
   number = WINDOW[SCRIPT_LINE] | (unsigned int)WINDOW[SCRIPT_LINE + 1] << 8;
@@ -327,7 +330,7 @@ void TerminalScriptNext(BrowseContext* browser, unsigned char end) {
     // A comment may be longer than a chunk: skip to its newline.
     if (comment || (i < n && shell_chunk[i] == '#')) { comment = n == got; continue; }
     if (n && shell_chunk[n - 1] == '\r') --n;
-    if (n > FIELD_MAX) {
+    if (n > TERMINAL_LINE) {
       ShellEmitLine(COMMAND_STDERR, ModString(PutNumber(ModString(shell_text, S_PART(S_TERMINAL_SCRIPT_LONG, 0)), number),
         S_PART(S_TERMINAL_SCRIPT_LONG, 1)));
       shell_status = COMMAND_USAGE;
@@ -335,7 +338,7 @@ void TerminalScriptNext(BrowseContext* browser, unsigned char end) {
     }
     if (i >= n) continue;
     for (i = 0; i < n; ++i) text[i] = (unsigned char)shell_chunk[i] < 32 ? ' ' : shell_chunk[i];
-    text[n] = 0; state.input.length = n;
+    text[n] = 0; lines.input.length = n;
     ModStream(STREAM_CLOSE, &shell_source);
     Window(FIND_BLOCK);
     WINDOW[SCRIPT_LINE] = number; WINDOW[SCRIPT_LINE + 1] = number >> 8;
@@ -347,7 +350,7 @@ ended:
   if (shell_status) state.last_status = shell_status;
   Window(FIND_BLOCK);
   WINDOW[SCRIPT_OFFSET] = 0;
-  Copy(state.sequence, (char*)WINDOW + SCRIPT_REST);
+  Copy(lines.sequence, (char*)WINDOW + SCRIPT_REST);
 }
 
 // action: Command()'s, checked by termtool.c; input: its resolved path or "".

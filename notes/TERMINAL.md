@@ -240,8 +240,13 @@ keep the OSK visible. The text editor retains its own Menu and Undo/Redo keys;
 the terminal layout is also sent to the SGB fullscreen keyboard.
 Closing through the menu keeps pending input intact. Footer hints live in `strings.csv` in both languages.
 The terminal reserves PSRAM `$3a05-$3a07`: one block for cwd, browser return
-path, input, the last command/argument arena and storage counters, then two for a sixteen-row
-output cache. It does not borrow document, sort or module scratch storage.
+path and storage counters, then two for a sixteen-row output cache. A fourth,
+`$3a89` (`TERMINAL_LINE_BLOCK`), holds the lines: the input field, the last
+command (also the tools' argument arena) and the rest of a `;`/`&&`/`||` line,
+each up to `TERMINAL_LINE` (120) characters. A module keeps in WRAM only the
+part it edits (`TerminalHeld`: TERMTOOL all three, TERMREAD and GIT.MOD none,
+the rest the input) and reads the others in place (`LineAt`). It does not
+borrow document, sort or module scratch storage.
 
 `/GBCSYS/TERM.TMP` holds the current browser/terminal session's scrollback as
 64-byte NUL-terminated row records. The newest sixteen rows remain in PSRAM;
@@ -255,10 +260,11 @@ file-size limit bound the session. Non-ASCII output still displays as `?`.
 `/GBCSYS/HISTORY.DAT` stores the newest 128 nonempty submitted commands. Each
 command is saved before execution, including commands that fail; completion,
 recall and cancelled input do not add entries. A bounded ring replaces the
-oldest record when full, so the file never grows beyond 5,258 bytes and needs
-no whole-file compaction. Its format is `FTH1`, followed by little-endian
-16-bit capacity, count and next-record index, then up to 128 fixed 41-byte
-NUL-terminated command records. `history` prints this persistent history;
+oldest record when full, so the file never grows beyond 15,498 bytes and needs
+no whole-file compaction. Its format is `FTH2`, followed by little-endian
+16-bit capacity, count and next-record index, then up to 128 fixed 121-byte
+NUL-terminated command records. An `FTH1` file (40-character records) reads
+as no history and is replaced by the next command. `history` prints this persistent history;
 Up/Down navigate it, and Down past the newest command clears the prompt.
 Install the updated OS and terminal modules together (ABI 26).
 
@@ -477,7 +483,8 @@ The v1 record is exactly 32 bytes, with little-endian descriptor/counter pairs:
 | 22–25 | invocation ID and continuation token |
 | 26–31 | stdin, stdout, stderr, cancel request, capabilities, reserved zero |
 
-The argument arena is at most 41 bytes and cannot cross a 512-byte PSRAM block.
+The argument arena is at most 121 bytes (`COMMAND_ARENA_MAX`, the line and its NUL) and cannot cross a 512-byte PSRAM block.
+asm/cc words also go to the asm block's 42 bytes at `A_WORDS`: a longer asm/cc line runs as a bare `asm`/`cc` (usage).
 Words are copied after parsing; modules receive data and offsets. Empty quoted
 arguments can be represented. `command_validate.h` checks versions, lengths,
 handles, offsets and terminated words; callers additionally restrict descriptors
@@ -697,8 +704,8 @@ operator refuses it with "Missing command near ; && ||" (usage, 2); a final `;`
 is allowed. History keeps the whole line and it's echoed once.
 
 TERMTOOL's history page splits off the first command and keeps the rest, from
-its operator, in `TerminalState.sequence` (41 bytes; the state grew, so the
-redirection record moved to offset 424). When the command's modules have
+its operator, in the line block's `sequence` (121 bytes; the redirection
+record stays at offset 424 of the state block). When the command's modules have
 finished and TERMINAL runs again, it sees the pending rest and asks for
 `TERMINAL_EXECUTE` without waiting for a key; the history page then takes the
 next command the result allows. `TERMINAL_QUIET` (options bit 6) stops
@@ -724,7 +731,7 @@ The script's result is its last command's (a skipped command keeps it, an
 empty script leaves `source`'s 0). The rest of the typed line runs after the
 script on that result: `source setup.sh && build`. A failing command doesn't
 stop a script (no `set -e`). These do, with the line's rest still running on
-their result: a line over the prompt's 40 characters ("Script line N is too
+their result: a line over the prompt's 120 characters ("Script line N is too
 long", usage 2; comments may be any length), an empty command next to an
 operator (2), or a read error (126). A cancelled command (130) ends the
 script and the whole line. `source` refuses a missing file or a folder (1), a
@@ -761,7 +768,7 @@ typed ahead of it hides it (see TODO).
 
 `echo words...` prints its words with one space between them, after the usual
 quote and escape rules (`echo 'a  b'` keeps both spaces; `echo` alone prints an
-empty line). It takes any number of words, within the 40-character line, and
+empty line). It takes any number of words, within the 120-character line, and
 accepts `>`, `>>` and `2>`, so `echo text > file` writes a file and `>>`
 appends a line. It runs on TERMTOOL's shell page like `help`; TERMCMD and
 Prepare's parse let `echo` through with more than the usual two words.
@@ -772,7 +779,7 @@ inside double quotes; single quotes and `\$` keep it literal, and any other
 `$` is still a syntax error. Each command expands just before it runs (in a
 sequence or script, after the previous command's result is in), so the
 history and the echoed prompt line keep `$?` as typed. A command that the
-numbers would lengthen past 40 characters keeps its `$?`, a syntax error.
+numbers would lengthen past 120 characters keeps its `$?`, a syntax error.
 
 The history page calls `TerminalExpand` (on the assembler adapter's page, the
 only one with room) after taking a command; it rewrites the input, echoes the original line once and sets

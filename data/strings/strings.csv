@@ -375,7 +375,7 @@ TERMINAL_HELP_REDIRECT,row,Terminal help: output redirection (> replace; >> appe
 TERMINAL_REDIRECT_UNSUPPORTED,row,Only commands that print text accept > or 2>,This command can't redirect,Esta orden no redirige
 TERMINAL_SEQUENCE_SYNTAX,row,"A ; && or || line has an empty command (a final ; may end it)",Missing command near ; && ||,Falta una orden junto a ; && ||
 TERMINAL_SCRIPT_NESTED,row,source inside a running script (scripts do not nest),A script can't run source,Un script no puede usar source
-TERMINAL_SCRIPT_LONG,row,"a script line longer than the prompt's 40 characters: its line number",Script line {} is too long,La línea {} del script es muy larga
+TERMINAL_SCRIPT_LONG,row,"a script line longer than the prompt's 120 characters: its line number",Script line {} is too long,La línea {} del script es muy larga
 TERMINAL_STOPPED,row,"held B, Escape or Ctrl+C before a sequence's or script's next command: the rest doesn't run",Stopped,Detenido
 TERMINAL_SYNTAX,row,"A command line that doesn't parse (quotes, operators, too many words)",Syntax: command [word],Sintaxis: orden [palabra]
 TERMINAL_UNKNOWN,row,,Unknown command. Try help.,Orden desconocida. Prueba help.

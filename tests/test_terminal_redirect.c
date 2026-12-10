@@ -87,7 +87,7 @@ static void Reset(void) {
   Make("/project.gbp","manifest");Save(0);
 }
 static void ParseRedirect(const char* command) {
-  Copy(state.input.text,command);state.input.length=strlen(command);Save(0);
+  Copy(lines.input.text,command);lines.input.length=strlen(command);Save(0);
   TerminalRedirectParse(&request);Save(1);RedirectSave(1);
 }
 static void Start(const char* command) {
@@ -129,7 +129,7 @@ static void Chunk(unsigned int count) {
 static unsigned char Shell(const char* command) {
   request.command=TERMINAL_BUILD;
   ParseRedirect(command);
-  Save(1);Copy(state.history[0],state.input.text);state.histories=1;Save(0);
+  Save(1);Copy(lines.history,lines.input.text);state.histories=1;Save(0);
   unsigned char action=ToolMain(&request);
   for(unsigned n=0;action;++n){assert(n<6);assert(action==TERMINAL_COMMAND_FILE);action=Host();}
   assert(!open_handles);Save(1);
@@ -143,7 +143,7 @@ static unsigned char Shell(const char* command) {
 static unsigned long Typed(const char* text, unsigned stop) {
   unsigned long rows=state.total;
   browser.terminal=TERMINAL_COMMANDS_HOST;
-  FieldSet(&state.input,text,strlen(text));state.options=0;Save(0);
+  FieldSet(&lines.input,text,strlen(text));state.options=0;Save(0);
   for(unsigned step=1;;++step){
     assert(step<40);
     request.command=TERMINAL_EXECUTE;ToolMain(&request);
@@ -155,7 +155,7 @@ static unsigned long Typed(const char* text, unsigned stop) {
     }
     else assert(!action);
     if(step==stop){state.last_status=COMMAND_CANCELLED;Save(0);}
-    if(!state.sequence[0])break;
+    if(!lines.sequence[0])break;
     if(ModStat(MODULE_STAT_STOP)){state.last_status=COMMAND_STOPPED;Save(0);} // TERMINAL's check before going on
   }
   assert(!open_handles);
@@ -169,7 +169,7 @@ static void TestScripts(void) {
   assert(Typed("source s.sh ; pwd",0)==11);
   assert(!strcmp(Back(11),">source s.sh ; pwd") && !strcmp(Back(10),">pwd") && !strcmp(Back(9),"/") && !strcmp(Back(8),">ls > l"));
   assert(!strcmp(Back(7),">  pwd && nosuch || pwd") && !strcmp(Back(6),"/") && !strcmp(Back(4),"/") && !strcmp(Back(3),">pwd") && !strcmp(Back(1),"/"));
-  assert(!state.last_status && !state.sequence[0] && !ScriptRunning());
+  assert(!state.last_status && !lines.sequence[0] && !ScriptRunning());
   Contents("/l","project.gbp\ns.sh\nGBCSYS/HISTORY.DAT\n"); // the typed line's history
   // A script's result is its last command's; && and || after it see that.
   Reset();Make("/f.sh","pwd\ncd missing\n");
@@ -185,25 +185,26 @@ static void TestScripts(void) {
   assert(Typed("source n.sh",0)==3 && state.last_status==COMMAND_USAGE && !ScriptRunning());
   // A stale record (a session that ended inside a script) doesn't refuse source.
   Window(FIND_BLOCK);WINDOW[SCRIPT_OFFSET]=1;assert(Typed("source s.sh",0)==3 && !state.last_status);
-  // A line over 40 characters stops the script with its number (ModString is
-  // empty here); a comment may be longer than a chunk. Then the typed line goes on.
-  Reset();Make("/l.sh","pwd\n#"
-    "--------------------------------------------------------------------------------\n"
-    "cat 0123456789012345678901234567890123456789\npwd\n");
+  // A line over TERMINAL_LINE characters stops the script with its number (ModString
+  // is empty here); a comment may be longer than a chunk. Then the typed line goes on.
+  { static char script[64 + 4 * TERMINAL_LINE] = "pwd\n#";
+    memset(script+strlen(script),'-',2*TERMINAL_LINE);strcat(script,"\ncat ");
+    memset(script+strlen(script),'0',TERMINAL_LINE-3);strcat(script,"\npwd\n");
+    Reset();Make("/l.sh",script); }
   assert(Typed("source l.sh ; pwd",0)==5 && !strcmp(Back(2),"3") && !strcmp(Back(1),"/") && !state.last_status && !ScriptRunning());
   assert(Typed("source l.sh && pwd",0)==4 && state.last_status==COMMAND_USAGE);
   // An empty command ends a script like a long line.
   Make("/x.sh","pwd &&\npwd\n");assert(Typed("source x.sh",0)==3 && state.last_status==COMMAND_USAGE && !ScriptRunning());
   // A cancelled command ends the script and the line.
   Make("/c.sh","pwd\npwd\n");
-  assert(Typed("source c.sh ; pwd",2)==3 && state.last_status==COMMAND_CANCELLED && !ScriptRunning() && !state.sequence[0]);
+  assert(Typed("source c.sh ; pwd",2)==3 && state.last_status==COMMAND_CANCELLED && !ScriptRunning() && !lines.sequence[0]);
   // A stop request (held B, Escape, Ctrl+C) before a later command ends the line
   // with "Stopped" (empty here); a single command never polls.
   Reset();stop_polls=0;stop_poll=1;assert(Typed("pwd",0)==2 && !stop_polls && !state.last_status);
   stop_poll=2;assert(Typed("pwd ; pwd ; pwd",0)==4 && !strcmp(Back(2),"/") && !*Back(1));
-  assert(state.last_status==COMMAND_CANCELLED && stop_polls==2 && !state.sequence[0]);
+  assert(state.last_status==COMMAND_CANCELLED && stop_polls==2 && !lines.sequence[0]);
   Make("/c.sh","pwd\npwd\n");stop_polls=0;assert(Typed("source c.sh ; pwd",0)==4 && !strcmp(Back(2),"/") && !*Back(1));
-  assert(state.last_status==COMMAND_CANCELLED && stop_polls==2 && !ScriptRunning() && !state.sequence[0]);
+  assert(state.last_status==COMMAND_CANCELLED && stop_polls==2 && !ScriptRunning() && !lines.sequence[0]);
   stop_poll=0;
   // echo: words unquoted, one space between; any number of them; redirected or not.
   Reset();assert(!Shell("echo hello   world > out"));Contents("/out","hello world\n");
@@ -219,9 +220,11 @@ static void TestScripts(void) {
   assert(Typed("echo $?",0)==2 && !strcmp(Back(2),">echo $?") && !strcmp(Back(1),"127"));
   assert(Typed("echo $? > s",0)==1 && !strcmp(Back(1),">echo $? > s"));Contents("/s","0\n");
   assert(Typed("echo $x",0)==2 && state.last_status==COMMAND_USAGE); // other $ stay errors
-  // A line the number would lengthen past 40 keeps its $?: a syntax error.
-  state.last_status=COMMAND_UNAVAILABLE;Save(0);
-  assert(Typed("echo $?$?$?$?$?$?$?$?$?$?$?$?$?$?$?$?$?",0)==3 && state.last_status==COMMAND_USAGE);
+  // A line the number would lengthen past TERMINAL_LINE keeps its $?: a syntax error.
+  { char typed[TERMINAL_LINE + 1] = "echo "; int k = (TERMINAL_LINE - 5) / 2; // "127" for each "$?"
+    while (k--) strcat(typed, "$?");
+    state.last_status=COMMAND_UNAVAILABLE;Save(0);
+    assert(Typed(typed,0)>2 && !*Back(1) && state.last_status==COMMAND_USAGE); } // the echo wraps; the error (empty here)
   // Scripts see each command's own result.
   Reset();Make("/r.sh","cd missing\necho $? > code\n");assert(Typed("source r.sh",0)==4);Contents("/code","1\n");
   puts("Terminal echo and $?: words, quoting, redirection, results, literals and limits passed");
@@ -230,9 +233,9 @@ static void TestScripts(void) {
 #ifndef TERMINAL_ASM_TEST
 int main(void) {
   const char* valid[]={"build > out"," build 1>>'out file'","build 2> out","build 2>>out","build > \"out file\"","build > out\\ file","cat > out","ls>out"};
-  for(unsigned i=0;i<sizeof(valid)/sizeof(*valid);++i){Reset();ParseRedirect(valid[i]);assert(redirect.mode);assert(!write_opens);assert(!strcmp(state.history[0],valid[i]));assert(state.options==128);}
+  for(unsigned i=0;i<sizeof(valid)/sizeof(*valid);++i){Reset();ParseRedirect(valid[i]);assert(redirect.mode);assert(!write_opens);assert(!strcmp(lines.history,valid[i]));assert(state.options==128);}
   const char* invalid[]={"build >","build > ''","build > out extra","build > out > other","build > 'out","build > out\\","build > out | cat","build > out;pwd","build 'a>b'","build a\\>b","pwd",""};
-  for(unsigned i=0;i<sizeof(invalid)/sizeof(*invalid);++i){Reset();ParseRedirect(invalid[i]);assert(!redirect.mode);assert(!strcmp(state.input.text,invalid[i]));assert(!write_opens);}
+  for(unsigned i=0;i<sizeof(invalid)/sizeof(*invalid);++i){Reset();ParseRedirect(invalid[i]);assert(!redirect.mode);assert(!strcmp(lines.input.text,invalid[i]));assert(!write_opens);}
   Reset();ParseRedirect("build > out");browser.terminal=TERMINAL_COMMANDS_HOST;unsigned long echoed=state.total;assert(Execute()==TERMINAL_BUILD && state.total==echoed);
   Reset();Make("/out","old");Start("build > out");Contents("/out","old");Finish("build: OK\n");Contents("/out","build: OK\n");assert(host_steps==3);
   Reset();Start("build > out");Finish("build: OK\n");Contents("/out","build: OK\n");assert(host_steps==1);

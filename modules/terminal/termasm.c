@@ -11,13 +11,15 @@
 #define SeekStream asm_SeekStream
 #define Flush asm_Flush
 #define Save asm_Save
+#define Move asm_Move
+#define LineAt asm_LineAt
+#define echo_prefix asm_echo_prefix
 #define Segment asm_Segment
 #define Print asm_Print
 #define Say asm_Say
 #define c asm_c
 #define path asm_path
 #define line asm_line
-#define piece asm_piece
 #define rows asm_rows
 #define visible asm_visible
 #define offset asm_offset
@@ -29,6 +31,7 @@
 #define CommandValid asm_CommandValid
 #endif
 #define TERMINAL_STATE_SHARED
+#define TERMINAL_LINES_ALL
 #include "terminal_console.h"
 #include "terminal_path.h"
 #include "terminal_say.h"
@@ -57,16 +60,18 @@ static void AsmInit(TerminalCommandContext* request, unsigned char cc) {
   cmd->phase = COMMAND_SERVICE; cmd->output = cmd->diagnostic = COMMAND_CONSOLE;
   cmd->capabilities = COMMAND_MUTATING | COMMAND_INTERACTIVE | COMMAND_RESUMABLE;
   cmd->argc = AsmGet(A_VALID) ? AsmGet(A_ARGC) : 1;
-  if (cmd->argc == 1) { Copy(state.history[0], cc ? "cc" : "asm"); cmd->arena_bytes = cc ? 3 : 4; }
+  if (cmd->argc == 1) { Copy(lines.history, cc ? "cc" : "asm"); cmd->arena_bytes = cc ? 3 : 4; }
   else {
     cmd->arena_bytes = AsmGet(A_BYTES);
-    Window(ASM_COMMAND_BLOCK); for (i = 0; i < cmd->arena_bytes; ++i) state.history[0][i] = WINDOW[A_WORDS + i];
+    Window(ASM_COMMAND_BLOCK); for (i = 0; i < cmd->arena_bytes; ++i) lines.history[i] = WINDOW[A_WORDS + i];
   }
-  for (i = 0; i < cmd->argc; ++i) { cmd->argv[i] = n; while (state.history[0][n++]); }
-  cmd->arena_block[0] = cmd->cwd_block[0] = TERMINAL_BLOCK & 255;
-  cmd->arena_block[1] = cmd->cwd_block[1] = TERMINAL_BLOCK >> 8;
-  cmd->arena_offset[0] = offsetof(TerminalState, history) & 255;
-  cmd->arena_offset[1] = offsetof(TerminalState, history) >> 8;
+  for (i = 0; i < cmd->argc; ++i) { cmd->argv[i] = n; while (lines.history[n++]); }
+  cmd->cwd_block[0] = TERMINAL_BLOCK & 255;
+  cmd->cwd_block[1] = TERMINAL_BLOCK >> 8;
+  cmd->arena_block[0] = TERMINAL_LINE_BLOCK & 255; // the words, in the last command's place
+  cmd->arena_block[1] = TERMINAL_LINE_BLOCK >> 8;
+  cmd->arena_offset[0] = LINE_HISTORY & 255;
+  cmd->arena_offset[1] = LINE_HISTORY >> 8;
   ++state.invocation;
   cmd->invocation[0] = state.invocation; cmd->invocation[1] = state.invocation >> 8;
   AsmSet(A_INV, cmd->invocation[0]); AsmSet(A_INV + 1, cmd->invocation[1]);
@@ -111,11 +116,12 @@ static unsigned char AsmPhase(TerminalCommandContext* request, unsigned char sta
 // shell page is full). The line is echoed first as it was typed, once. A line
 // the number would lengthen past the prompt's limit keeps its $?: a syntax error.
 void TerminalExpand(BrowseContext* browser) {
-  const char* s = state.input.text;
+  const char* s = lines.input.text;
   char* d = path; // scratch until the next command resolves one
   unsigned char quote = 0, ch, n = 0, value, hundreds, tens;
   c = browser;
   while ((ch = *s++)) {
+    if (d - path > TERMINAL_LINE) return; // too long with its numbers (the iteration writes 4 at most)
     if (ch == '\\' && quote != '\'' && *s) { *d++ = ch; ch = *s++; }
     else if ((ch == '\'' || ch == '"') && (!quote || quote == ch)) quote ^= ch;
     else if (ch == '$' && *s == '?' && quote != '\'') {
@@ -130,14 +136,14 @@ void TerminalExpand(BrowseContext* browser) {
     *d++ = ch;
   }
   *d = 0;
-  if (!n || d - path > FIELD_MAX) return;
+  if (!n || d - path > TERMINAL_LINE) return;
   if (!(state.options & TERMINAL_QUIET)) {
-    Copy(Copy(line, ">"), state.input.text);
-    Print(line);
+    echo_prefix = '>';
+    Print(lines.input.text);
     state.options = TERMINAL_QUIET;
   }
-  Copy(state.input.text, path);
-  state.input.length = d - path;
+  Copy(lines.input.text, path);
+  lines.input.length = d - path;
 }
 
 unsigned char TerminalAsmStart(TerminalCommandContext* request, unsigned char cc) {

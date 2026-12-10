@@ -26,7 +26,7 @@
 #define COMMAND_INTERACTIVE 2
 #define COMMAND_RESUMABLE 4
 #define COMMAND_ARG_MAX 5
-#define COMMAND_ARENA_MAX 41
+#define COMMAND_ARENA_MAX 121 // the terminal's line (TERMINAL_LINE and its NUL): build's words are in its last command
 #define COMMAND_STDOUT 1
 #define COMMAND_STDERR 2
 #define COMMAND_OUTPUT_END 1
