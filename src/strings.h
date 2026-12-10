@@ -4,8 +4,8 @@
 // PutStr(dest, id) and Str(id) (src/strings.asm), ModString in modules; S_PART(id, n) is the
 // text after its nth {}, up to the next
 #define S_PART(id, n) ((id) | ((n) << 12))
-#define STR_COUNT 383
-#define STR_HASH 0x1688u
+#define STR_COUNT 400
+#define STR_HASH 0xC25Au
 #define LANGUAGES 2
 #define LANG_CODES "ENES" // 2 characters each: /GBCSYS/LANG/<code>.DAT
 #define S_MENU_FILE 0 // FILE
@@ -391,4 +391,21 @@
 #define S_TERMINAL_UNEXPECTED 380 // Unexpected argument
 #define S_TERMINAL_BAD_PATH 381 // Invalid/long path
 #define S_TERMINAL_USE_PROJECT 382 // Use project.gbp
+#define S_TERMINAL_REDIRECT_IO 383 // Redirection I/O error
+#define S_TERMINAL_REDIRECT_PATH 384 // Invalid/busy output path
+#define S_TERMINAL_RECOVERY_KEPT 385 // Recovery files retained:
+#define S_TERMINAL_REDIRECT_FAILED 386 // Redirection failed
+#define S_TERMINAL_ASM_USAGE 387 // Usage: asm source.asm [-o file]
+#define S_TERMINAL_CC_USAGE 388 // Usage: cc [-S] source.c [-o file]
+#define S_TERMINAL_SOURCE_OPEN 389 // Cannot open source
+#define S_TERMINAL_SOURCE_C 390 // Use a .c source
+#define S_TERMINAL_SOURCE_ASM 391 // Use an .asm source
+#define S_TERMINAL_SOURCE_BIG 392 // Source exceeds 65535 bytes
+#define S_TERMINAL_OUTPUT_EXISTS 393 // Output exists/invalid
+#define S_TERMINAL_SOURCE_READ 394 // Cannot read source
+#define S_TERMINAL_OUTPUT_KEPT 395 // Incomplete output retained:
+#define S_TERMINAL_CLOSE_LARGE 396 // Close large document first
+#define S_TERMINAL_CLIP_LONG 397 // Clipboard exceeds line limit
+#define S_TERMINAL_PASTE_LINE 398 // Paste requires one text line
+#define S_TERMINAL_CLIP_UNAVAILABLE 399 // Clipboard unavailable
 #endif

@@ -12,6 +12,7 @@
 #define Save redirect_Save
 #define Segment redirect_Segment
 #define Print redirect_Print
+#define Say redirect_Say
 #define c redirect_c
 #define path redirect_path
 #define line redirect_line
@@ -29,6 +30,7 @@
 #define TERMINAL_STATE_SHARED
 #include "terminal_console.h"
 #include "terminal_path.h"
+#include "terminal_say.h"
 #ifndef HOST_TEST
 static unsigned char spelling_error;
 #endif
@@ -171,15 +173,15 @@ unsigned char TerminalRedirectStart(TerminalCommandContext* request, const char*
   }
   if (error) {
     RedirectError(request, error);
-    Print("Redirection I/O error");
+    Say(S_TERMINAL_REDIRECT_IO);
     goto failed;
   }
   if (redirect.channel == COMMAND_STDOUT) request->invocation.output = COMMAND_FILE;
   else request->invocation.diagnostic = COMMAND_FILE;
   RedirectSave(0); return 1;
 invalid:
-  if (redirect.error) { RedirectError(request, redirect.error); Print("Redirection I/O error"); }
-  else { Print("Invalid/busy output path"); request->invocation.status = COMMAND_USAGE; }
+  if (redirect.error) { RedirectError(request, redirect.error); Say(S_TERMINAL_REDIRECT_IO); }
+  else { Say(S_TERMINAL_REDIRECT_PATH); request->invocation.status = COMMAND_USAGE; }
 failed:
   request->invocation.phase = COMMAND_DONE;
   state.last_status = request->invocation.status;
@@ -214,7 +216,7 @@ static unsigned char RedirectWrite(TerminalCommandContext* request, const char* 
   }
   if (error) {
     RedirectError(request, error);
-    Print("Redirection I/O error");
+    Say(S_TERMINAL_REDIRECT_IO);
     RedirectSave(0); Save(0);
   }
   return error;
@@ -245,7 +247,7 @@ unsigned char TerminalRedirectOpen(TerminalCommandContext* request, ModuleStream
 void TerminalRedirectFail(TerminalCommandContext* request, unsigned char error) {
   c = request->browser; Save(1); RedirectSave(1);
   RedirectError(request, error);
-  Print("Redirection I/O error");
+  Say(S_TERMINAL_REDIRECT_IO);
   RedirectSave(0); Save(0);
 }
 // Source is browser WRAM0; destination is copied to host WRAM after return.
@@ -294,7 +296,7 @@ unsigned char TerminalRedirectFinish(TerminalCommandContext* request, const char
   }
   if (redirect.stage == 5 && !error) goto cleanup;
   if (error) {
-    Print("Recovery files retained:");
+    Say(S_TERMINAL_RECOVERY_KEPT);
     if (redirect.stage != 4) { RedirectName(0); Print(redirect_other); }
     if (redirect.stage == 4 || redirect.stage == 5) { RedirectName(1); Print(redirect_other); }
   }
@@ -306,7 +308,7 @@ cleanup:
   RedirectName(0);
   return RedirectRequest(request, 6, redirect_other, 0);
 done:
-  if (redirect.error) { RedirectError(request, redirect.error); Print("Redirection failed"); }
+  if (redirect.error) { RedirectError(request, redirect.error); Say(S_TERMINAL_REDIRECT_FAILED); }
   state.last_status = cmd->status;
   redirect.stage = 7; redirect.mode = 0;
   RedirectSave(0); Save(0);

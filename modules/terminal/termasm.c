@@ -13,6 +13,7 @@
 #define Save asm_Save
 #define Segment asm_Segment
 #define Print asm_Print
+#define Say asm_Say
 #define c asm_c
 #define path asm_path
 #define line asm_line
@@ -30,6 +31,7 @@
 #define TERMINAL_STATE_SHARED
 #include "terminal_console.h"
 #include "terminal_path.h"
+#include "terminal_say.h"
 #ifndef HOST_TEST
 static unsigned char spelling_error;
 #endif
@@ -144,24 +146,24 @@ unsigned char TerminalAsmStart(TerminalCommandContext* request, unsigned char cc
   unsigned char i, base = 0, error, mode;
   c = request->browser; Save(1); AsmInit(request, cc);
   mode = AsmGet(A_MODE);
-  if (!AsmGet(A_VALID)) { Print(mode ? "Usage: cc [-S] source.c [-o file]" : "Usage: asm source.asm [-o file]"); goto usage; }
+  if (!AsmGet(A_VALID)) { Say(mode ? S_TERMINAL_CC_USAGE : S_TERMINAL_ASM_USAGE); goto usage; }
   AsmText(A_SOURCE, asm_source, 1);
-  if (!Resolve(asm_source) || !Spelled(path, 2) || c->entry->dir) { Print("Cannot open source"); goto usage; }
+  if (!Resolve(asm_source) || !Spelled(path, 2) || c->entry->dir) { Say(S_TERMINAL_SOURCE_OPEN); goto usage; }
   i = Length(path);
   if (mode ? i < 2 || path[i-2] != '.' || PathFold(path[i-1]) != 'C' :
       i < 4 || path[i-4] != '.' || PathFold(path[i-3]) != 'A' || PathFold(path[i-2]) != 'S' || PathFold(path[i-1]) != 'M') {
-    Print(mode ? "Use a .c source" : "Use an .asm source"); goto usage;
+    Say(mode ? S_TERMINAL_SOURCE_C : S_TERMINAL_SOURCE_ASM); goto usage;
   }
-  if (c->entry->size > 65535UL) { Print("Source exceeds 65535 bytes"); goto usage; }
+  if (c->entry->size > 65535UL) { Say(S_TERMINAL_SOURCE_BIG); goto usage; }
   AsmText(A_PATH, path, 0);
   AsmText(A_ARGOUT, asm_source, 1);
-  if (!Resolve(asm_source) || !*path || Spelled(path, 1) != 2 || !AsmMissing(request, path)) { Print("Output exists/invalid"); goto usage; }
+  if (!Resolve(asm_source) || !*path || Spelled(path, 1) != 2 || !AsmMissing(request, path)) { Say(S_TERMINAL_OUTPUT_EXISTS); goto usage; }
   AsmText(A_OUTPUT, path, 0);
   AsmText(A_PATH, asm_source, 1);
   load.block = ASM_COMMAND_SOURCE; load.blocks = 128;
   if (!mode && (ModLoad(asm_source, &load) || load.size > 65535UL)) { // cc: CCA.MOD reads it
     request->invocation.status = COMMAND_IO; request->invocation.io_error = 1;
-    Print("Cannot read source"); return AsmDone(request);
+    Say(S_TERMINAL_SOURCE_READ); return AsmDone(request);
   }
   Save(0);
   if (!TerminalRedirectStart(request, asm_source, path)) {
@@ -231,7 +233,7 @@ unsigned char TerminalAsmStep(TerminalCommandContext* request) {
       cmd->invocation[0] != AsmGet(A_INV) || cmd->invocation[1] != AsmGet(A_INV + 1)) return 0;
   stage = AsmGet(A_STAGE); error = request->error; code = cmd->continuation[1];
   if (stage == 3) {
-    if (error) { Print("Incomplete output retained:"); AsmText(A_OUTPUT, path, 1); Print(path); }
+    if (error) { Say(S_TERMINAL_OUTPUT_KEPT); AsmText(A_OUTPUT, path, 1); Print(path); }
     return AsmDone(request);
   }
   if (stage != 1 && stage != 2 && stage != 5) return 0;
@@ -250,7 +252,7 @@ unsigned char TerminalAsmStep(TerminalCommandContext* request) {
   if (error) {
     cmd->status = error == 32 ? COMMAND_CANCELLED : error == 0xFE ? COMMAND_USAGE : COMMAND_UNAVAILABLE;
     if (cmd->status == COMMAND_CANCELLED) cmd->cancel = 1;
-    else if (error == 0xFE) Print("Close large document first");
+    else if (error == 0xFE) Say(S_TERMINAL_CLOSE_LARGE);
     else cmd->loader_error = error;
   }
   else if (code) {

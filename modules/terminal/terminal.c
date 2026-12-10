@@ -2,6 +2,7 @@
 // no module-owned pointer survives return. File arguments/entries use host WRAM.
 #define TERMINAL_PROMPT
 #include "terminal_console.h"
+#include "terminal_say.h"
 
 #define words piece // clipboard scratch is unused while rows are wrapped
 static char menu_lines[BOX_STRIDE * 5];
@@ -14,10 +15,10 @@ static void Edit(unsigned char action) {
   if (action == 3) { FieldKey(&state.input, 'a', KB_MOD_CTRL); return; }
   if (action == 2) {
     count = ModClipboard(0, words, FIELD_MAX - state.input.length + last - first);
-    if (count == 0xFF) { Print("Clipboard exceeds line limit"); return; }
+    if (count == 0xFF) { Say(S_TERMINAL_CLIP_LONG); return; }
     for (i = 0; i < count; ++i) {
       ch = words[i];
-      if (ch < ' ' || (ch >= 0x7F && ch < 0xA0)) { Print("Paste requires one text line"); return; }
+      if (ch < ' ' || (ch >= 0x7F && ch < 0xA0)) { Say(S_TERMINAL_PASTE_LINE); return; }
     }
     if (!count) return;
     if (first != last) FieldKey(&state.input, KEY_DELETE, 0);
@@ -26,7 +27,7 @@ static void Edit(unsigned char action) {
   else if (first != last) {
     count = last - first;
     for (i = 0; i < count; ++i) words[i] = state.input.text[first + i];
-    if (ModClipboard(1, words, count) == 0xFF) { Print("Clipboard unavailable"); return; }
+    if (ModClipboard(1, words, count) == 0xFF) { Say(S_TERMINAL_CLIP_UNAVAILABLE); return; }
     if (!action) FieldKey(&state.input, KEY_DELETE, 0);
   }
   offset = 0;

@@ -382,3 +382,20 @@ TERMINAL_UNKNOWN,row,,Unknown command. Try help.,Orden desconocida. Prueba help.
 TERMINAL_UNEXPECTED,row,A command that takes no argument got one,Unexpected argument,Argumento inesperado
 TERMINAL_BAD_PATH,row,A path that doesn't resolve or is too long,Invalid/long path,Ruta no válida o muy larga
 TERMINAL_USE_PROJECT,row,build takes only a project.gbp,Use project.gbp,Usa project.gbp
+TERMINAL_REDIRECT_IO,row,"a redirection's file couldn't be written, moved or closed",Redirection I/O error,Error de E/S al redirigir
+TERMINAL_REDIRECT_PATH,row,"the redirection's target is a folder, the manifest, the open document, a build file, or invalid",Invalid/busy output path,Ruta de salida no válida u ocupada
+TERMINAL_RECOVERY_KEPT,row,"before the names of a failed redirection's .tmp/.bak files, left for recovery",Recovery files retained:,Archivos de recuperación conservados:
+TERMINAL_REDIRECT_FAILED,row,finishing a redirection failed,Redirection failed,La redirección falló
+TERMINAL_ASM_USAGE,row,asm's syntax: keep the command and option spellings,Usage: asm source.asm [-o file],Uso: asm fuente.asm [-o archivo]
+TERMINAL_CC_USAGE,row,cc's syntax: keep the command and option spellings,Usage: cc [-S] source.c [-o file],Uso: cc [-S] fuente.c [-o archivo]
+TERMINAL_SOURCE_OPEN,row,asm/cc: the source file is missing or a folder,Cannot open source,No se puede abrir la fuente
+TERMINAL_SOURCE_C,row,cc was given a file that doesn't end in .c,Use a .c source,Usa una fuente .c
+TERMINAL_SOURCE_ASM,row,asm was given a file that doesn't end in .asm,Use an .asm source,Usa una fuente .asm
+TERMINAL_SOURCE_BIG,row,asm/cc: the source is over 64 KiB,Source exceeds 65535 bytes,La fuente supera 65535 bytes
+TERMINAL_OUTPUT_EXISTS,row,asm/cc: -o names an existing file or an invalid path (outputs are new files only),Output exists/invalid,La salida existe o no es válida
+TERMINAL_SOURCE_READ,row,asm/cc: the source couldn't be read,Cannot read source,No se puede leer la fuente
+TERMINAL_OUTPUT_KEPT,row,"asm/cc failed partway: the next row is the partial output's path, left on the card",Incomplete output retained:,Salida incompleta conservada:
+TERMINAL_CLOSE_LARGE,row,asm/cc need the PSRAM a large open document uses,Close large document first,Cierra antes el documento grande
+TERMINAL_CLIP_LONG,row,the text to cut/copy/paste is longer than the prompt's 40 characters,Clipboard exceeds line limit,El portapapeles supera la línea
+TERMINAL_PASTE_LINE,row,pasting at the prompt: the clipboard has a line break or control characters,Paste requires one text line,Solo se pega una línea de texto
+TERMINAL_CLIP_UNAVAILABLE,row,the clipboard couldn't be written,Clipboard unavailable,Portapapeles no disponible

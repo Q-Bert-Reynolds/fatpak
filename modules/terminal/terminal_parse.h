@@ -3,8 +3,7 @@
 static char* second_argument;
 static unsigned char spelling_error;
 static char tokens[FIELD_MAX + 1];
-// A localized row: one call instead of a literal and two calls at each use.
-static void Say(unsigned int id) { ModString(line, id); Print(line); }
+#include "terminal_say.h"
 // Bounded words, quotes and escapes. Validate all options before any I/O.
 static unsigned char Parse(char** command, char** argument) {
   const char* s = state.input.text;
