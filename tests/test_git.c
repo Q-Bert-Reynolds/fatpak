@@ -17,10 +17,12 @@
 #include "../modules/git/git_core.c"
 #include "../modules/git/git_write.c"
 #include "../modules/git/git_ignore.c"
+#include "../modules/git/git_refresh.c"
 #include "../modules/git/git_inflate.c"
 #undef STOP_INPUT
 #include "../modules/git/git_object.c"
 #include "../modules/git/git_cat.c"
+#include "../modules/git/git_message.c"
 #include "../modules/git/git_index.c"
 #include "../modules/git/git_add.c"
 #include "../modules/git/git_refs.c"
@@ -52,9 +54,12 @@ unsigned char ModStream(unsigned char op, void* request) {
   case STREAM_READ_OPEN: case STREAM_REPLACE_OPEN: case STREAM_APPEND_OPEN:
     Real(name, s->data);
     if (op == STREAM_READ_OPEN && !stat(name, &st) && S_ISDIR(st.st_mode)) return 4;
-    if (!(f = fopen(name, op == STREAM_READ_OPEN ? "rb" : op == STREAM_APPEND_OPEN ? "ab" : "wb"))) return Errno();
+    // Append as FatFs does it: at the end, but a seek writes in place ("ab" would always append).
+    if (op == STREAM_APPEND_OPEN && !(f = fopen(name, "r+b")) && !(f = fopen(name, "w+b"))) return Errno();
+    if (op != STREAM_APPEND_OPEN && !(f = fopen(name, op == STREAM_READ_OPEN ? "rb" : "wb"))) return Errno();
+    if (op == STREAM_APPEND_OPEN) fseek(f, 0, SEEK_END);
     memcpy(s->handle, &f, sizeof(f));
-    if (op == STREAM_READ_OPEN) { // FIL's size (StreamSize)
+    if (op != STREAM_REPLACE_OPEN) { // FIL's size (StreamSize)
       stat(name, &st);
       for (int i = 0; i < 4; ++i) s->handle[STREAM_SIZE_AT + i] = (unsigned char)(st.st_size >> (8 * i));
     }
@@ -422,6 +427,13 @@ static void TestCommits(void) {
   Shell("touch -d '2030-01-01 00:00:02' '%s/work/b/c.txt' && rm '%s/work/b/d/e.txt'", root, 0);
   SameStatus("/work", "/work");
   assert(strstr(out, " M a.txt") && strstr(out, " D b/d/e.txt") && !strstr(out, "c.txt"));
+  // status put c.txt's new time in its entry (in place: the checksum zeroed); desktop Git agrees.
+  Shell("cd '%s/work' && git ls-files --debug b/c.txt | sed -n 's/.*mtime: \\([0-9]*\\):.*/\\1/p' && stat -c %%Y b/c.txt && "
+    "tail -c 20 .git/index | od -An -tx1 | tr -d ' \\n' && echo && git ls-files -s | wc -l", 0, result);
+  if (strncmp(result, "1893", 4)) fprintf(stderr, "refreshed: %s\n", result);
+  { char* second = strchr(result, '\n'); assert(second && !strncmp(result, second + 1, second - result)); }
+  assert(strstr(result, "\n0000000000000000000000000000000000000000\n"));
+  SameStatus("/work", "/work");
   assert(Git("/work/u", "git add -A") == COMMAND_SUCCESS);
   SameStatus("/work", "/work");
   assert(strstr(out, "M  a.txt") && strstr(out, "D  b/d/e.txt") && strstr(out, "A  u/v.txt") && !strstr(out, "?? b") && strstr(out, "?? sub/"));
@@ -441,6 +453,25 @@ static void TestCommits(void) {
   assert(Git("/work", "git commit -m third") == COMMAND_SUCCESS);
   Shell("cd '%s/work' && git fsck --strict >/dev/null 2>&1 && git log --format=%%s | tr '\\n' ' ' && git status --porcelain", 0, result);
   assert(!strcmp(result, "third desktop second first one ?? sub/"));
+  // -F: a message from a file, cleaned up as desktop Git's stripspace does; the subject (first
+  // paragraph joined) in the summary and the reflog.
+  WriteFile("/work/z/more.txt", "more\n");
+  assert(Git("/work", "git add z") == COMMAND_SUCCESS);
+  WriteFile("/work/msg.txt", "\n  \nTwo-line   \nsubject\t\r\n\n\n\n# kept, not a comment\nbody line  \n\n  \n");
+  assert(Git("/work/z", "git commit -F ../msg.txt") == COMMAND_SUCCESS && strstr(Joined(), "] Two-line subject"));
+  Shell("cd '%s/work' && git fsck --strict >/dev/null 2>&1 && git cat-file commit HEAD | sed '1,/^$/d' > got.txt && "
+    "git stripspace < msg.txt | cmp - got.txt && git log -1 --format=%%s && git reflog -1 --format=%%gs && rm got.txt", 0, result);
+  if (strcmp(result, "Two-line subject\ncommit: Two-line subject")) fprintf(stderr, "-F: %s\n", result);
+  assert(!strcmp(result, "Two-line subject\ncommit: Two-line subject"));
+  WriteFile("/work/blank.txt", " \n\t\n");
+  WriteFile("/work/a.txt", "alpha, F\n");
+  assert(Git("/work", "git add a.txt") == COMMAND_SUCCESS);
+  assert(Git("/work", "git commit -F blank.txt") == COMMAND_FAILURE && Starts(out, S_GIT_EMPTY_MESSAGE));
+  assert(Git("/work", "git commit --file nofile.txt") == COMMAND_FAILURE && Starts(out, S_TERMINAL_FILE_ERROR));
+  assert(Git("/work", "git commit -m 'spaced  '") == COMMAND_SUCCESS && strstr(Joined(), "] spaced"));
+  Shell("cd '%s/work' && git log -1 --format=%%B | od -An -c | tr -s ' '", 0, result);
+  assert(!strcmp(result, " s p a c e d \\n \\n")); // its text "spaced\n", then log's own newline
+  Shell("rm -f '%s/work/msg.txt' '%s/work/blank.txt'", root, 0);
   // Bad paths, no identity, no clock, a damaged index.
   assert(Git("/work", "git add nothing") == COMMAND_FAILURE && Starts(out, S_GIT_NO_MATCH));
   assert(Git("/work", "git add ../plain") == COMMAND_FAILURE && Starts(out, S_GIT_OUTSIDE));
@@ -448,6 +479,7 @@ static void TestCommits(void) {
   assert(Git("/work", "git add") == COMMAND_USAGE && Starts(out, S_GIT_USAGE));
   assert(Git("/work", "git commit") == COMMAND_USAGE && Starts(out, S_GIT_COMMIT_USAGE));
   assert(Git("/work", "git commit -m ' '") == COMMAND_FAILURE && Starts(out, S_GIT_EMPTY_MESSAGE));
+  assert(Git("/work", "git commit -x y") == COMMAND_USAGE && Starts(out, S_GIT_COMMIT_USAGE));
   WriteFile("/work/a.txt", "alpha, again\n");
   assert(Git("/work", "git add a.txt") == COMMAND_SUCCESS);
   clock_set = 0;

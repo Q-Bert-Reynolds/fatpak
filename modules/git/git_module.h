@@ -55,6 +55,9 @@ char* GitObjectName(void);
 #define GIT_IGNORE_LINE 96 // longer lines of a .gitignore are skipped
 void GitIgnoreLoad(const char* file, unsigned char base); // a .gitignore's patterns; base: its folder's path length from the repository (with its /)
 unsigned char GitIgnored(void); // the walk's item matches the patterns
+extern unsigned int git_fresh, *git_kept_end; // status's refresh records start; its untracked lines' end
+void GitFresh(void); // the walk's item's entry (git_work.in.entry_at) to get the item's time
+void GitRefresh(void); // those times into the index
 
 // Page 3: a loose object (git_other's file): inflated, its header taken. mode: what's wanted.
 #define GIT_OBJECT_TYPE 0 // the header only
@@ -70,6 +73,9 @@ extern unsigned int git_raw_at, git_raw_end, git_object_body; // GIT_OBJECT_RAW:
 unsigned char GitObjectRead(const char* path, unsigned char mode);
 unsigned char GitFindObject(const char* id); // 4-40 hex digits: 1 one object (git_other, git_hex), 2 ambiguous, 0 none
 void GitCatFile(void);
+#define GIT_MESSAGE_AT GIT_IGNORE_AT // commit's message, to git_message_end (commit doesn't walk)
+extern unsigned int git_message_end;
+unsigned int GitMessage(const char* typed, unsigned char file); // -m's text or -F's file (path), cleaned up: 0, or S_* why not
 
 // PSRAM: 112 blocks from GIT_WINDOW_BLOCK (56 KiB, to SGB_FILE_BLOCK), addressed by offset.
 // Inflating a blob keeps its last 32 KiB at 0; the folder walk's listings are there too; status
@@ -86,7 +92,7 @@ void GitCatFile(void);
 typedef struct {
   ModuleStream s;
   unsigned char chunk[64], at, got, open;
-  GitU32 left, used; // entries still to read; bytes read
+  GitU32 left, used, entry_at; // entries still to read; bytes read; where the last entry starts
 } GitIndexIn;
 typedef struct {
   unsigned char stat[40]; // ctime, mtime, dev, ino, mode, uid, gid, size: 32-bit big-endian

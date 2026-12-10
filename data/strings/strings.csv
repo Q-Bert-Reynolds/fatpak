@@ -413,7 +413,7 @@ GIT_BAD_OBJECT,row,"cat-file: not 4 to 40 hex digits, or no such object",Not a v
 GIT_OBJECT_BAD,row,an object file that doesn't inflate or whose header or size is wrong,Damaged object,Objeto dañado
 GIT_OBJECT_WRITE,row,hash-object -w couldn't write or place the object,Can't write the object,No se puede escribir el objeto
 GIT_AMBIGUOUS,row,an abbreviated object ID that more than one object starts with,Ambiguous object name,Nombre de objeto ambiguo
-GIT_COMMIT_USAGE,row,git commit without -m and a message,git commit -m "message",git commit -m "mensaje"
+GIT_COMMIT_USAGE,row,git commit without -m and a message or -F and a file,"git commit -m ""message"" | -F file","git commit -m ""mensaje"" | -F archivo"
 GIT_INDEX_BAD,row,".git/index unreadable, damaged, or a kind GIT.MOD doesn't read (merge, extensions)",Index damaged or unsupported,Índice dañado o no admitido
 GIT_INDEX_WRITE,row,writing .git/index or a new one failed,Can't write .git/index,No se puede escribir .git/index
 GIT_OUTSIDE,row,git add of a path outside the working tree or in .git,Path is outside the repository,La ruta está fuera del repositorio
@@ -429,3 +429,4 @@ GIT_EMPTY_MESSAGE,row,git commit -m with a blank message,Empty commit message,Me
 GIT_ROOT_COMMIT,row,"git commit's line, the first commit (after the branch)", (root-commit), (commit raíz)
 GIT_DETACHED,row,"git commit's line, HEAD detached (in place of the branch)",detached HEAD,HEAD separado
 GIT_IGNORED,row,git add naming a path a .gitignore pattern ignores (without -f),Path is ignored (add -f adds it),La ruta se ignora (add -f la añade)
+GIT_MESSAGE_LONG,row,git commit -F with a message over 8 KiB,Commit message too long,Mensaje de commit demasiado largo

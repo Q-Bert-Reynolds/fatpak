@@ -5,7 +5,8 @@
 // HEAD's tree is flattened first: its trees inflated into the arena below GIT_LIST_AT, walked
 // depth first, its files listed from GIT_LIST_AT (length, mode, ID, path), which is the index's
 // order. Then one pass merges that list, the index and the walk of the working tree. A file whose
-// size and time match its entry is unchanged; one whose time alone differs is hashed. Ignored
+// size and time match its entry is unchanged; one whose time alone differs is hashed, and if its
+// contents are the same its entry gets the new time (git_refresh.c), as Git's status does. Ignored
 // files (git_ignore.c) that aren't tracked don't show, and ignored folders aren't entered unless
 // a tracked path is in them.
 #include "git_module.h"
@@ -104,7 +105,7 @@ static unsigned char SameId(const unsigned char* a, const unsigned char* b) {
 static void Line(char x, char y, const char* p, unsigned char folder) {
   char* d = git_text;
   unsigned char n = GitLength(p);
-  if (x == '?' && kept_end + 2 + n <= GIT_LIST_END) {
+  if (x == '?' && kept_end + 2 + n <= git_fresh) {
     ArenaPut(kept_end++, n + folder);
     while (*p) ArenaPut(kept_end++, *p++);
     if (folder) ArenaPut(kept_end++, '/');
@@ -170,6 +171,8 @@ void GitStatusCommand(void) {
   }
   // The merge: index, HEAD, folders.
   kept_end = list_end;
+  git_fresh = GIT_LIST_END;
+  git_kept_end = &kept_end;
   if ((e = GitIndexOpen())) { GitFail(S_GIT_INDEX_BAD); return; }
   e = GitIndexNext();
   h = HeadNext();
@@ -203,6 +206,7 @@ void GitStatusCommand(void) {
       else if (order) {
         if (GitBlob(0)) { failure = S_TERMINAL_READ_ERROR; break; }
         if (!SameId(git_id, entry.id)) y = 'M';
+        else GitFresh();
       }
     }
     if (x != ' ' || y != ' ') Line(x, y, t, 0);
@@ -212,6 +216,7 @@ void GitStatusCommand(void) {
     if (in_e) e = GitIndexNext();
   }
   GitIndexClose();
+  if (git_fresh != GIT_LIST_END) GitRefresh();
   for (list_at = list_end; list_at < kept_end;) {
     unsigned char n = ArenaByte(list_at++), i;
     git_text[0] = git_text[1] = '?';

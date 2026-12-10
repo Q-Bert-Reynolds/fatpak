@@ -1,4 +1,4 @@
-// git commit -m <message>: the index's trees, a commit on HEAD's, the branch moved to it, the
+// git commit -m <message> | -F <file>: the index's trees, a commit on HEAD's, the branch moved to it, the
 // logs. On page 5 with the refs.
 //
 // The trees come from one pass over the index, whose order is the trees' (a folder sorts as
@@ -32,7 +32,7 @@ typedef char GitCommitFits[sizeof(GitCommitWork) <= IDENTITY && TEXT_MAX >= 520 
 static unsigned char parent[GIT_ID_SIZE], parent_tree[GIT_ID_SIZE], has_parent, overflow;
 
 static void Stack(const unsigned char* s, unsigned char n) {
-  if (work.top + n > GIT_ARENA_END) { overflow = 1; return; }
+  if (work.top + n > GIT_MESSAGE_AT) { overflow = 1; return; }
   while (n--) {
     Window(GIT_WINDOW_BLOCK + (work.top >> 9));
     WINDOW[work.top & 511] = *s++;
@@ -145,6 +145,29 @@ static unsigned char SameTree(const unsigned char* a, const unsigned char* b) {
   for (i = 0; i < GIT_ID_SIZE; ++i) if (a[i] != b[i]) return 0;
   return 1;
 }
+// The message's subject, as Git takes it: its first paragraph, the lines joined by spaces; at most
+// n bytes.
+static char* Subject(char* d, unsigned char n) {
+  unsigned int at;
+  unsigned char b, last = 0;
+  for (at = GIT_MESSAGE_AT; at < git_message_end && n; ++at, last = b) {
+    Window(GIT_WINDOW_BLOCK + (at >> 9));
+    b = WINDOW[at & 511];
+    if (b == '\n') {
+      if (last == '\n') break;
+      continue;
+    }
+    if (last == '\n') { *d++ = ' '; if (!--n) break; }
+    *d++ = b;
+    --n;
+  }
+  return d;
+}
+// GitEqual's on page 5: page 4's can't read this page's literals.
+static unsigned char Option(const char* typed, const char* option) {
+  while (*typed && *typed == *option) { ++typed; ++option; }
+  return *typed == *option;
+}
 static char* Hex(char* d, const unsigned char* id) {
   GitHex(d, id);
   return d + GIT_HEX_SIZE;
@@ -152,21 +175,19 @@ static char* Hex(char* d, const unsigned char* id) {
 
 void GitCommit(void) {
   ModuleClock clock;
-  unsigned int failure;
+  unsigned int failure, at;
   GitU32 seconds;
-  const char* message;
   const char* value;
   char* d;
-  char* subject;
   unsigned int n;
-  unsigned char i;
-  if (git_args != 4 || git_arg[2][0] != '-' || git_arg[2][1] != 'm' || git_arg[2][2]) { GitSay(S_GIT_COMMIT_USAGE); return; }
+  unsigned char i, k, file;
+  file = Option(git_arg[2], "-F") || Option(git_arg[2], "--file");
+  if (git_args != 4 || (!file && !Option(git_arg[2], "-m") && !Option(git_arg[2], "--message"))) { GitSay(S_GIT_COMMIT_USAGE); return; }
   if (!GitRepository()) { GitFail(S_GIT_NOT_REPOSITORY); return; }
-  // The message, its trailing blanks off.
-  message = git_arg[3];
-  for (d = git_arg[3] + GitLength(git_arg[3]); d > message && (d[-1] == ' ' || d[-1] == '\t'); --d);
-  *d = 0;
-  if (!*message) { GitFail(S_GIT_EMPTY_MESSAGE); return; }
+  // The message (-m's or -F's file's), cleaned up into the arena.
+  value = git_arg[3];
+  if (file && !(value = GitResolve(value))) { GitFail(S_TERMINAL_BAD_PATH); return; }
+  if ((failure = GitMessage(value, file))) { GitFail(failure); return; }
   if (ModClock(&clock)) { GitFail(S_GIT_CLOCK); return; }
   if ((failure = Parent())) { GitFail(failure); return; }
   // Who: user.name and user.email from the config (page 1 reads it into git_work: copied out).
@@ -191,11 +212,17 @@ void GitCommit(void) {
   d += GitPerson(d, 0, user_name, user_email, seconds, 0);
   d += GitPerson(d, 1, user_name, user_email, seconds, 0);
   *d++ = '\n';
-  d = GitPaste(d, message);
-  *d++ = '\n';
   n = (unsigned int)(d - text);
-  if (GitWriteStart(GIT_COMMIT, n, 1)) { GitFail(S_GIT_OBJECT_WRITE); return; }
+  if (GitWriteStart(GIT_COMMIT, n + (git_message_end - GIT_MESSAGE_AT), 1)) { GitFail(S_GIT_OBJECT_WRITE); return; }
   GitWriteData((const unsigned char*)text, n);
+  for (at = GIT_MESSAGE_AT; at < git_message_end; at += k) { // then the message, 64 bytes at a time
+    k = git_message_end - at < 64 ? (unsigned char)(git_message_end - at) : 64;
+    for (i = 0; i < k; ++i) {
+      Window(GIT_WINDOW_BLOCK + ((at + i) >> 9));
+      git_text[i] = WINDOW[(at + i) & 511];
+    }
+    GitWriteData((const unsigned char*)git_text, k);
+  }
   if (GitWriteEnd() || GitSetHead()) { GitFail(S_GIT_OBJECT_WRITE); return; }
   // The logs: "<old> <new> <who> <when>\tcommit: <message>".
   d = has_parent ? Hex(text, parent) : text;
@@ -206,8 +233,7 @@ void GitCommit(void) {
   d += GitPerson(d, 2, user_name, user_email, seconds, 0);
   d[-1] = '\t';
   d = GitPaste(d, has_parent ? "commit: " : "commit (initial): ");
-  subject = d;
-  d = GitPaste(d, message);
+  d = Subject(d, 200);
   *d++ = '\n';
   n = (unsigned int)(d - text);
   GitLog("HEAD", text, n);
@@ -221,8 +247,7 @@ void GitCommit(void) {
   for (i = 0; i < 7; ++i) *d++ = git_hex[i];
   *d++ = ']';
   *d++ = ' ';
-  for (i = 0; subject[i] && d < git_text + sizeof(git_text) - 1; ++i) *d++ = subject[i];
-  *d = 0;
+  *Subject(d, (unsigned char)(git_text + sizeof(git_text) - 1 - d)) = 0;
   GitStatus(COMMAND_SUCCESS);
   GitPrint(git_text);
 }

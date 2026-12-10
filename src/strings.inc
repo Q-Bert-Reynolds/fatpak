@@ -429,4 +429,5 @@ DEF S_GIT_EMPTY_MESSAGE EQU 426
 DEF S_GIT_ROOT_COMMIT EQU 427
 DEF S_GIT_DETACHED EQU 428
 DEF S_GIT_IGNORED EQU 429
-DEF STR_HASH EQU $1D29;a language file must have it (src/strings.asm's str_hash)
+DEF S_GIT_MESSAGE_LONG EQU 430
+DEF STR_HASH EQU $4E99;a language file must have it (src/strings.asm's str_hash)

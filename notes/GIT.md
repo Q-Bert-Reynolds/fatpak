@@ -89,16 +89,16 @@ VBlank or keys). Its pages (`git_module.h` declares what they share):
 | Page | Sources | Holds |
 | --- | --- | --- |
 | 1 | `git.c` | the console, `init`, `config`, finding the repository (5,836 of 7,424 bytes) |
-| 2 | `git_core.c`, `git_write.c` | SHA-1 (its block in SM83 assembly), the formats, making objects, `.gitignore` patterns and matching (6,439) |
-| 3 | `git_object.c`, `git_inflate.c`, `git_cat.c` | reading loose objects: the inflater and its byte callbacks on one page; `cat-file` (5,298) |
-| 4 | `git_index.c`, `git_add.c` | the index, the walk of the working tree, `add`, `ls-files`, `hash-object`, the dispatch past page 1 (7,207: nearly full) |
-| 5 | `git_refs.c`, `git_status.c`, `git_commit.c` | refs and reflogs, `status`, `commit` (6,856) |
+| 2 | `git_core.c`, `git_write.c` | SHA-1 (its block in SM83 assembly), the formats, making objects, `.gitignore` patterns and matching (`git_ignore.c`), `status`'s index refresh (`git_refresh.c`) (7,386: full) |
+| 3 | `git_object.c`, `git_inflate.c`, `git_cat.c`, `git_message.c` | reading loose objects: the inflater and its byte callbacks on one page; `cat-file`; commit messages (5,820) |
+| 4 | `git_index.c`, `git_add.c` | the index, the walk of the working tree, `add`, `ls-files`, `hash-object`, the dispatch past page 1 (7,245: nearly full) |
+| 5 | `git_refs.c`, `git_status.c`, `git_commit.c` | refs and reflogs, `status`, `commit` (7,317: nearly full) |
 
 A function on one page can't read another page's literals or code, only BSS (WRAMX, shared):
 strings passed across pages must be in WRAM (page 5 has its own `GitPaste` for its literals).
 The native test includes every source in one translation unit, so static names must differ
 across files and file-local macros are `#undef`'d at the end.
-BSS is 3,016 of 3,072 bytes: the inflater's 1 KB of tables (`git_inflate_tables`) also hold
+BSS is 3,036 of 3,072 bytes: the inflater's 1 KB of tables (`git_inflate_tables`) also hold
 `config`'s and the object writer's buffers, the index's reader and writer, the walk and
 `commit`'s folders (`GitWork`), since one command runs at a time.
 
@@ -150,12 +150,23 @@ game registry, `fs_GameFinish`, `fs_Session`) took their room on 13.
   commits yet on master`, `## HEAD (no branch)`): `XY path`, untracked files last as `?? path`,
   and a folder holding no tracked file as `?? folder/`. HEAD's tree is flattened into PSRAM, then
   one pass merges it, the index and the walk. A file whose size differs is `M`; one whose time
-  alone differs is hashed.
-- **`git commit -m <message>`** builds the trees from the index in one pass (a folder sorts as
+  alone differs is hashed, and if it's unchanged its entry gets the new time, as Git's `status`
+  refreshes the index, so it isn't hashed again. The new times are written in place, over the
+  entries' ctime and mtime, after the merge (`git_refresh.c`). The checksum is zeroed as `add`
+  writes it, so a desktop index with a real checksum becomes a skipHash one. A power cut during
+  those few writes can leave an entry's time half written, which only means it is hashed again.
+- **`git commit -m <message>` or `-F <file>`** (`--message`, `--file`; the device's test
+  types `--file`, having no capitals) builds the trees from the index in one pass (a folder sorts as
   `name/`), writes the commit with `user.name`/`user.email` from the repository's config and the
   RTC's time, moves the branch (or a detached HEAD) through a `.lock` and appends to
   `logs/HEAD` and `logs/refs/heads/<branch>`. It refuses an empty message, a missing identity
-  and an unchanged tree (`nothing to commit`). It prints `[master (root-commit) 1a2b3c4] message`.
+  and an unchanged tree (`nothing to commit`). It prints `[master (root-commit) 1a2b3c4] subject`.
+  The message, typed or from the file (up to 8 KiB, in the arena where `.gitignore` patterns go
+  during a walk), is cleaned up as Git does without an editor (`--cleanup=whitespace`, what
+  `git stripspace` does): trailing whitespace off each line, blank lines at the start and the
+  end dropped, runs of them kept as one. `#` lines stay. The subject, in the summary and the
+  reflog, is the first paragraph with its lines joined by spaces, as Git takes it. `-F` is how to
+  write a message longer than a typed line: write it in the editor, then commit it.
 - **`git ls-files`** prints the index's paths.
 
 Limits and choices:
@@ -192,12 +203,12 @@ Limits and choices:
 
 | | DMG | CGB |
 | --- | --- | --- |
-| `cat-file -s`: inflate desktop Git's blob | 320 | 156 |
-| `hash-object`: hash only | 770 | 376 |
-| `hash-object -w`: hash and write | 978 | 478 |
-| `status`: 4 untracked files / 4 added / clean after a commit | 351 / 361 / 416 | 171 / 176 / 203 |
-| `add --all` (4 files, 2 ignored) | 709 | 347 |
-| `commit` (4 files, 3 trees) | 673 | 328 |
+| `cat-file -s`: inflate desktop Git's blob | 328 | 160 |
+| `hash-object`: hash only | 532 | 259 |
+| `hash-object -w`: hash and write | 741 | 362 |
+| `status`: 4 untracked files / 4 added / clean after a commit | 359 / 369 / 424 | 175 / 180 / 207 |
+| `add --all` (4 files, 2 ignored) | 650 | 318 |
+| `commit` (4 files, 3 trees) | 649 | 317 |
 
 Every command got about 110 DMG frames slower when GIT.MOD went from 3 pages to 5: that is
 loading the module.
@@ -205,12 +216,15 @@ loading the module.
 With `GIT_PROFILE=1` the test steps the CPU through one `hash-object` and lists cycles by
 function (GBCOS.sym, and GIT.MOD's own symbols for the pages it borrows). The C SHA-1 took
 1,439 frames for the same file on DMG; the SM83 block and storing input bytes straight into the
-block (`w[used ^ 3]`, no 32-bit shifts) brought it to 655. Now:
+block (`w[used ^ 3]`, no 32-bit shifts) brought it to 655 (770 once GIT.MOD had 5 pages).
 
-- `Sha1Block` is 64%: about 119k M-cycles a block. Its cost is memory: a,b,c,d,e shifted every
-  round, rotates a bit at a time through `[hl]`, f a byte at a time through pointers. Keeping
-  the round's sum in BCDE, rotating in registers, fixed addresses for a..e and a copy of the
-  block's words should halve it.
+- `Sha1Block` was 64% of that, about 119k M-cycles a block: a..e shifted through memory every
+  round, rotates a bit at a time through `[hl]`, f chosen a byte at a time. The rewrite keeps the
+  new word in DEBC, makes rol5 a byte move and three rotates, unrolls f per kind with direct
+  addresses (picked every 20 rounds through a jump table), inlines the schedule's pointers and
+  does c's rol30 in registers while the words move down. `hash-object` went from 770 to 532 DMG
+  frames, so the block is about 2.3 times faster (some 50k M-cycles). More would take unrolling
+  five rounds to rename a..e instead of moving them, about 600 more bytes than page 2 has.
 - Loading GIT.MOD is about 20% (`mem_Copy`, `ModuleCompare`, `ModuleSum`, the card's reads):
   some 130 DMG frames before any command runs. Every wide module pays it.
 
@@ -218,6 +232,10 @@ A device bug from `commit`: SDCC compiled `char* slash = work.dir + work.n[work.
 with the pointer's high byte zero, so `*slash = 0` wrote into ROM0 (the cart's PSRAM, which is
 writable) and broke `FarCall`; the next far call returned to the wrong address. `CloseFolder`
 uses an index instead. To find such writes, watch the ROM byte in the Gearboy test loop.
+
+The native build has no pages, so it can't catch a page passing its own string literal to
+another page's function: `commit` once called page 4's `GitEqual` with `"-F"` and saw garbage
+on the device. Each page compares with its own code (`commit`'s `Option`).
 
 Another device bug the native tests couldn't see: Adler-32's sums are 16 bits on SDCC, and `a + byte`
 and `b + a` can pass 65,535 (the host's 32-bit `unsigned int` never wraps). Desktop Git refused
@@ -227,10 +245,11 @@ the native tests wrap the same way.
 ## Next
 
 - A real index checksum as an option (see above).
-- `status` refreshing the index's stat data, as Git does, so a file whose time alone changed
-  isn't hashed again on every `status`.
-- Typed lines longer than 40 characters (`FIELD_MAX`): commit messages and full IDs need them.
-- The faster `Sha1Block`, then the wide modules' load time.
+- Typed lines longer than 40 characters (`FIELD_MAX`), a project of its own: TERMINAL's state
+  block (PSRAM, 512 bytes, nearly full), HISTORY.DAT's records, scripts and five full terminal
+  modules all assume 40. `-F` covers long commit messages meanwhile, and IDs can be abbreviated.
+- The wide modules' load time (about 130 DMG frames before any command runs).
+- Space: pages 2, 4 and 5 are nearly full; 1 and 3 have room (about 1.6 KB each).
 
 `tests/test_git.c` runs the module's `ModuleMain` on a scratch folder (a `ModStream` that
 uses real files and FatFs's error codes) and reads the results with desktop Git: `status`,

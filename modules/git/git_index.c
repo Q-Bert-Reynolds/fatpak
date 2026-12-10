@@ -85,6 +85,7 @@ unsigned char GitIndexNext(void) {
   unsigned int n;
   if (!in.left) return in.open ? Extensions() : 0;
   --in.left;
+  in.entry_at = in.used;
   if (In(entry.stat, 62)) return GIT_INDEX_BAD;
   if (entry.flags[0] & 0x70) return GIT_INDEX_BAD; // extended (version 3), or a merge's stage
   n = (unsigned int)(entry.flags[0] & 0x0F) << 8 | entry.flags[1];

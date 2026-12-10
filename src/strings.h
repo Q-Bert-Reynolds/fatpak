@@ -4,8 +4,8 @@
 // PutStr(dest, id) and Str(id) (src/strings.asm), ModString in modules; S_PART(id, n) is the
 // text after its nth {}, up to the next
 #define S_PART(id, n) ((id) | ((n) << 12))
-#define STR_COUNT 430
-#define STR_HASH 0x1D29u
+#define STR_COUNT 431
+#define STR_HASH 0x4E99u
 #define LANGUAGES 2
 #define LANG_CODES "ENES" // 2 characters each: /GBCSYS/LANG/<code>.DAT
 #define S_MENU_FILE 0 // FILE
@@ -422,7 +422,7 @@
 #define S_GIT_OBJECT_BAD 411 // Damaged object
 #define S_GIT_OBJECT_WRITE 412 // Can't write the object
 #define S_GIT_AMBIGUOUS 413 // Ambiguous object name
-#define S_GIT_COMMIT_USAGE 414 // git commit -m "message"
+#define S_GIT_COMMIT_USAGE 414 // git commit -m "message" | -F file
 #define S_GIT_INDEX_BAD 415 // Index damaged or unsupported
 #define S_GIT_INDEX_WRITE 416 // Can't write .git/index
 #define S_GIT_OUTSIDE 417 // Path is outside the repository
@@ -438,4 +438,5 @@
 #define S_GIT_ROOT_COMMIT 427 //  (root-commit)
 #define S_GIT_DETACHED 428 // detached HEAD
 #define S_GIT_IGNORED 429 // Path is ignored (add -f adds it)
+#define S_GIT_MESSAGE_LONG 430 // Commit message too long
 #endif

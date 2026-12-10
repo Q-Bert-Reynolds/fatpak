@@ -842,6 +842,7 @@ static void TerminalGit(const char* image,const char* symbols,const char* data,b
         Check(has("## No commits yet on master") && has("A  a.txt") && has("A  src/lib/x.inc") && has("A  src/main.asm") && has("A  .gitignore") && screen().find("x.o")==std::string::npos,"status after add --all");
         command("clear");command("git add x.o");Check(screen().find("Path is ignored")!=std::string::npos,"add refuses an ignored file");
         command("clear");command("git commit -m first");unsigned commit=last_frames;
+        if(screen().find("] first")==std::string::npos)for(unsigned r=0;r<16;++r)fprintf(stderr,"%u|%s\n",r,row(r).c_str());
         Check(screen().find("[master (root-commit) ")!=std::string::npos && screen().find("] first")!=std::string::npos,"commit reports the root commit");
         command("clear");command("git status");unsigned status_clean=last_frames;Check(has("## master") && !has("A  a.txt"),"status after the commit: clean");
         command("echo more > a.txt");
@@ -849,6 +850,8 @@ static void TerminalGit(const char* image,const char* symbols,const char* data,b
         command("git add a.txt");command("clear");command("git commit -m second");
         Check(screen().find("] second")!=std::string::npos,"a second commit");
         command("clear");command("git ls-files");Check(has("a.txt") && has("src/lib/x.inc") && has("src/main.asm"),"ls-files");
+        command("echo third > a.txt");command("git add a.txt");command("echo from a file  > /m.txt");
+        command("clear");command("git commit --file /m.txt");Check(screen().find("] from a file")!=std::string::npos,"commit --file");
         fprintf(stderr,"%s git timing: status %u (untracked) %u (added) %u (clean), add -A %u, commit %u frames\n",color?"CGB":"DMG",status_new,status_added,status_clean,add,commit);
         command("clear");command("git frob");Check(has("git: unknown command"),"unknown git commands");
         for(unsigned i=0;i<32;++i)Check(memory->Read(syms.at("stack_top")+i)==0xA5,"git stays within the host stack");
@@ -869,11 +872,12 @@ static void TerminalGit(const char* image,const char* symbols,const char* data,b
     shell("mcopy -s -n -i '"+img+"' ::/w '"+out+"/'");
     std::string w="GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git -C '"+out+"/w' ";
     shell(w+"fsck --strict >/dev/null 2>&1");
-    Check(capture(w+"log --format='%s %an <%ae>' | tr '\\n' ' '")=="second ada <ada@example.com> first ada <ada@example.com> ","desktop Git reads the device's commits");
+    Check(capture(w+"log --format='%s %an <%ae>' | tr '\\n' ' '")=="from a file ada <ada@example.com> second ada <ada@example.com> first ada <ada@example.com> ","desktop Git reads the device's commits");
     Check(capture(w+"status --porcelain")=="","desktop Git finds the tree clean");
     Check(capture(w+"ls-files | tr '\\n' ' '")==".gitignore a.txt src/lib/x.inc src/main.asm ","the ignored files stayed out");
-    Check(capture(w+"show HEAD:a.txt | tail -1")=="more","the second commit has the change");
-    Check(capture(w+"reflog --format=%gs | tr '\\n' ' '")=="commit: second commit (initial): first ","the logs");
+    Check(capture(w+"show HEAD~:a.txt | tail -1")=="more","the second commit has the change");
+    Check(capture(w+"show HEAD:a.txt")=="third" && capture(w+"log -1 --format=%B")=="from a file","the third commit, its message from a file");
+    Check(capture(w+"reflog --format=%gs | tr '\\n' ' '")=="commit: from a file commit: second commit (initial): first ","the logs");
     shell("GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git -C '"+out+"/dr' fsck --strict >/dev/null 2>&1");
     Check(capture("mdir -b -i '"+img+"' ::/dr/.git/objects").find("tmp_obj")==std::string::npos,"no temporary object left");
     shell("rm -rf '"+root+"'");
