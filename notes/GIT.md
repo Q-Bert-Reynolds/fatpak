@@ -257,6 +257,6 @@ Git wrote (comments, subsections, booleans, no final newline).
 `add --all` leaves desktop Git nothing untracked and nothing ignored tracked, and that `-f`
 adds an ignored file, which is then tracked like any other.
 On the device, `FATPAK_ONLY=terminal_git bash tests/run_browser_menu.sh` types `git init`,
-`git config`, `hash-object`, `cat-file` (on objects desktop Git compressed), `status` (with a `.gitignore`), `add --all`, `add` of an ignored file, two commits and `ls-files` into the terminal on a real FAT32 image (`mkfs.vfat` and mtools; Gearboy's
+`git config`, `hash-object`, `cat-file` (on objects desktop Git compressed), `status` (with a `.gitignore`), `add --all`, `add` of an ignored file, four commits (one with `--file`, one with a 59-character `-m` message) and `ls-files` into the terminal on a real FAT32 image (`mkfs.vfat` and mtools; Gearboy's
 folder mirror doesn't rename or delete), then copies the repositories out and checks them with
 desktop Git (`fsck`, `log`, a clean `status`, `show`, the reflog).
