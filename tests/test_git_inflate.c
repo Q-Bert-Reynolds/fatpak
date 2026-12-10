@@ -13,6 +13,7 @@ static size_t input_size, input_at, output_size, output_limit;
 #define STOP_TRUNCATED 3
 #define STOP_TOO_LONG 4
 
+GitInflateTables git_inflate_tables;
 unsigned char GitInByte(void) {
   if (input_at < input_size) return input[input_at++];
   git_inflate_error = STOP_TRUNCATED;

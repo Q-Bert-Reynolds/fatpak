@@ -722,6 +722,7 @@ static void TerminalShell(const char* image,const char* symbols,const char* data
 // GIT.MOD on a real FAT32 image (GEARBOY_SD_IMAGE: the folder mirror doesn't rename or
 // delete): git init, git config set and get, then desktop Git reads the repository back.
 static void TerminalGit(const char* image,const char* symbols,const char* data,bool color) {
+    const char* symbols_path=symbols;
     char folder[]="/tmp/fatpak-terminal-git-XXXXXX";Check(mkdtemp(folder),"git SD");
     std::string root(folder),card=root+"/card",img=root+"/sd.img";
     mkdir(card.c_str(),0700);mkdir((card+"/GBCSYS").c_str(),0700);InstallModules(card,data);
@@ -730,6 +731,11 @@ static void TerminalGit(const char* image,const char* symbols,const char* data,b
     auto capture=[&](const std::string& command){std::string out;FILE* p=popen(command.c_str(),"r");Check(p,"popen");
         char chunk[256];size_t n;while((n=fread(chunk,1,sizeof(chunk),p))>0)out.append(chunk,n);Check(!pclose(p),command.c_str());
         while(!out.empty()&&out.back()=='\n')out.pop_back();return out;};
+    // A repository desktop Git made (compressed objects) for cat-file, and a file to hash.
+    shell("cd '"+card+"' && seq 1 1000 > t.txt && git init -q dr && cd dr && cp ../t.txt . && git add t.txt && "
+        "git -c user.name=T -c user.email=t@x commit -qm first");
+    std::string dr="GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git -C '"+card+"/dr' ";
+    std::string blob=capture(dr+"rev-parse HEAD:t.txt"),commit=capture(dr+"rev-parse HEAD");
     shell("mkfs.vfat -F 32 -s 1 -C '"+img+"' 131072 >/dev/null && mcopy -s -i '"+img+"' '"+card+"'/* ::/");
     setenv("GEARBOY_SD_IMAGE",img.c_str(),1);
     {
@@ -741,15 +747,20 @@ static void TerminalGit(const char* image,const char* symbols,const char* data,b
         auto has=[&](const std::string& t){for(unsigned r=0;r<16;++r)if(row(r)==t)return true;return false;};
         auto key=[&](u8 code){core.QueuePS2KeyboardScanCode(code);Frames(core,4);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(code);Frames(core,50);};
         auto shifted=[&](u8 code){core.QueuePS2KeyboardScanCode(0x12);Frames(core,4);key(code);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(0x12);Frames(core,4);};
+        unsigned last_frames=0;
         auto command=[&](const std::string& t){
             Check(t.size()<=40,"git command fits input");
             const u8 scans[]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};
+            const u8 digits[]={0x45,0x16,0x1E,0x26,0x25,0x2E,0x36,0x3D,0x3E,0x46};
             for(char ch:t) {
                 if(ch=='@')shifted(0x1E);
-                else key(ch==' '?0x29:ch=='/'?0x4A:ch=='.'?0x49:ch=='-'?0x4E:scans[ch-'a']);
+                else key(ch==' '?0x29:ch=='/'?0x4A:ch=='.'?0x49:ch=='-'?0x4E:ch>='0'&&ch<='9'?digits[ch-'0']:scans[ch-'a']);
             }
-            key(0x5A);Frames(core,400);
-            for(unsigned n=0,still=0;n<20000 && still<240;++n){Frames(core,1);still=byte("_module_id")==24 && byte("_module_busy")?still+1:0;}
+            // Enter, then GIT.MOD's frames (it's running while module 29 is loaded).
+            core.QueuePS2KeyboardScanCode(0x5A);Frames(core,4);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(0x5A);
+            unsigned running=0;
+            for(unsigned n=0,still=0;n<200000 && still<240;++n){Frames(core,1);running+=byte("_module_id")==29;still=n>400 && byte("_module_id")==24 && byte("_module_busy")?still+1:0;}
+            last_frames=running;
             if(byte("_module_id")!=24){fprintf(stderr,"git command %s module %u\n",t.c_str(),byte("_module_id"));
                 for(unsigned r=0;r<20;++r)fprintf(stderr,"%u|%s\n",r,row(r).c_str());}
             Check(byte("_module_id")==24,"git command returns to terminal");
@@ -767,6 +778,50 @@ static void TerminalGit(const char* image,const char* symbols,const char* data,b
         command("clear");command("git config user.name");Check(has("grace"),"git config prints a value");
         command("clear");command("git config core.bare");Check(has("false"),"git init wrote the config");
         command("clear");command("cd /");command("git config user.name");Check(has("Not a git repository"),"no repository above the root");
+        // Objects: desktop Git's compressed ones read back, a file hashed and written; timed.
+        auto joined=[&](){std::string t;for(unsigned r=0;r<16;++r)t+=row(r);return t;};
+        command("cd /dr");command("clear");command("git cat-file -s "+blob.substr(0,7));
+        Check(has("3893"),"cat-file -s inflates desktop Git's blob");unsigned inflate=last_frames;
+        command("clear");command("git cat-file -p "+commit.substr(0,7));Check(has("first"),"cat-file -p shows a commit");
+        command("clear");command("git cat-file -t "+commit.substr(0,7));Check(has("commit"),"cat-file -t");
+        command("clear");command("git hash-object /t.txt");unsigned hash_only=last_frames;
+        if(getenv("GIT_PROFILE")) { // cycles by function while GIT.MOD hashes t.txt (OS: bank/page + PC)
+            auto symbols=[&](const std::string& path){std::map<unsigned,std::string> m;FILE* f=fopen(path.c_str(),"r");char l[256];
+                while(f && fgets(l,sizeof(l),f)){unsigned b,a;char n[200];if(sscanf(l,"%x:%x %199s",&b,&a,n)==3 && !strchr(n,'.'))m[(b<<16)|a]=n;}if(f)fclose(f);return m;};
+            std::string bin=std::string(symbols_path);auto os=symbols(bin);
+            auto mod=symbols(bin.substr(0,bin.find("bin/GBCOS.sym"))+"build/modules/GIT/module.sym");
+            const std::string t="git hash-object /t.txt";
+            const u8 scans[]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};
+            command("clear");
+            for(char ch:t)key(ch==' '?0x29:ch=='/'?0x4A:ch=='.'?0x49:ch=='-'?0x4E:scans[ch-'a']);
+            core.QueuePS2KeyboardScanCode(0x5A);Frames(core,4);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(0x5A);
+            auto cpu=core.GetProcessor()->GetState();std::map<std::string,unsigned long> cost;unsigned long total=0;
+            std::vector<u16> frame(160*144);bool seen=false;
+            for(unsigned long n=0;n<400000000UL;++n){
+                unsigned ticks=0;core.RunCycle(frame.data(),ticks);
+                bool running=byte("_module_id")==29;if(running)seen=true;else if(seen)break;
+                if(!running)continue;
+                unsigned pc=cpu->PC->GetValue(),page=memory->Read(0xBD08),key;
+                std::map<unsigned,std::string>* table=&os;
+                if(pc<0x4000)key=pc;
+                else if(pc<0x8000)key=(memory->GetCurrentRule()->GetCurrentRomBank1Index()<<16)|pc;
+                else if(pc>=0xA000 && pc<0xBD00){key=(page<<16)|pc;if(page==13||page==12||page==5)table=&mod;}
+                else key=pc;
+                auto it=table->upper_bound(key);std::string name="?";
+                if(it!=table->begin()){--it;if((it->first>>16)==(key>>16))name=it->second;}
+                cost[name]+=ticks;total+=ticks;
+            }
+            std::vector<std::pair<unsigned long,std::string>> top;for(auto& c:cost)top.push_back({c.second,c.first});
+            std::sort(top.rbegin(),top.rend());
+            fprintf(stderr,"%s profile: %lu ticks\n",color?"CGB":"DMG",total);
+            for(unsigned i=0;i<top.size() && i<30;++i)fprintf(stderr,"  %5.1f%% %s\n",100.0*top[i].first/total,top[i].second.c_str());
+            for(unsigned n=0,still=0;n<20000 && still<240;++n){Frames(core,1);still=byte("_module_id")==24 && byte("_module_busy")?still+1:0;}
+        }
+        command("clear");command("git hash-object -w /t.txt");unsigned hash=last_frames;
+        Check(joined().find(blob)!=std::string::npos,"hash-object prints desktop Git's ID");
+        command("cd /repo");command("clear");command("git hash-object -w /t.txt");
+        Check(joined().find(blob)!=std::string::npos,"hash-object -w writes a new object");
+        fprintf(stderr,"%s git timing: inflate 3893 B in %u frames, hash 3893 B in %u frames, hash and write in %u frames\n",color?"CGB":"DMG",inflate,hash_only,hash);
         command("clear");command("git frob");Check(has("git: unknown command"),"unknown git commands");
         for(unsigned i=0;i<32;++i)Check(memory->Read(syms.at("stack_top")+i)==0xA5,"git stays within the host stack");
     }
@@ -777,9 +832,13 @@ static void TerminalGit(const char* image,const char* symbols,const char* data,b
     Check(capture(git+"config --get-all user.name")=="grace","desktop Git reads user.name");
     Check(capture(git+"config user.email")=="ada@example.com","desktop Git reads user.email");
     Check(capture(git+"symbolic-ref HEAD")=="refs/heads/master","HEAD names master");
+    Check(capture(git+"cat-file -p "+blob)==capture("cat '"+card+"/t.txt'"),"desktop Git reads the stored object");
     Check(capture(git+"config core.ignorecase")=="true","FAT's settings");
     Check(capture("mdir -b -i '"+img+"' ::/repo/.git").find("config.lock")==std::string::npos,"the lock file was renamed");
     shell(git+"fsck --strict >/dev/null 2>&1");
+    shell("rm -rf '"+out+"/dr' && mcopy -s -n -i '"+img+"' ::/dr '"+out+"/'");
+    shell("GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git -C '"+out+"/dr' fsck --strict >/dev/null 2>&1");
+    Check(capture("mdir -b -i '"+img+"' ::/dr/.git/objects").find("tmp_obj")==std::string::npos,"no temporary object left");
     shell("rm -rf '"+root+"'");
     fprintf(stderr,"%s terminal git passed\n",color?"CGB":"DMG");
 }

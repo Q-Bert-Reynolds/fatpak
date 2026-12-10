@@ -8,15 +8,16 @@ unsigned char git_inflate_error;
 static GitU32 bits; // unread input bits, the next in bit 0 (up to 20: 12 left and a byte)
 static unsigned char bit_count;
 static GitU32 produced; // bytes out so far
-static unsigned int adler_a, adler_b;
+static GitU16 adler_a, adler_b;
 
 #define MAX_BITS 15
-#define LITERALS 288 // literal/length codes (286 used, the fixed table has 288)
-#define DISTANCES 30
-// A code: how many patterns each length has, and its symbols in pattern order.
-static unsigned int literal_count[MAX_BITS + 1], literal_symbol[LITERALS];
-static unsigned int distance_count[MAX_BITS + 1], distance_symbol[DISTANCES];
-static unsigned char lengths[LITERALS + DISTANCES];
+#define LITERALS GIT_LITERALS
+#define DISTANCES GIT_DISTANCES
+#define literal_count git_inflate_tables.literal_count
+#define literal_symbol git_inflate_tables.literal_symbol
+#define distance_count git_inflate_tables.distance_count
+#define distance_symbol git_inflate_tables.distance_symbol
+#define lengths git_inflate_tables.lengths
 
 static unsigned int Bits(unsigned char n) { // n <= 13: the next n bits, the first in bit 0
   unsigned int value;
@@ -33,8 +34,7 @@ static unsigned int Bits(unsigned char n) { // n <= 13: the next n bits, the fir
 static void Out(unsigned char byte) {
   GitOutByte(byte);
   ++produced;
-  if ((adler_a += byte) >= 65521U) adler_a -= 65521U;
-  if ((adler_b += adler_a) >= 65521U) adler_b -= 65521U;
+  GitAdlerStep(adler_a, adler_b, byte);
 }
 
 // The code for n symbols' lengths (0: unused). Over-subscribed lengths are bad; an incomplete

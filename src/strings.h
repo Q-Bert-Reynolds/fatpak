@@ -4,8 +4,8 @@
 // PutStr(dest, id) and Str(id) (src/strings.asm), ModString in modules; S_PART(id, n) is the
 // text after its nth {}, up to the next
 #define S_PART(id, n) ((id) | ((n) << 12))
-#define STR_COUNT 410
-#define STR_HASH 0x9EC4u
+#define STR_COUNT 414
+#define STR_HASH 0xC939u
 #define LANGUAGES 2
 #define LANG_CODES "ENES" // 2 characters each: /GBCSYS/LANG/<code>.DAT
 #define S_MENU_FILE 0 // FILE
@@ -409,7 +409,7 @@
 #define S_TERMINAL_PASTE_LINE 398 // Paste requires one text line
 #define S_TERMINAL_CLIP_UNAVAILABLE 399 // Clipboard unavailable
 #define S_TERMINAL_GIT_PATH 400 // /GBCSYS/MODULES/GIT.MOD
-#define S_GIT_USAGE 401 // usage: git init [folder] | config
+#define S_GIT_USAGE 401 // git init|config|hash-object|cat-file
 #define S_GIT_UNKNOWN 402 // git: unknown command
 #define S_GIT_INITIALIZED 403 // Initialized empty repository in
 #define S_GIT_REINITIALIZED 404 // Reinitialized repository in
@@ -418,4 +418,8 @@
 #define S_GIT_KEY 407 // Key must be section.name
 #define S_GIT_CONFIG_READ 408 // Can't read .git/config
 #define S_GIT_CONFIG_WRITE 409 // Can't write .git/config
+#define S_GIT_BAD_OBJECT 410 // Not a valid object name
+#define S_GIT_OBJECT_BAD 411 // Damaged object
+#define S_GIT_OBJECT_WRITE 412 // Can't write the object
+#define S_GIT_AMBIGUOUS 413 // Ambiguous object name
 #endif

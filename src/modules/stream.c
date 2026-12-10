@@ -2,6 +2,8 @@
 // borrowed, and no buffer or module pointer survives the module invocation.
 #include "../fatfs/lib/ff.h"
 typedef char StreamHandleFits[sizeof(FIL) <= 64 ? 1 : -1];
+#include <stddef.h>
+typedef char StreamSizeAt[offsetof(FIL, obj.objsize) == 10 ? 1 : -1]; // StreamSize (modules/lib/stream.h)
 
 extern unsigned char buffer[512];
 static void StreamSeek(void* stream);

@@ -400,7 +400,7 @@ TERMINAL_CLIP_LONG,row,the text to cut/copy/paste is longer than the prompt's 40
 TERMINAL_PASTE_LINE,row,pasting at the prompt: the clipboard has a line break or control characters,Paste requires one text line,Solo se pega una línea de texto
 TERMINAL_CLIP_UNAVAILABLE,row,the clipboard couldn't be written,Clipboard unavailable,Portapapeles no disponible
 TERMINAL_GIT_PATH,row,Git command module,/GBCSYS/MODULES/GIT.MOD,/GBCSYS/MODULES/GIT.MOD
-GIT_USAGE,row,git without a known form,usage: git init [folder] | config,uso: git init [carpeta] | config
+GIT_USAGE,row,git without a known form (its commands),git init|config|hash-object|cat-file,git init|config|hash-object|cat-file
 GIT_UNKNOWN,row,git with a command GIT.MOD doesn't have,git: unknown command,git: orden desconocida
 GIT_INITIALIZED,row,git init made a repository; its .git folder follows,Initialized empty repository in ,Repositorio vacío creado en 
 GIT_REINITIALIZED,row,git init in an existing repository (HEAD and config kept); its .git follows,Reinitialized repository in ,Repositorio reiniciado en 
@@ -409,3 +409,7 @@ GIT_NOT_REPOSITORY,row,no .git in this folder or above,Not a git repository,No e
 GIT_KEY,row,git config's key isn't section.name,Key must be section.name,La clave debe ser sección.nombre
 GIT_CONFIG_READ,row,reading .git/config failed,Can't read .git/config,No se puede leer .git/config
 GIT_CONFIG_WRITE,row,writing .git/config failed,Can't write .git/config,No se puede escribir .git/config
+GIT_BAD_OBJECT,row,"cat-file: not 4 to 40 hex digits, or no such object",Not a valid object name,Nombre de objeto no válido
+GIT_OBJECT_BAD,row,an object file that doesn't inflate or whose header or size is wrong,Damaged object,Objeto dañado
+GIT_OBJECT_WRITE,row,hash-object -w couldn't write or place the object,Can't write the object,No se puede escribir el objeto
+GIT_AMBIGUOUS,row,an abbreviated object ID that more than one object starts with,Ambiguous object name,Nombre de objeto ambiguo

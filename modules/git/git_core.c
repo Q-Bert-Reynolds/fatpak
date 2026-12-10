@@ -1,8 +1,285 @@
-// Git's formats (git_core.h). Portable C for now: SHA-1 is the hot loop, a candidate for asm once
-// GIT.MOD's commands show what they need.
+// Git's formats (git_core.h). Portable C, but SHA-1's block on the device is SM83 assembly (the
+// C one is far slower there); the C one is what the native tests run.
 #include "git_core.h"
 
 // SHA-1 (FIPS 180-4), its 80-word schedule rolled in 16 words.
+#ifdef __SDCC
+// The round's working words a, b, c, d, e then the new a (T): 32-bit little-endian, as SDCC keeps
+// GitU32. f goes in e's place once e is added (e is dropped by the shift). Globals, not statics,
+// so SDCC keeps them for the assembly.
+GitU32 git_sha_v[6];
+GitSha1* git_sha_s;
+unsigned char git_sha_t, git_sha_kind, git_sha_n;
+const GitU32 git_sha_k[4] = {0x5A827999UL, 0x6ED9EBA1UL, 0x8F1BBCDCUL, 0xCA62C1D6UL};
+static void Sha1Block(GitSha1* s) __naked {
+  (void)s;
+  __asm
+    ld hl, _git_sha_s
+    ld a, e
+    ld [hl+], a
+    ld [hl], d
+    ld h, d
+    ld l, e                 ;// a..e = h[0..4]
+    ld de, _git_sha_v
+    call .copy4
+    call .copy4
+    call .copy4
+    call .copy4
+    call .copy4
+    xor a, a
+    ld [_git_sha_t], a
+.round:
+    cp a, 16                ;// w[t] = rol1(w[t+13] ^ w[t+8] ^ w[t+2] ^ w[t]), past the first 16
+    jr c, .scheduled
+    call .wptr
+    push hl
+    ld a, [_git_sha_t]
+    add a, 13
+    call .wptr
+    pop de
+    push de
+    call .xor4
+    ld a, [_git_sha_t]
+    add a, 8
+    call .wptr
+    pop de
+    push de
+    call .xor4
+    ld a, [_git_sha_t]
+    add a, 2
+    call .wptr
+    pop de
+    push de
+    call .xor4
+    pop hl
+    call .rol1
+.scheduled:
+    ld hl, _git_sha_v       ;// T = rol5(a) + e + k + w[t]
+    ld de, _git_sha_v + 20
+    call .copy4
+    ld hl, _git_sha_v + 20
+    call .rol1
+    call .rol1
+    call .rol1
+    call .rol1
+    call .rol1
+    ld hl, _git_sha_v + 16
+    ld de, _git_sha_v + 20
+    call .add4
+    ld a, [_git_sha_t]
+    ld b, 0
+    cp a, 20
+    jr c, .kind
+    inc b
+    cp a, 40
+    jr c, .kind
+    inc b
+    cp a, 60
+    jr c, .kind
+    inc b
+.kind:
+    ld a, b
+    ld [_git_sha_kind], a
+    add a, a
+    add a, a
+    ld e, a
+    ld d, 0
+    ld hl, _git_sha_k
+    add hl, de
+    ld de, _git_sha_v + 20
+    call .add4
+    ld a, [_git_sha_t]
+    call .wptr
+    ld de, _git_sha_v + 20
+    call .add4
+    ld hl, _git_sha_v + 4   ;// e = f(b, c, d), a byte at a time
+    ld a, 4
+    ld [_git_sha_n], a
+.fbyte:
+    ld b, [hl]
+    inc hl
+    inc hl
+    inc hl
+    inc hl
+    ld c, [hl]
+    inc hl
+    inc hl
+    inc hl
+    inc hl                  ;// HL: d
+    ld a, [_git_sha_kind]
+    or a, a
+    jr z, .choose
+    cp a, 2
+    jr z, .majority
+    ld a, [hl]              ;// parity: b ^ c ^ d
+    xor a, c
+    xor a, b
+    jr .fstore
+.choose:
+    ld a, [hl]              ;// d ^ (b & (c ^ d))
+    xor a, c
+    and a, b
+    xor a, [hl]
+    jr .fstore
+.majority:
+    ld a, b                 ;// (b & c) | (d & (b | c))
+    or a, c
+    and a, [hl]
+    ld e, a
+    ld a, b
+    and a, c
+    or a, e
+.fstore:
+    inc hl
+    inc hl
+    inc hl
+    inc hl
+    ld [hl], a
+    ld de, -11
+    add hl, de
+    ld a, [_git_sha_n]
+    dec a
+    ld [_git_sha_n], a
+    jr nz, .fbyte
+    ld hl, _git_sha_v + 16  ;// T += f
+    ld de, _git_sha_v + 20
+    call .add4
+    ld hl, _git_sha_v + 15  ;// e, d, c, b = d, c, b, a
+    ld de, _git_sha_v + 19
+    ld b, 16
+.shift:
+    ld a, [hl-]
+    ld [de], a
+    dec de
+    dec b
+    jr nz, .shift
+    ld hl, _git_sha_v + 8   ;// c = rol30(c)
+    call .ror1
+    call .ror1
+    ld hl, _git_sha_v + 20  ;// a = T
+    ld de, _git_sha_v
+    call .copy4
+    ld a, [_git_sha_t]
+    inc a
+    ld [_git_sha_t], a
+    cp a, 80
+    jp nz, .round
+    ld hl, _git_sha_s       ;// h[0..4] += a..e
+    ld a, [hl+]
+    ld d, [hl]
+    ld e, a
+    ld hl, _git_sha_v
+    call .add4
+    call .add4
+    call .add4
+    call .add4
+    jp .add4
+.wptr:                      ;// HL = &w[A & 15]; DE clobbered
+    and a, 15
+    add a, a
+    add a, a
+    add a, 20
+    ld e, a
+    ld d, 0
+    ld hl, _git_sha_s
+    ld a, [hl+]
+    ld h, [hl]
+    ld l, a
+    add hl, de
+    ret
+.copy4:                     ;// [DE] = [HL], both past it
+    ld a, [hl+]
+    ld [de], a
+    inc de
+    ld a, [hl+]
+    ld [de], a
+    inc de
+    ld a, [hl+]
+    ld [de], a
+    inc de
+    ld a, [hl+]
+    ld [de], a
+    inc de
+    ret
+.add4:                      ;// [DE] += [HL], both past it
+    ld a, [de]
+    add a, [hl]
+    ld [de], a
+    inc hl
+    inc de
+    ld a, [de]
+    adc a, [hl]
+    ld [de], a
+    inc hl
+    inc de
+    ld a, [de]
+    adc a, [hl]
+    ld [de], a
+    inc hl
+    inc de
+    ld a, [de]
+    adc a, [hl]
+    ld [de], a
+    inc hl
+    inc de
+    ret
+.xor4:                      ;// [DE] ^= [HL]
+    ld a, [de]
+    xor a, [hl]
+    ld [de], a
+    inc hl
+    inc de
+    ld a, [de]
+    xor a, [hl]
+    ld [de], a
+    inc hl
+    inc de
+    ld a, [de]
+    xor a, [hl]
+    ld [de], a
+    inc hl
+    inc de
+    ld a, [de]
+    xor a, [hl]
+    ld [de], a
+    ret
+.rol1:                      ;// [HL] rotated left a bit; HL kept
+    push hl
+    inc hl
+    inc hl
+    inc hl
+    ld a, [hl]
+    rla                     ;// carry: bit 31
+    pop hl
+    push hl
+    rl [hl]
+    inc hl
+    rl [hl]
+    inc hl
+    rl [hl]
+    inc hl
+    rl [hl]
+    pop hl
+    ret
+.ror1:                      ;// [HL] rotated right a bit; HL kept
+    ld a, [hl]
+    rra                     ;// carry: bit 0
+    push hl
+    inc hl
+    inc hl
+    inc hl
+    rr [hl]
+    dec hl
+    rr [hl]
+    dec hl
+    rr [hl]
+    dec hl
+    rr [hl]
+    pop hl
+    ret
+  __endasm;
+}
+#else
 static GitU32 Rol(GitU32 x, unsigned char n) { return (x << n) | (x >> (32 - n)); }
 static void Sha1Block(GitSha1* s) {
   GitU32 a = s->h[0], b = s->h[1], c = s->h[2], d = s->h[3], e = s->h[4], f, k, t;
@@ -22,11 +299,13 @@ static void Sha1Block(GitSha1* s) {
   }
   s->h[0] += a; s->h[1] += b; s->h[2] += c; s->h[3] += d; s->h[4] += e;
 }
-// One byte into the block, big-endian words; a full block runs.
+#endif
+// One byte into the block; a full block runs. The words are big-endian values kept little-endian
+// (SDCC's and the PC's GitU32), so a word's first byte is its last in memory: byte n goes to n ^ 3.
 static void Sha1Put(GitSha1* s, unsigned char byte) {
-  GitU32* w = &s->w[s->used >> 2];
-  *w = (s->used & 3 ? *w << 8 : 0) | byte;
-  if (++s->used == 64) { Sha1Block(s); s->used = 0; }
+  ((unsigned char*)s->w)[s->used ^ 3] = byte;
+  s->used++;
+  if (s->used == 64) { Sha1Block(s); s->used = 0; }
 }
 void GitSha1Start(GitSha1* s) {
   s->h[0] = 0x67452301UL; s->h[1] = 0xEFCDAB89UL; s->h[2] = 0x98BADCFEUL;
@@ -35,8 +314,15 @@ void GitSha1Start(GitSha1* s) {
   s->used = 0;
 }
 void GitSha1Add(GitSha1* s, const unsigned char* data, unsigned int n) {
+  unsigned char* w = (unsigned char*)s->w;
+  unsigned char used = s->used;
   s->bytes += n;
-  while (n--) Sha1Put(s, *data++);
+  while (n--) {
+    w[used ^ 3] = *data++;
+    used++;
+    if (used == 64) { Sha1Block(s); used = 0; }
+  }
+  s->used = used;
 }
 void GitSha1End(GitSha1* s, unsigned char* id) {
   GitU32 bits = s->bytes << 3;
@@ -72,20 +358,21 @@ unsigned char GitUnhex(unsigned char* id, const char* text) {
 
 // zlib (RFC 1950) around stored deflate blocks (RFC 1951 3.2.4): every block starts on a byte,
 // so each header is whole bytes.
-#define ADLER_MOD 65521U
 void GitZlibStart(GitU32* adler, unsigned char* out) {
   *adler = 1;
   out[0] = 0x78; // deflate, 32 KiB window
   out[1] = 0x01; // no dictionary, the fastest level; 0x7801 is a multiple of 31
 }
-void GitStoredBlock(GitU32* adler, const unsigned char* data, unsigned int n, unsigned char* out) {
-  unsigned int a = (unsigned int)(*adler & 0xFFFF), b = (unsigned int)(*adler >> 16);
+void GitStoredHeader(unsigned char* out, unsigned int n) {
   out[0] = 0; // not the final block, stored
   out[1] = (unsigned char)n; out[2] = (unsigned char)(n >> 8);
   out[3] = (unsigned char)~n; out[4] = (unsigned char)(~n >> 8);
+}
+void GitAdler(GitU32* adler, const unsigned char* data, unsigned int n) {
+  GitU16 a = (GitU16)(*adler & 0xFFFF), b = (GitU16)(*adler >> 16);
   while (n--) {
-    if ((a += *data++) >= ADLER_MOD) a -= ADLER_MOD;
-    if ((b += a) >= ADLER_MOD) b -= ADLER_MOD;
+    GitAdlerStep(a, b, *data);
+    ++data;
   }
   *adler = (GitU32)b << 16 | a;
 }

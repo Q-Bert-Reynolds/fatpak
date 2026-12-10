@@ -4,12 +4,22 @@
 #ifndef FATPAK_GIT_CORE_H
 #define FATPAK_GIT_CORE_H
 
+// The device's widths on the host too: a 16-bit sum wraps the same in the native tests.
 #ifdef __SDCC
 typedef unsigned long GitU32;
+typedef unsigned int GitU16;
 #else
 #include <stdint.h>
 typedef uint32_t GitU32;
+typedef uint16_t GitU16;
 #endif
+// Adler-32's step, in 16 bits: a + byte and b + a can both pass 65535 (the true sums are under
+// 2 * 65521, so taking 65521 off the wrapped value is right either way). byte is read twice.
+#define GIT_ADLER_MOD 65521U
+#define GitAdlerStep(a, b, byte) do { \
+  a += (byte); if (a < (byte) || a >= GIT_ADLER_MOD) a -= GIT_ADLER_MOD; \
+  b += a; if (b < a || b >= GIT_ADLER_MOD) b -= GIT_ADLER_MOD; \
+} while (0)
 
 #define GIT_ID_SIZE 20 // a SHA-1 object ID's bytes
 #define GIT_HEX_SIZE 40 // and its hex digits
@@ -29,13 +39,15 @@ void GitHex(char* text, const unsigned char* id);
 unsigned char GitUnhex(unsigned char* id, const char* text);
 
 // A loose object is zlib: a 2-byte header, deflate blocks, the Adler-32 of the inflated bytes.
-// The writer only stores: each block is a 5-byte header (GitStoredBlock) and its bytes as they are,
-// up to 65535; GitZlibEnd closes the stream with an empty final block and the checksum.
+// The writer only stores: each block is a 5-byte header (GitStoredHeader) and its bytes as they are,
+// up to 65535, which go through GitAdler; GitZlibEnd closes the stream with an empty final block
+// and the checksum.
 #define GIT_ZLIB_HEADER 2
 #define GIT_STORED_HEADER 5
 #define GIT_ZLIB_END 9 // the empty final block, then the checksum
 void GitZlibStart(GitU32* adler, unsigned char* out);
-void GitStoredBlock(GitU32* adler, const unsigned char* data, unsigned int n, unsigned char* out);
+void GitStoredHeader(unsigned char* out, unsigned int n);
+void GitAdler(GitU32* adler, const unsigned char* data, unsigned int n);
 void GitZlibEnd(GitU32 adler, unsigned char* out);
 
 // "blob 12\0": an object's header, with its 0; returns its length (the hashed bytes start with it).

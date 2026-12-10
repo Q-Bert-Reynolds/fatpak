@@ -1,6 +1,8 @@
-// GIT.MOD's commands (modules/git/git.c) on a real folder standing in for the card, checked
-// with desktop Git: git init, then git config's get, set (new key, new section, replacing,
-// quoting) and -l, in configs desktop Git wrote. Needs git; run by tests/run_git.sh.
+// GIT.MOD's commands (modules/git/*.c, all pages in one program) on a real folder standing in for
+// the card, checked with desktop Git: git init; git config's get, set (new key, new section,
+// replacing, quoting) and -l in configs desktop Git wrote; hash-object with and without -w; and
+// cat-file on desktop Git's compressed objects and the module's own, by abbreviated IDs. Typed
+// lines keep the terminal's 40-character limit. Needs git; run by tests/run_git.sh.
 #define _DEFAULT_SOURCE
 #include <assert.h>
 #include <errno.h>
@@ -9,12 +11,20 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <dirent.h>
+#include <ctype.h>
 #include "../modules/git/git.c"
+#include "../modules/git/git_core.c"
+#include "../modules/git/git_write.c"
+#include "../modules/git/git_inflate.c"
+#undef STOP_INPUT
+#include "../modules/git/git_object.c"
 
 static char root[] = "/tmp/fatpak-git-XXXXXX";
-static unsigned char memory[3][512];
+static unsigned char memory[3][512], window[64][512];
 unsigned char* psram_window;
 void psram_select(unsigned int block) {
+  if (block >= GIT_WINDOW_BLOCK && block < GIT_WINDOW_BLOCK + 64) { psram_window = window[block - GIT_WINDOW_BLOCK]; return; }
   assert(block >= TERMINAL_BLOCK && block < TERMINAL_BLOCK + 3);
   psram_window = memory[block - TERMINAL_BLOCK];
 }
@@ -36,6 +46,10 @@ unsigned char ModStream(unsigned char op, void* request) {
     if (op == STREAM_READ_OPEN && !stat(name, &st) && S_ISDIR(st.st_mode)) return 4;
     if (!(f = fopen(name, op == STREAM_READ_OPEN ? "rb" : "wb"))) return Errno();
     memcpy(s->handle, &f, sizeof(f));
+    if (op == STREAM_READ_OPEN) { // FIL's size (StreamSize)
+      stat(name, &st);
+      for (int i = 0; i < 4; ++i) s->handle[STREAM_SIZE_AT + i] = (unsigned char)(st.st_size >> (8 * i));
+    }
     return 0;
   case STREAM_READ: s->done = (unsigned int)fread((void*)s->data, 1, s->count, f); return 0;
   case STREAM_WRITE: s->done = (unsigned int)fwrite(s->data, 1, s->count, f); return 0;
@@ -50,6 +64,20 @@ unsigned char ModStream(unsigned char op, void* request) {
   }
   assert(0);
   return 1;
+}
+
+static DIR* listing;
+unsigned char ModDirectory(unsigned char mode, const char* path, void* entry) {
+  char name[PATH_SIZE + 64];
+  struct dirent* d;
+  FileEntry* e = entry;
+  if (mode == FS_DIR_OPEN) { Real(name, path); return !(listing = opendir(name)); }
+  if (mode == FS_DIR_CLOSE) { closedir(listing); return 0; }
+  assert(mode == FS_DIR_NEXT);
+  do d = readdir(listing); while (d && d->d_name[0] == '.' && (!d->d_name[1] || (d->d_name[1] == '.' && !d->d_name[2])));
+  strcpy(e->name, d ? d->d_name : "");
+  e->dir = d && d->d_type == DT_DIR;
+  return 0;
 }
 
 // One git line typed at cwd: its status; its rows joined into out.
@@ -195,6 +223,95 @@ static void TestConfig(void) {
   assert(!result[0]);
 }
 
+// hash-object: IDs desktop Git agrees with; -w objects it reads (stored blocks, one past 65535
+// bytes) and fsck accepts. cat-file: objects desktop Git compressed, and the module's own.
+static void TestObjects(void) {
+  char result[4096], expected[4096], command[512], id[64];
+  Shell("cd '%s/repo' && printf 'one\\ntwo\\r\\nthree' > text.txt && : > empty.txt && "
+    "head -c 70000 /dev/urandom > big.bin && mkdir -p d && printf x > d/x.txt", 0, 0);
+  const char* files[] = {"text.txt", "empty.txt", "big.bin", "d/x.txt"};
+  for (unsigned i = 0; i < 4; ++i) {
+    snprintf(command, sizeof(command), "git -C '%%s/repo' hash-object '%s'", files[i]);
+    Shell(command, 0, expected);
+    snprintf(command, sizeof(command), "git hash-object %s", files[i]);
+    { unsigned char r = Git("/repo", command); if (r || strcmp(Joined(), expected)) fprintf(stderr, "%s: %u [%s] [%s]\n", files[i], r, out, expected); assert(!r && !strcmp(Joined(), expected)); }
+    snprintf(command, sizeof(command), "git hash-object -w %s", files[i]);
+    assert(Git("/repo", command) == COMMAND_SUCCESS && !strcmp(Joined(), expected));
+    assert(Git("/repo/d", i == 3 ? "git hash-object -w x.txt" : "git hash-object -w ../d/x.txt") == COMMAND_SUCCESS); // again: kept
+    snprintf(command, sizeof(command), "cd '%%s/repo' && git cat-file -p %s | cmp - '%s' && echo same", expected, files[i]);
+    Shell(command, 0, result);
+    assert(!strcmp(result, "same"));
+  }
+  Shell("cd '%s/repo' && ls .git/objects | grep -c tmp_obj || true", 0, result);
+  assert(!strcmp(result, "0"));
+  Shell("cd '%s/repo' && git fsck --strict >/dev/null 2>&1 && echo ok", 0, result);
+  assert(!strcmp(result, "ok"));
+  // Outside a repository: hashing works, writing doesn't.
+  assert(Git("/plain", "git hash-object file") == COMMAND_SUCCESS);
+  Shell("git hash-object '%s/plain/file'", 0, expected);
+  assert(!strcmp(Joined(), expected));
+  assert(Git("/plain", "git hash-object -w file") == COMMAND_FAILURE && Starts(out, S_GIT_NOT_REPOSITORY));
+  assert(Git("/repo", "git hash-object nothing") == COMMAND_FAILURE && Starts(out, S_TERMINAL_FILE_ERROR));
+  assert(Git("/repo", "git hash-object") == COMMAND_USAGE && Starts(out, S_GIT_USAGE));
+
+  // cat-file on desktop Git's own (compressed) objects: a blob, a tree, a commit.
+  Shell("cd '%s/repo' && git add text.txt big.bin d/x.txt && GIT_AUTHOR_DATE='2026-01-02T03:04:05Z' "
+    "GIT_COMMITTER_DATE='2026-01-02T03:04:05Z' git -c user.name=T -c user.email=t@x commit -qm 'first line' && "
+    "git hash-object -w --stdin </dev/null >/dev/null && git rev-parse HEAD", 0, id);
+  snprintf(command, sizeof(command), "git cat-file -t %.7s", id);
+  assert(Git("/repo", command) == COMMAND_SUCCESS && !strcmp(out, "commit"));
+  snprintf(command, sizeof(command), "git cat-file -s %.7s", id);
+  Shell("cd '%s/repo' && git cat-file -s HEAD", 0, expected);
+  assert(Git("/repo", command) == COMMAND_SUCCESS && !strcmp(Joined(), expected));
+  snprintf(command, sizeof(command), "git cat-file -p %.9s", id);
+  Shell("cd '%s/repo' && git cat-file -p HEAD | tr -d '\\n'", 0, expected);
+  assert(Git("/repo", command) == COMMAND_SUCCESS && !strcmp(Joined(), expected));
+  Shell("cd '%s/repo' && git rev-parse HEAD^{tree}", 0, id);
+  snprintf(command, sizeof(command), "git cat-file -p %.9s", id);
+  Shell("cd '%s/repo' && git cat-file -p HEAD^{tree} | tr '\\t' ' ' | tr -d '\\n'", 0, expected);
+  assert(Git("/repo", command) == COMMAND_SUCCESS && !strcmp(Joined(), expected));
+  snprintf(command, sizeof(command), "git cat-file -t %.7s", id);
+  assert(Git("/repo", command) == COMMAND_SUCCESS && !strcmp(out, "tree"));
+  Shell("cd '%s/repo' && git rev-parse HEAD:text.txt", 0, id);
+  snprintf(command, sizeof(command), "git cat-file -p %.9s", id);
+  assert(Git("/repo", command) == COMMAND_SUCCESS && !strcmp(out, "one|two|three"));
+  Shell("cd '%s/repo' && git rev-parse HEAD:big.bin", 0, id);
+  snprintf(command, sizeof(command), "git cat-file -s %.7s", id);
+  assert(Git("/repo", command) == COMMAND_SUCCESS && !strcmp(out, "70000"));
+  snprintf(command, sizeof(command), "git cat-file -e %.4s", id);
+  assert(Git("/repo", command) == COMMAND_SUCCESS && !out[0]);
+  // Desktop Git's compressed copy of big.bin (gc repacks loose; this one re-zlibs it at level 9).
+  Shell("cd '%s/repo' && git -c core.compression=9 -c core.looseCompression=9 hash-object -w big.bin >/dev/null", 0, 0);
+  assert(Git("/repo", command) == COMMAND_SUCCESS);
+  // Missing, malformed and damaged objects.
+  assert(Git("/repo", "git cat-file -e 0123456789") == COMMAND_FAILURE && !out[0]);
+  assert(Git("/repo", "git cat-file -t 0123456789abc") == COMMAND_FAILURE && Starts(out, S_GIT_BAD_OBJECT));
+  assert(Git("/repo", "git cat-file -t 012") == COMMAND_FAILURE && Starts(out, S_GIT_BAD_OBJECT));
+  assert(Git("/repo", "git cat-file -t 01g34") == COMMAND_FAILURE && Starts(out, S_GIT_BAD_OBJECT));
+  // A full ID still works (in a script's line it would fit), any case; a shared prefix is ambiguous.
+  Shell("cd '%s/repo' && git rev-parse HEAD", 0, id);
+  strcpy(state.cwd, "/repo");
+  assert(FindObject(id) == 1 && !strcmp(git_hex, id));
+  for (char* p = id; *p; ++p) *p = (char)toupper(*p);
+  assert(FindObject(id) == 1);
+  snprintf(command, sizeof(command), "cd '%%s/repo/.git/objects/%.2s' && cp %s %.6sffffffffffffffffffffffffffffffff", id + 0, id + 2, id + 2);
+  for (char* p = command; *p; ++p) if (*p >= 'A' && *p <= 'F') *p = (char)tolower(*p);
+  Shell(command, 0, 0);
+  for (char* p = id; *p; ++p) *p = (char)tolower(*p);
+  snprintf(command, sizeof(command), "git cat-file -t %.8s", id);
+  assert(Git("/repo", command) == COMMAND_FAILURE && Starts(out, S_GIT_AMBIGUOUS));
+  snprintf(command, sizeof(command), "git cat-file -t %.10s", id);
+  assert(Git("/repo", command) == COMMAND_SUCCESS && !strcmp(out, "commit"));
+  snprintf(command, sizeof(command), "rm '%%s/repo/.git/objects/%.2s/%.6sffffffffffffffffffffffffffffffff'", id, id + 2);
+  Shell(command, 0, 0);
+  assert(Git("/repo", "git cat-file -x 01234") == COMMAND_USAGE && Starts(out, S_GIT_USAGE));
+  Shell("cd '%s/repo' && git rev-parse HEAD:d/x.txt", 0, id);
+  snprintf(command, sizeof(command), "cd '%%s/repo/.git/objects/%.2s' && chmod u+w %s && printf 'x' | dd of=%s bs=1 seek=12 conv=notrunc 2>/dev/null", id, id + 2, id + 2);
+  Shell(command, 0, 0);
+  snprintf(command, sizeof(command), "git cat-file -p %.9s", id);
+  assert(Git("/repo", command) == COMMAND_FAILURE && Starts(out, S_GIT_OBJECT_BAD));
+}
+
 int main(void) {
   BrowseContext context = {0};
   FileEntry entry;
@@ -204,7 +321,8 @@ int main(void) {
   c->entry = &entry;
   TestInit();
   TestConfig();
+  TestObjects();
   Shell("rm -rf '%s'", 0, 0);
-  printf("Git module: init and config against desktop Git passed\n");
+  printf("Git module: init, config, hash-object and cat-file against desktop Git passed\n");
   return 0;
 }

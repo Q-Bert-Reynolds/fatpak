@@ -40,6 +40,7 @@
 #define THEME_LIST_MAX     31
 #define THEME_JSON_BLOCK   0x3A81u//a theme file's text, THEME.MOD's to parse or to save (src/ui/theme.c)
 #define THEME_JSON_BLOCKS  8
+#define GIT_WINDOW_BLOCK   0x3A90u//GIT.MOD: inflate's last 32 KiB of output (64 blocks, to $3AD0), only while it runs
 //the language: the UI's strings and help (scripts/strings.py), from EDITOR.DAT's tail or /GBCSYS/LANG/xx.DAT,
 //in PSRAM between the snapshot staging and MODULE_STAGE5
 #define LANG_BLOCK         0x3CA4u

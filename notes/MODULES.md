@@ -41,7 +41,7 @@ ASM's three-page version work on hardware; HELP, THEME, ASM's four-page version
 | `TERMEDIT.MOD` | 26 | 26 | Host-dispatched command/path completion, shared-prefix expansion and paged candidates; checked forty-byte input replacement with filename escaping | 6,484 B + 835 B BSS |
 | `TERMCMD.MOD` | 27 | 26 | Host-dispatched bounded parser, `ls` options, strict paths, builtins and checked `mkdir/rmdir`, single-file `cp/rm/touch` and file/directory `mv` requests; host writes between invocations, then returns errors for reporting | 6,724 B + 685 B BSS |
 | `TERMTOOL.MOD` | 28 | 26 | Host-dispatched adapters for `edit/open/run/stat/find/grep`: validate paths, seed existing search fields, and return before the host enters an editor/viewer/application/info/search; persists and recalls bounded command history on its second page; prepares versioned `build` requests and reports host results and consumes bounded stdout/stderr chunks; its third page handles file sinks, append and replacement/rollback transactions; fourth page prepares and resumes standalone ASM/LINK commands | wide, 4 pages: 7,010 + 3,851 + 7,268 + 7,156 B, 2,974 B BSS |
-| `GIT.MOD` | 29 | 26 | The terminal's `git` command (notes/GIT.md): `init` and `config` so far, on its own `ModStream` handles with the mkdir/unlink/rename operations; Git's formats (`git_core.c`) on its second page | wide, 2 pages: 5,629 + 4,794 B, 1,867 B BSS |
+| `GIT.MOD` | 29 | 26 | The terminal's `git` command (notes/GIT.md): `init`, `config`, `hash-object`, `cat-file`, on its own `ModStream` handles with the mkdir/unlink/rename operations; Git's formats, SHA-1 (SM83) and the object writer on page 2; loose-object reading and the inflater on page 3 | wide, 3 pages: 7,354 + 4,278 + 4,274 B, 2,824 B BSS |
 
 ## Rules
 

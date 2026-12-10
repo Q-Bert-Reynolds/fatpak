@@ -53,6 +53,7 @@ DEF THEME_LIST_BLOCK   EQU $3A80;the themes in /GBCSYS/THEMES for THEME.MOD: the
 DEF THEME_LIST_MAX     EQU 31
 DEF THEME_JSON_BLOCK   EQU $3A81;a theme file's text, THEME.MOD's to parse or to save (src/ui/theme.c)
 DEF THEME_JSON_BLOCKS  EQU 8
+DEF GIT_WINDOW_BLOCK   EQU $3A90;GIT.MOD: inflate's last 32 KiB of output (64 blocks, to $3AD0), only while it runs
 ;the language: the UI's strings and help (scripts/strings.py), from EDITOR.DAT's tail or /GBCSYS/LANG/xx.DAT,
 ;in PSRAM between the snapshot staging and MODULE_STAGE5
 DEF LANG_BLOCK         EQU $3CA4

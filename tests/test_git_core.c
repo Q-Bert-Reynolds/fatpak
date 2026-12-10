@@ -48,7 +48,8 @@ static void Write(char* hex, unsigned char type, const unsigned char* data, unsi
   do {
     part = n - at > 512 ? 512 : n - at;
     memcpy(chunk + length, data + at, part);
-    GitStoredBlock(&adler, chunk, length + part, block);
+    GitStoredHeader(block, length + part);
+    GitAdler(&adler, chunk, length + part);
     fwrite(block, 1, sizeof(block), f);
     fwrite(chunk, 1, length + part, f);
     at += part;

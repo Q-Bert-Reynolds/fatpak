@@ -17,6 +17,14 @@
 #define STREAM_UNLINK 9 // a file or an empty folder
 #define STREAM_RENAME 10 // data to the name whose address is in handle (StreamRenameTo); refused if that exists
 #define StreamRenameTo(s, name) (*(const char**)(s)->handle = (name))
+// An open file's size: FatFs's FIL keeps it at offset 10 (obj.objsize; src/modules/stream.c checks).
+#define STREAM_SIZE_AT 10
+#ifdef HOST_TEST // little-endian bytes, at any alignment
+#define StreamSize(s) ((unsigned long)(s)->handle[10] | (unsigned long)(s)->handle[11] << 8 | \
+  (unsigned long)(s)->handle[12] << 16 | (unsigned long)(s)->handle[13] << 24)
+#else
+#define StreamSize(s) (*(unsigned long*)((s)->handle + STREAM_SIZE_AT))
+#endif
 typedef struct {
   unsigned char handle[64];
   const char* data;

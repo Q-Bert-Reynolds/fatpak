@@ -11,6 +11,17 @@
 #define GIT_INFLATE_CHECK 2 // the Adler-32 differs
 // The caller's own reasons to stop are 3 and up (the input ended, the output is too long, ...).
 
+// Its tables (1 KB): the caller defines git_inflate_tables, so GIT.MOD can share the memory with
+// its other commands' buffers.
+#define GIT_LITERALS 288 // literal/length codes (286 used, the fixed table has 288)
+#define GIT_DISTANCES 30
+typedef struct {
+  unsigned int literal_count[16], literal_symbol[GIT_LITERALS]; // how many patterns each length has,
+  unsigned int distance_count[16], distance_symbol[GIT_DISTANCES]; // its symbols in pattern order
+  unsigned char lengths[GIT_LITERALS + GIT_DISTANCES];
+} GitInflateTables;
+extern GitInflateTables git_inflate_tables;
+
 // Set by the caller's functions to stop: GitInflate returns it at its next check.
 extern unsigned char git_inflate_error;
 // Provided by the caller:
