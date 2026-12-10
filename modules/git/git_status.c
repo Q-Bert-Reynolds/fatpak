@@ -5,7 +5,9 @@
 // HEAD's tree is flattened first: its trees inflated into the arena below GIT_LIST_AT, walked
 // depth first, its files listed from GIT_LIST_AT (length, mode, ID, path), which is the index's
 // order. Then one pass merges that list, the index and the walk of the working tree. A file whose
-// size and time match its entry is unchanged; one whose time alone differs is hashed.
+// size and time match its entry is unchanged; one whose time alone differs is hashed. Ignored
+// files (git_ignore.c) that aren't tracked don't show, and ignored folders aren't entered unless
+// a tracked path is in them.
 #include "git_module.h"
 
 #define entry git_work.entry
@@ -69,7 +71,7 @@ static unsigned int Flatten(void) {
       if (LoadTree(depth, tree_end[depth - 1])) return S_GIT_OBJECT_BAD;
       continue;
     }
-    if (list_end + 3 + GIT_ID_SIZE + n > GIT_ARENA_END) return S_GIT_TOO_MANY;
+    if (list_end + 3 + GIT_ID_SIZE + n > GIT_LIST_END) return S_GIT_TOO_MANY;
     ArenaPut(list_end++, n);
     ArenaPut(list_end++, (unsigned char)(mode >> 8));
     ArenaPut(list_end++, (unsigned char)mode);
@@ -89,17 +91,6 @@ static unsigned char HeadNext(void) {
   return 1;
 }
 
-// A tracked path against the walk's item (a folder as name/): -1 the path first, 0 the same,
-// 1 the item first, 2 the path is in the item's folder.
-static signed char Against(const char* t) {
-  const char* d = GitWalkPath();
-  unsigned char x, y;
-  for (; *t && *t == *d; ++t, ++d);
-  x = *t;
-  y = *d ? *d : walk.dir ? '/' : 0;
-  if (x == y) return x ? 2 : 0;
-  return x < y ? -1 : 1;
-}
 static signed char Compare(const char* a, const char* b) {
   for (; *a && *a == *b; ++a, ++b);
   return (unsigned char)*a < (unsigned char)*b ? -1 : *a != *b;
@@ -113,7 +104,7 @@ static unsigned char SameId(const unsigned char* a, const unsigned char* b) {
 static void Line(char x, char y, const char* p, unsigned char folder) {
   char* d = git_text;
   unsigned char n = GitLength(p);
-  if (x == '?' && kept_end + 2 + n <= GIT_ARENA_END) {
+  if (x == '?' && kept_end + 2 + n <= GIT_LIST_END) {
     ArenaPut(kept_end++, n + folder);
     while (*p) ArenaPut(kept_end++, *p++);
     if (folder) ArenaPut(kept_end++, '/');
@@ -128,9 +119,8 @@ static void Line(char x, char y, const char* p, unsigned char folder) {
   GitPrint(git_text);
 }
 
-// A folder no tracked path is in: "?? folder/" if any file is somewhere in it, or it's another
-// repository. The walk goes on
-// after it. 1, or why the walk stopped.
+// A folder no tracked path is in: "?? folder/" if any file that isn't ignored is somewhere in
+// it, or it's another repository. The walk goes on after it. 1, or why the walk stopped.
 static unsigned char Untracked(void) {
   unsigned char depth = walk.depth, result;
   GitPaste(git_lock, GitWalkPath());
@@ -138,12 +128,13 @@ static unsigned char Untracked(void) {
   if (walk.nested) goto found; // another repository: Git lists it as a folder
   for (;;) {
     if ((result = GitWalkNext()) != 1 || walk.depth <= depth) return result;
+    if (walk.ignored) continue;
     if (!walk.dir) break;
     if ((result = GitWalkDescend())) return result;
   }
 found:
   Line('?', '?', git_lock, 1);
-  walk.depth = depth;
+  GitWalkUp(depth);
   return GitWalkNext();
 }
 
@@ -191,14 +182,14 @@ void GitStatusCommand(void) {
     t = 0;
     if (e == 1) t = entry.path;
     if (h == 1 && (!t || Compare(head.path, t) < 0)) t = head.path;
-    order = w != 1 ? -1 : t ? Against(t) : 1;
+    order = w != 1 ? -1 : t ? GitAgainst(t) : 1;
     if (w == 1 && walk.dir) {
       if (order == 2) { w = GitWalkDescend(); if (!w) w = GitWalkNext(); continue; }
-      if (order > 0) { w = Untracked(); continue; }
+      if (order > 0) { w = walk.ignored ? GitWalkNext() : Untracked(); continue; }
     }
     in_w = order == 0;
     if (order > 0) { // a file the index doesn't have
-      Line('?', '?', GitWalkPath(), 0);
+      if (!walk.ignored) Line('?', '?', GitWalkPath(), 0);
       w = GitWalkNext();
       continue;
     }
@@ -215,7 +206,7 @@ void GitStatusCommand(void) {
       }
     }
     if (x != ' ' || y != ' ') Line(x, y, t, 0);
-    if (!in_e && in_w) Line('?', '?', t, 0);
+    if (!in_e && in_w && !walk.ignored) Line('?', '?', t, 0);
     if (in_w) w = GitWalkNext();
     if (in_h) h = HeadNext();
     if (in_e) e = GitIndexNext();

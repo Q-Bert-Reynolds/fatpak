@@ -428,3 +428,4 @@ GIT_NOTHING,row,git commit with the same tree as HEAD's or an empty index,Nothin
 GIT_EMPTY_MESSAGE,row,git commit -m with a blank message,Empty commit message,Mensaje de commit vacío
 GIT_ROOT_COMMIT,row,"git commit's line, the first commit (after the branch)", (root-commit), (commit raíz)
 GIT_DETACHED,row,"git commit's line, HEAD detached (in place of the branch)",detached HEAD,HEAD separado
+GIT_IGNORED,row,git add naming a path a .gitignore pattern ignores (without -f),Path is ignored (add -f adds it),La ruta se ignora (add -f la añade)

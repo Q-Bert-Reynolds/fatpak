@@ -52,6 +52,9 @@ void GitWriteData(const unsigned char* data, unsigned int n);
 unsigned char GitWriteEnd(void);
 // objects/xx/yyyy... for git_hex, into git_other.
 char* GitObjectName(void);
+#define GIT_IGNORE_LINE 96 // longer lines of a .gitignore are skipped
+void GitIgnoreLoad(const char* file, unsigned char base); // a .gitignore's patterns; base: its folder's path length from the repository (with its /)
+unsigned char GitIgnored(void); // the walk's item matches the patterns
 
 // Page 3: a loose object (git_other's file): inflated, its header taken. mode: what's wanted.
 #define GIT_OBJECT_TYPE 0 // the header only
@@ -74,6 +77,8 @@ void GitCatFile(void);
 #define GIT_ARENA_BLOCKS 112
 #define GIT_ARENA_END 0xE000U
 #define GIT_LIST_AT 0x8000U
+#define GIT_IGNORE_AT 0xC000U // the walk's ignore patterns, to GIT_ARENA_END
+#define GIT_LIST_END GIT_IGNORE_AT
 
 // Page 4: the index (.git/index, version 2, streamed), the folder walk, and the commands.
 // One command runs at a time, so these share the inflater's tables (GitWork) after the writer's
@@ -97,10 +102,11 @@ typedef struct {
   GitU32 count;
 } GitIndexOut;
 #define GIT_WALK_DEPTH 12
-typedef struct { unsigned int cur, top; unsigned char n; } GitWalkFrame; // next record, free record, path length
+typedef struct { unsigned int cur, top, pats; unsigned char n, ignored; } GitWalkFrame; // next record, free record, the ignore patterns' end before the folder's .gitignore, path length, the folder is ignored
 typedef struct {
   GitWalkFrame frame[GIT_WALK_DEPTH];
-  unsigned char depth, root, dir, nested; // root: where the repository's paths start in path; nested: the last folder listed has a .git
+  unsigned char depth, root, dir, nested, ignored; // root: where the repository's paths start in path; nested: the last folder listed has a .git; ignored: the item (or a folder it's in)
+  unsigned int pats; // the ignore patterns' end (git_ignore.c)
   GitU32 size;
   unsigned int date, time; // FAT's
   char path[PATH_SIZE + FS_NAME_SIZE]; // the item, absolute
@@ -132,6 +138,8 @@ unsigned char GitWalkStart(const char* folder, const char* only);
 unsigned char GitWalkNext(void); // 1: git_work.walk has an item; 0: no more; or why not
 unsigned char GitWalkDescend(void);
 #define GitWalkPath() (git_work.walker.path + git_work.walker.root) // the item, from the repository
+void GitWalkUp(unsigned char depth); // back out to depth's folder (its next item comes next)
+signed char GitAgainst(const char* t); // a path against the walk's item (a folder as name/): -1 the path first, 0 the same, 1 the item first, 2 the path is in the item's folder
 GitU32 GitFatTime(unsigned int date, unsigned int time); // FAT's local time as Unix seconds (no zone)
 unsigned char GitStatChanged(void);
 void GitStatSet(unsigned char* stat, unsigned char keep); // an entry's times and size from the walk's item (mode 100644 unless keep) // the walk's item and the index entry: 0 same size and time, 1 the size differs, 2 the time

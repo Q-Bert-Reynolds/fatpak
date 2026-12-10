@@ -16,6 +16,7 @@
 #include "../modules/git/git.c"
 #include "../modules/git/git_core.c"
 #include "../modules/git/git_write.c"
+#include "../modules/git/git_ignore.c"
 #include "../modules/git/git_inflate.c"
 #undef STOP_INPUT
 #include "../modules/git/git_object.c"
@@ -459,6 +460,51 @@ static void TestCommits(void) {
   assert(Git("/work", "git add a.txt") == COMMAND_FAILURE && Starts(out, S_GIT_INDEX_BAD));
 }
 
+// .gitignore and info/exclude: status hides what desktop Git hides, add leaves it out unless it's
+// tracked or forced.
+static void TestIgnore(void) {
+  char result[4096];
+  Shell("cd '%s' && mkdir -p ign/build ign/docs/a/b ign/deep/logs ign/sub ign/only ign/keep", 0, 0);
+  assert(Git("/ign", "git init") == COMMAND_SUCCESS);
+  WriteFile("/ign/.gitignore", "*.o\n# a comment\n\nbuild/\n!keep.o\n/top.txt\ndocs/**/*.tmp\nlogs\n\\#hash\n[Tt]emp?.c\nkeep/*\n!keep/in.txt\n");
+  WriteFile("/ign/.git/info/exclude", "excluded.txt\r\n");
+  WriteFile("/ign/sub/.gitignore", "!x.o\nlocal.txt  \n");
+  const char* files[] = {"a.c", "x.o", "Y.O", "keep.o", "top.txt", "sub/top.txt", "sub/x.o", "sub/local.txt", "local.txt",
+    "build/out.bin", "build/keep.o", "docs/a/b/c.tmp", "docs/d.tmp", "docs/readme", "logs", "deep/logs/x", "#hash",
+    "Temp1.c", "temp22.c", "only/z.o", "excluded.txt", "keep/in.txt", "keep/out.txt"};
+  for (unsigned i = 0; i < sizeof(files) / sizeof(files[0]); ++i) {
+    char name[64];
+    snprintf(name, sizeof(name), "/ign/%s", files[i]);
+    WriteFile(name, files[i]);
+  }
+  SameStatus("/ign", "/ign");
+  assert(!strstr(out, "x.o") && !strstr(out, "build") && !strstr(out, "only") && strstr(out, "?? keep.o"));
+  SameStatus("/ign/sub", "/ign");
+  // add: what isn't ignored; desktop Git then sees nothing untracked and nothing ignored tracked.
+  assert(Git("/ign", "git add --all") == COMMAND_SUCCESS);
+  Shell("cd '%s/ign' && git status --porcelain --untracked-files=all | grep -v '^A  ' ; git ls-files -ci --exclude-standard", 0, result);
+  if (result[0]) fprintf(stderr, "after add --all:\n%s\n", result);
+  assert(!result[0]);
+  Shell("cd '%s/ign' && git ls-files | wc -l", 0, result);
+  assert(!strcmp(result, "10"));
+  SameStatus("/ign", "/ign");
+  // Naming an ignored path refuses it; -f adds it, and tracked it's like any file.
+  assert(Git("/ign", "git add x.o") == COMMAND_FAILURE && Starts(out, S_GIT_IGNORED));
+  assert(Git("/ign", "git add build") == COMMAND_FAILURE && Starts(out, S_GIT_IGNORED));
+  assert(Git("/ign", "git add build/out.bin") == COMMAND_FAILURE && Starts(out, S_GIT_IGNORED));
+  assert(Git("/ign", "git add -f x.o build/out.bin") == COMMAND_SUCCESS);
+  SameStatus("/ign", "/ign");
+  assert(strstr(out, "A  x.o") && strstr(out, "A  build/out.bin"));
+  WriteFile("/ign/build/out.bin", "changed, longer\n");
+  SameStatus("/ign", "/ign");
+  assert(strstr(out, "AM build/out.bin"));
+  assert(Git("/ign", "git add --all") == COMMAND_SUCCESS);
+  SameStatus("/ign", "/ign");
+  assert(strstr(out, "A  build/out.bin") && !strstr(out, "build/keep.o"));
+  Shell("cd '%s/ign' && git diff --cached --quiet build/out.bin; git diff --quiet build/out.bin && echo same", 0, result);
+  assert(!strcmp(result, "same"));
+}
+
 int main(void) {
   BrowseContext context = {0};
   FileEntry entry;
@@ -470,7 +516,8 @@ int main(void) {
   TestConfig();
   TestObjects();
   TestCommits();
+  TestIgnore();
   Shell("rm -rf '%s'", 0, 0);
-  printf("Git module: init, config, hash-object, cat-file, add, status, ls-files and commit against desktop Git passed\n");
+  printf("Git module: init, config, hash-object, cat-file, add, status, ls-files, commit and .gitignore against desktop Git passed\n");
   return 0;
 }

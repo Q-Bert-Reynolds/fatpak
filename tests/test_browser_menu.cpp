@@ -737,7 +737,8 @@ static void TerminalGit(const char* image,const char* symbols,const char* data,b
     std::string dr="GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git -C '"+card+"/dr' ";
     std::string blob=capture(dr+"rev-parse HEAD:t.txt"),commit=capture(dr+"rev-parse HEAD");
     // A working tree for add, status and commit.
-    shell("cd '"+card+"' && mkdir -p w/src/lib && seq 1 30 > w/a.txt && seq 100 300 > w/src/main.asm && echo 'DEF X EQU 1' > w/src/lib/x.inc");
+    shell("cd '"+card+"' && mkdir -p w/src/lib && seq 1 30 > w/a.txt && seq 100 300 > w/src/main.asm && echo 'DEF X EQU 1' > w/src/lib/x.inc && "
+        "printf '*.o\\nbuild/\\n' > w/.gitignore && echo obj > w/x.o && mkdir w/build && echo bin > w/build/y.bin");
     shell("mkfs.vfat -F 32 -s 1 -C '"+img+"' 131072 >/dev/null && mcopy -s -i '"+img+"' '"+card+"'/* ::/");
     setenv("GEARBOY_SD_IMAGE",img.c_str(),1);
     {
@@ -765,6 +766,12 @@ static void TerminalGit(const char* image,const char* symbols,const char* data,b
             for(unsigned n=0,still=0;n<200000 && still<240;++n){Frames(core,1);running+=byte("_module_id")==29;still=n>400 && byte("_module_id")==24 && byte("_module_busy")?still+1:0;}
             last_frames=running;
             if(byte("_module_id")!=24){fprintf(stderr,"git command %s module %u\n",t.c_str(),byte("_module_id"));
+                {unsigned sp=memory->Read(syms.at("crash_sp"))|memory->Read(syms.at("crash_sp")+1)<<8;
+                 fprintf(stderr,"fail %02x %02x sp %04x stack:",memory->Read(syms.at("_module_fail")),memory->Read(syms.at("_module_fail")+1),sp);
+                 for(unsigned i=0;i<24;i+=2)fprintf(stderr," %04x",memory->Read(sp+i)|memory->Read(sp+i+1)<<8);fprintf(stderr,"\n");}
+                auto cpu=core.GetProcessor()->GetState();std::vector<u16> frame(160*144);
+                for(unsigned k=0;k<40;++k){for(unsigned j=0;j<997;++j){unsigned ticks=0;core.RunCycle(frame.data(),ticks);}
+                    fprintf(stderr,"pc %04x rom %u page %u sp %04x\n",cpu->PC->GetValue(),memory->GetCurrentRule()->GetCurrentRomBank1Index(),memory->Read(0xBD08),cpu->SP->GetValue());}
                 for(unsigned r=0;r<20;++r)fprintf(stderr,"%u|%s\n",r,row(r).c_str());}
             Check(byte("_module_id")==24,"git command returns to terminal");
         };
@@ -825,14 +832,15 @@ static void TerminalGit(const char* image,const char* symbols,const char* data,b
         command("cd /repo");command("clear");command("git hash-object -w /t.txt");
         Check(joined().find(blob)!=std::string::npos,"hash-object -w writes a new object");
         fprintf(stderr,"%s git timing: inflate 3893 B in %u frames, hash 3893 B in %u frames, hash and write in %u frames\n",color?"CGB":"DMG",inflate,hash_only,hash);
-        // add, status, commit in a tree the card already had; a change; a second commit.
+        // add (lowercase keys only: --all), status, commit in a tree the card already had; a change; a second commit.
         command("cd /w");command("git init");
         command("git config user.name ada");command("git config user.email ada@example.com");
         command("clear");command("git status");unsigned status_new=last_frames;
-        Check(has("## No commits yet on master") && has("?? a.txt") && has("?? src/"),"status before anything is added");
-        command("clear");command("git add -A");unsigned add=last_frames;Check(!has("Can't write .git/index"),"add -A");
+        Check(has("## No commits yet on master") && has("?? a.txt") && has("?? src/") && has("?? .gitignore") && !has("?? x.o") && !has("?? build/"),"status before anything is added");
+        command("clear");command("git add --all");unsigned add=last_frames;Check(!has("Can't write .git/index") && !has("Path matches no files"),"add --all");
         command("clear");command("git status");unsigned status_added=last_frames;
-        Check(has("## No commits yet on master") && has("A  a.txt") && has("A  src/lib/x.inc") && has("A  src/main.asm"),"status after add -A");
+        Check(has("## No commits yet on master") && has("A  a.txt") && has("A  src/lib/x.inc") && has("A  src/main.asm") && has("A  .gitignore") && screen().find("x.o")==std::string::npos,"status after add --all");
+        command("clear");command("git add x.o");Check(screen().find("Path is ignored")!=std::string::npos,"add refuses an ignored file");
         command("clear");command("git commit -m first");unsigned commit=last_frames;
         Check(screen().find("[master (root-commit) ")!=std::string::npos && screen().find("] first")!=std::string::npos,"commit reports the root commit");
         command("clear");command("git status");unsigned status_clean=last_frames;Check(has("## master") && !has("A  a.txt"),"status after the commit: clean");
@@ -863,6 +871,7 @@ static void TerminalGit(const char* image,const char* symbols,const char* data,b
     shell(w+"fsck --strict >/dev/null 2>&1");
     Check(capture(w+"log --format='%s %an <%ae>' | tr '\\n' ' '")=="second ada <ada@example.com> first ada <ada@example.com> ","desktop Git reads the device's commits");
     Check(capture(w+"status --porcelain")=="","desktop Git finds the tree clean");
+    Check(capture(w+"ls-files | tr '\\n' ' '")==".gitignore a.txt src/lib/x.inc src/main.asm ","the ignored files stayed out");
     Check(capture(w+"show HEAD:a.txt | tail -1")=="more","the second commit has the change");
     Check(capture(w+"reflog --format=%gs | tr '\\n' ' '")=="commit: second commit (initial): first ","the logs");
     shell("GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git -C '"+out+"/dr' fsck --strict >/dev/null 2>&1");

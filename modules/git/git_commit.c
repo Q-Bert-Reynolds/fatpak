@@ -61,13 +61,15 @@ static unsigned char WriteTree(void) {
   return GitWriteEnd();
 }
 // Close the deepest folder: its tree, then its entry in its parent's.
+// (An index, not a pointer: SDCC 4.x made "work.dir + work.n[work.depth] - 1" a pointer with its
+// high byte zero, and the 0 went into ROM0's FarCall.)
 static unsigned char CloseFolder(void) {
-  char* slash = work.dir + work.n[work.depth] - 1;
+  unsigned char slash = work.n[work.depth] - 1;
   if (WriteTree()) return 1;
   --work.depth;
-  *slash = 0;
+  work.dir[slash] = 0;
   StackEntry(GIT_MODE_TREE, work.dir + work.n[work.depth], git_id);
-  *slash = '/';
+  work.dir[slash] = '/';
   return 0;
 }
 static unsigned char ModeOf(const unsigned char* stat) {

@@ -10,7 +10,7 @@ decisions made along the way.
 | --- | --- |
 | Formats core (`modules/git/git_core.c`) | SHA-1, loose-object zlib writer (stored blocks), blob/tree/commit encoding, Unix time. Checked against desktop Git by `bash tests/run_git_core.sh` |
 | Inflater (`modules/git/git_inflate.c`) | Reads any zlib stream desktop Git writes. Checked by `bash tests/run_git_inflate.sh` |
-| `GIT.MOD` and the `git` command (`modules/git/git.c`) | `git init`, `git config` (get, set, `-l`), `git hash-object [-w]`, `git cat-file -t/-s/-e/-p` with abbreviated IDs. Checked against desktop Git by `bash tests/run_git.sh` and, on the device, `FATPAK_ONLY=terminal_git bash tests/run_browser_menu.sh` |
+| `GIT.MOD` and the `git` command (`modules/git/git.c`) | `git init`, `git config` (get, set, `-l`), `git hash-object [-w]`, `git cat-file -t/-s/-e/-p` with abbreviated IDs, `git add`, `git status`, `git commit -m`, `git ls-files`, `.gitignore` and `info/exclude`. Checked against desktop Git by `bash tests/run_git.sh` and, on the device, `FATPAK_ONLY=terminal_git bash tests/run_browser_menu.sh` |
 
 ## Formats core
 
@@ -88,15 +88,25 @@ VBlank or keys). Its pages (`git_module.h` declares what they share):
 
 | Page | Sources | Holds |
 | --- | --- | --- |
-| 1 | `git.c` | the commands, the console, `config` (7,354 of 7,424 bytes: new commands go on 2 and 3) |
-| 2 | `git_core.c`, `git_write.c` | SHA-1 (its block in SM83 assembly), the formats, making objects |
-| 3 | `git_object.c`, `git_inflate.c` | reading loose objects: the inflater and its byte callbacks on one page |
+| 1 | `git.c` | the console, `init`, `config`, finding the repository (5,836 of 7,424 bytes) |
+| 2 | `git_core.c`, `git_write.c` | SHA-1 (its block in SM83 assembly), the formats, making objects, `.gitignore` patterns and matching (6,439) |
+| 3 | `git_object.c`, `git_inflate.c`, `git_cat.c` | reading loose objects: the inflater and its byte callbacks on one page; `cat-file` (5,298) |
+| 4 | `git_index.c`, `git_add.c` | the index, the walk of the working tree, `add`, `ls-files`, `hash-object`, the dispatch past page 1 (7,207: nearly full) |
+| 5 | `git_refs.c`, `git_status.c`, `git_commit.c` | refs and reflogs, `status`, `commit` (6,856) |
 
-A function on one page can't read another page's literals or code, only BSS (WRAMX, shared).
-BSS is 2,824 of 3,072 bytes: the inflater's 1 KB of tables (`git_inflate_tables`) also hold
-`config`'s and the object writer's buffers, since one command runs at a time. Inflate's 32 KiB
-window is in PSRAM at `GIT_WINDOW_BLOCK` ($3A90, 64 blocks, free between the theme's text and
-the SGB file blocks).
+A function on one page can't read another page's literals or code, only BSS (WRAMX, shared):
+strings passed across pages must be in WRAM (page 5 has its own `GitPaste` for its literals).
+The native test includes every source in one translation unit, so static names must differ
+across files and file-local macros are `#undef`'d at the end.
+BSS is 3,016 of 3,072 bytes: the inflater's 1 KB of tables (`git_inflate_tables`) also hold
+`config`'s and the object writer's buffers, the index's reader and writer, the walk and
+`commit`'s folders (`GitWork`), since one command runs at a time.
+
+PSRAM: 112 blocks (56 KiB) at `GIT_WINDOW_BLOCK` ($3A90, up to the SGB file blocks at $3B00),
+addressed by a 16-bit offset. Below 32 KiB: inflate's window, the walk's folder records (256 of
+128 bytes) and the trees `status` and `commit` read. From `GIT_LIST_AT` ($8000) to
+`GIT_LIST_END` ($C000): `status`'s list of HEAD's files, then its untracked lines. From
+`GIT_IGNORE_AT` ($C000) to `GIT_ARENA_END` ($E000): the ignore patterns.
 
 Card access is `ModStream`: two streams of its own in module BSS (one reading, one writing),
 plus three operations added for Git: `STREAM_MKDIR`, `STREAM_UNLINK` and `STREAM_RENAME` (the
@@ -130,15 +140,67 @@ game registry, `fs_GameFinish`, `fs_Session`) took their room on 13.
   `objects/xx` for the one name that starts so (none: not valid; more: ambiguous). Damaged
   objects (zlib, the checksum, the header, a size that differs) are reported, not printed.
 
+- **`git add [-f] <path>... | --all`** merges the index with a walk of the path (a file, a folder,
+  or the whole tree): entries outside it are copied, a file whose size and time match its entry
+  keeps it, a changed or new one is hashed and written as a blob, an entry whose file is gone is
+  dropped. Ignored files are left out unless they're tracked or `-f` (`--force`) is given;
+  naming an ignored path is an error (`Path is ignored (add -f adds it)`). `-A` can't be typed
+  (no uppercase keys), so the test uses `--all`.
+- **`git status [-s|-sb]`** prints Git's short form with the branch line (`## master`, `## No
+  commits yet on master`, `## HEAD (no branch)`): `XY path`, untracked files last as `?? path`,
+  and a folder holding no tracked file as `?? folder/`. HEAD's tree is flattened into PSRAM, then
+  one pass merges it, the index and the walk. A file whose size differs is `M`; one whose time
+  alone differs is hashed.
+- **`git commit -m <message>`** builds the trees from the index in one pass (a folder sorts as
+  `name/`), writes the commit with `user.name`/`user.email` from the repository's config and the
+  RTC's time, moves the branch (or a detached HEAD) through a `.lock` and appends to
+  `logs/HEAD` and `logs/refs/heads/<branch>`. It refuses an empty message, a missing identity
+  and an unchanged tree (`nothing to commit`). It prints `[master (root-commit) 1a2b3c4] message`.
+- **`git ls-files`** prints the index's paths.
+
+Limits and choices:
+
+- **The index** is version 2 (version 3 is read when no entry uses its extended flags). Merge
+  stages and extended flags are refused. Optional extensions (`TREE`, `UNTR`, ...) are skipped
+  and dropped when the index is rewritten; desktop Git rebuilds them.
+- **The index's checksum is 20 zero bytes.** Hashing the whole index again after every `add`
+  would cost seconds. Git 2.40 and later accept zeros as "not computed" (the `index.skipHash`
+  setting writes them too), and the test's desktop Git reads these indexes. Older Git reports a
+  bad index checksum. Computing a real checksum can be added later as an option, for example
+  when `index.skipHash` is false in the config.
+- **Times**: FAT's date and time go into the index as Unix seconds with no time zone, and
+  commits use `+0000`. The RTC's year is 2000 plus its two digits.
+- **The walk** skips the top `.git`. A folder holding its own `.git` is another repository: it
+  lists as empty, so `status` shows it as `?? folder/` and `add` doesn't go in. Names compare
+  case-insensitively (FAT).
+- **Ignoring** (`git_ignore.c`, page 2): `.git/info/exclude` and every `.gitignore` from the
+  repository's top down to the folder being walked. Patterns follow gitignore(5): `#` comments,
+  `!` to negate, a trailing `/` for folders only, a leading or middle `/` to tie the pattern to
+  its folder (otherwise it matches a name at any depth), `*`, `?`, `[...]` (with `!`/`^` and
+  ranges), `**` as a whole segment, `\` escapes, trailing spaces trimmed unless escaped. Case is
+  ignored (FAT). The last matching pattern wins, and a deeper `.gitignore` beats a shallower one.
+  As in Git, nothing inside an ignored folder can be re-included. Untracked ignored files don't
+  show in `status`, and ignored folders are only entered when a tracked path is in them.
+  Patterns live in PSRAM as a stack ($C000-$E000, 8 KiB) that the walk pops as it leaves a
+  folder. Lines longer than 96 characters are skipped. There's no `core.excludesFile`
+  (there's no global config).
+- Up to 12 folders deep, and 256 names in the folders open at once (a folder plus its parents' lists); paths up to 127 characters.
+
 ### Speed on the device
 
 `FATPAK_ONLY=terminal_git` prints timings for a 3,893-byte file (frames, DMG / CGB):
 
 | | DMG | CGB |
 | --- | --- | --- |
-| `cat-file -s`: inflate desktop Git's blob | 206 | 101 |
-| `hash-object`: hash only | 655 | 320 |
-| `hash-object -w`: hash and write | 861 | 422 |
+| `cat-file -s`: inflate desktop Git's blob | 320 | 156 |
+| `hash-object`: hash only | 770 | 376 |
+| `hash-object -w`: hash and write | 978 | 478 |
+| `status`: 4 untracked files / 4 added / clean after a commit | 351 / 361 / 416 | 171 / 176 / 203 |
+| `add --all` (4 files, 2 ignored) | 709 | 347 |
+| `commit` (4 files, 3 trees) | 673 | 328 |
+
+Every command got about 110 DMG frames slower when GIT.MOD went from 3 pages to 5: that is
+loading the module.
 
 With `GIT_PROFILE=1` the test steps the CPU through one `hash-object` and lists cycles by
 function (GBCOS.sym, and GIT.MOD's own symbols for the pages it borrows). The C SHA-1 took
@@ -152,14 +214,21 @@ block (`w[used ^ 3]`, no 32-bit shifts) brought it to 655. Now:
 - Loading GIT.MOD is about 20% (`mem_Copy`, `ModuleCompare`, `ModuleSum`, the card's reads):
   some 130 DMG frames before any command runs. Every wide module pays it.
 
-A device bug the native tests couldn't see: Adler-32's sums are 16 bits on SDCC, and `a + byte`
+A device bug from `commit`: SDCC compiled `char* slash = work.dir + work.n[work.depth] - 1`
+with the pointer's high byte zero, so `*slash = 0` wrote into ROM0 (the cart's PSRAM, which is
+writable) and broke `FarCall`; the next far call returned to the wrong address. `CloseFolder`
+uses an index instead. To find such writes, watch the ROM byte in the Gearboy test loop.
+
+Another device bug the native tests couldn't see: Adler-32's sums are 16 bits on SDCC, and `a + byte`
 and `b + a` can pass 65,535 (the host's 32-bit `unsigned int` never wraps). Desktop Git refused
 the first objects written on the device. `GitAdlerStep` handles the wrap, and `GitU16` makes
 the native tests wrap the same way.
 
 ## Next
 
-- `add`, `status` and `commit`: the index (`.git/index`), trees from it, commit objects, refs.
+- A real index checksum as an option (see above).
+- `status` refreshing the index's stat data, as Git does, so a file whose time alone changed
+  isn't hashed again on every `status`.
 - Typed lines longer than 40 characters (`FIELD_MAX`): commit messages and full IDs need them.
 - The faster `Sha1Block`, then the wide modules' load time.
 
@@ -167,7 +236,11 @@ the native tests wrap the same way.
 uses real files and FatFs's error codes) and reads the results with desktop Git: `status`,
 `rev-parse`, `config --get`/`--get-all`/`-l` and `fsck --strict`, including configs desktop
 Git wrote (comments, subsections, booleans, no final newline).
+`TestIgnore` compares `status` with desktop Git's over a tree of tricky patterns (negation, anchors,
+`**`, classes, a deeper `.gitignore` re-including, `info/exclude`, case), then checks that
+`add --all` leaves desktop Git nothing untracked and nothing ignored tracked, and that `-f`
+adds an ignored file, which is then tracked like any other.
 On the device, `FATPAK_ONLY=terminal_git bash tests/run_browser_menu.sh` types `git init`,
-`git config`, `hash-object` and `cat-file` (on objects desktop Git compressed) into the terminal on a real FAT32 image (`mkfs.vfat` and mtools; Gearboy's
-folder mirror doesn't rename or delete), then copies the repository out and checks it with
-desktop Git.
+`git config`, `hash-object`, `cat-file` (on objects desktop Git compressed), `status` (with a `.gitignore`), `add --all`, `add` of an ignored file, two commits and `ls-files` into the terminal on a real FAT32 image (`mkfs.vfat` and mtools; Gearboy's
+folder mirror doesn't rename or delete), then copies the repositories out and checks them with
+desktop Git (`fsck`, `log`, a clean `status`, `show`, the reflog).

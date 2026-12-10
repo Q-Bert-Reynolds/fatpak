@@ -4,8 +4,8 @@
 // PutStr(dest, id) and Str(id) (src/strings.asm), ModString in modules; S_PART(id, n) is the
 // text after its nth {}, up to the next
 #define S_PART(id, n) ((id) | ((n) << 12))
-#define STR_COUNT 429
-#define STR_HASH 0xAC12u
+#define STR_COUNT 430
+#define STR_HASH 0x1D29u
 #define LANGUAGES 2
 #define LANG_CODES "ENES" // 2 characters each: /GBCSYS/LANG/<code>.DAT
 #define S_MENU_FILE 0 // FILE
@@ -437,4 +437,5 @@
 #define S_GIT_EMPTY_MESSAGE 426 // Empty commit message
 #define S_GIT_ROOT_COMMIT 427 //  (root-commit)
 #define S_GIT_DETACHED 428 // detached HEAD
+#define S_GIT_IGNORED 429 // Path is ignored (add -f adds it)
 #endif

@@ -7,7 +7,8 @@
 //
 // The walk lists a folder into the arena as 128-byte records (name, folder, size, FAT date and
 // time, next) linked in Git's order as they arrive (a folder sorts as name/), so a depth-first walk
-// meets paths in the index's order. A folder's records go after its parent's; 256 fit.
+// meets paths in the index's order. A folder's records go after its parent's; 256 fit. Each item
+// is checked against the ignore patterns (git_ignore.c) as it comes.
 #include "git_module.h"
 
 #define in git_work.in
@@ -130,7 +131,17 @@ static unsigned char SameName(const char* a, const char* b) { // any case: FAT's
   return !*a && !*b;
 }
 
-// The folder in walk.path, listed into records from first; frame depth gets them. In the
+// folder/.gitignore's patterns, for the folder in walk.path, n long.
+static void LoadIgnore(unsigned char n) {
+  unsigned char i;
+  if (n > GIT_NAME_SIZE - 12) return;
+  for (i = 0; i < n; ++i) git_other[i] = walk.path[i];
+  GitCopy(git_other + n, "/.gitignore");
+  GitIgnoreLoad(git_other, n + 1 - walk.root);
+}
+
+// The folder in walk.path, listed into records from first; frame depth gets them (its .gitignore
+// first, unless the folder is ignored: nothing in it can be un-ignored). In the
 // repository's top folder .git is skipped; any nested folder with a .git is another repository,
 // left out (empty). only: that name alone.
 static unsigned char List(unsigned int first, const char* only) {
@@ -139,6 +150,8 @@ static unsigned char List(unsigned int first, const char* only) {
   unsigned int i = first, p, previous, head = END;
   unsigned char* r;
   unsigned char top = GitLength(walk.path) + 1 == walk.root, nested = 0;
+  f->pats = walk.pats;
+  if (!f->ignored) LoadIgnore(GitLength(walk.path));
   if (ModDirectory(FS_DIR_OPEN, walk.path, 0)) return GIT_WALK_ERROR;
   while (!ModDirectory(FS_DIR_NEXT, 0, e) && e->name[0]) {
     if (e->name[0] == '.' && (e->name[1] == 'g' || e->name[1] == 'G') && SameName(e->name, ".git")) {
@@ -172,10 +185,28 @@ static unsigned char List(unsigned int first, const char* only) {
   return 0;
 }
 
+// info/exclude, then the .gitignore of each folder above the walk's, each checked in turn.
 unsigned char GitWalkStart(const char* folder, const char* only) {
+  unsigned char n, i, j;
+  char c;
   walk.depth = 0;
   GitCopy(walk.path, folder);
   if (only) walk.path[only - folder - 1] = 0; // only is folder's last name
+  walk.pats = GIT_IGNORE_AT;
+  walk.ignored = 0;
+  GitCopy(GitCopy(git_other, git_dir), "/info/exclude");
+  GitIgnoreLoad(git_other, 0);
+  n = GitLength(walk.path);
+  for (i = walk.root - 1; i < n && !walk.ignored; i = j) {
+    LoadIgnore(i);
+    for (j = i + 1; walk.path[j] && walk.path[j] != '/'; ++j);
+    c = walk.path[j];
+    walk.path[j] = 0;
+    walk.dir = 1;
+    walk.ignored = GitIgnored();
+    walk.path[j] = c;
+  }
+  walk.frame[0].ignored = walk.ignored;
   return List(0, only);
 }
 
@@ -189,6 +220,7 @@ unsigned char GitWalkNext(void) {
     walk.path[f->n] = 0;
     if (f->cur != END) break;
     if (!walk.depth) return 0;
+    walk.pats = f->pats;
     --walk.depth;
   }
   r = Record(f->cur);
@@ -202,6 +234,7 @@ unsigned char GitWalkNext(void) {
   walk.size = *(GitU32*)(r + R_SIZE);
   walk.date = Get16(r + R_DATE);
   walk.time = Get16(r + R_TIME);
+  walk.ignored = f->ignored || (walk.pats != GIT_IGNORE_AT && GitIgnored());
   return 1;
 }
 
@@ -209,7 +242,24 @@ unsigned char GitWalkDescend(void) {
   unsigned int top = walk.frame[walk.depth].top;
   if (walk.depth == GIT_WALK_DEPTH - 1) return GIT_WALK_FULL;
   ++walk.depth;
+  walk.frame[walk.depth].ignored = walk.ignored;
   return List(top, 0);
+}
+
+void GitWalkUp(unsigned char depth) {
+  if (walk.depth <= depth) return;
+  walk.pats = walk.frame[depth + 1].pats;
+  walk.depth = depth;
+}
+
+signed char GitAgainst(const char* t) {
+  const char* d = GitWalkPath();
+  unsigned char x, y;
+  for (; *t && *t == *d; ++t, ++d);
+  x = *t;
+  y = *d ? *d : walk.dir ? '/' : 0;
+  if (x == y) return x ? 2 : 0;
+  return x < y ? -1 : 1;
 }
 
 // FAT's date (years from 1980, month, day) and time (hours, minutes, seconds / 2).

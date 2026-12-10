@@ -6,6 +6,8 @@
 // gets an entry; an entry whose file is gone is dropped. The new index goes to index.lock, its
 // entry count filled in with a seek at the end, and its checksum is zeros: Git 2.40 and later
 // skip checking it (index.skipHash), and hashing the whole index here would cost seconds.
+// Ignored files (git_ignore.c) are left out unless they're tracked or -f is given; naming one
+// is an error, as in Git.
 #include "git_module.h"
 
 #define in git_work.in
@@ -98,13 +100,20 @@ static unsigned char InScope(const char* p) {
 // The repository's paths start after git_dir less "/.git" and a slash.
 static unsigned char Top(void) { return GitLength(git_dir) - 4; }
 
-// The next file of the walk, going into every folder. 1, 0 the end, or why not.
+// The next file of the walk, going into every folder but ignored ones (those come back: a
+// tracked path may be in one). 1, 0 the end, or why not.
+static unsigned char force, refused;
 static unsigned char NextFile(void) {
   unsigned char result;
   for (;;) {
-    if ((result = GitWalkNext()) != 1 || !walk.dir) return result;
+    if ((result = GitWalkNext()) != 1 || !walk.dir || (walk.ignored && !force)) return result;
     if ((result = GitWalkDescend())) return result;
   }
+}
+// The walk's item is the path given.
+static unsigned char Named(void) {
+  const char* p = GitWalkPath();
+  return GitLength(p) == GitLength(scope) && InScope(p);
 }
 
 // git add <path>...: each path a pass over the index.
@@ -114,8 +123,7 @@ static unsigned int AddPath(const char* typed) {
   unsigned char top = Top(), e, w, matched = 0, i;
   unsigned int result;
   signed char order;
-  const char* a;
-  const char* b;
+  refused = 0;
   if (GitEqual(typed, "-A") || GitEqual(typed, "--all")) { // the whole tree: git_dir less ".git"
     git_dir[top] = 0;
     p = GitResolve(git_dir);
@@ -138,10 +146,14 @@ static unsigned int AddPath(const char* typed) {
   if (w == 0) w = NextFile();
   e = GitIndexNext();
   while ((e == 1 || w == 1) && !git_io_error) {
-    order = e != 1 ? 1 : w != 1 ? -1 : 0;
-    if (!order) {
-      for (a = entry.path, b = GitWalkPath(); *a && *a == *b; ++a, ++b);
-      order = (unsigned char)*a < (unsigned char)*b ? -1 : *a != *b;
+    order = e != 1 ? 1 : w != 1 ? -1 : GitAgainst(entry.path);
+    if (order > 0 && (walk.dir || (walk.ignored && !force))) { // an ignored item no entry is (or, a folder, is in)
+      if (order == 2) { if (!(w = GitWalkDescend())) w = NextFile(); }
+      else {
+        if (Named()) refused = 1;
+        w = NextFile();
+      }
+      continue;
     }
     if (order < 0) { // in the index alone: gone from the folder, or not under the path
       if (InScope(entry.path) && entry.stat[GIT_STAT_MODE + 2] != 0xE0) matched = 1; // dropped (a submodule's stays)
@@ -161,7 +173,7 @@ static unsigned int AddPath(const char* typed) {
     w = NextFile();
   }
   result = e > 1 ? S_GIT_INDEX_BAD : w == GIT_WALK_FULL ? S_GIT_TOO_MANY : w > 1 ? S_TERMINAL_READ_ERROR : git_io_error ? S_GIT_INDEX_WRITE : 0;
-  if (!result && !matched) result = S_GIT_NO_MATCH;
+  if (!result && !matched) result = refused ? S_GIT_IGNORED : S_GIT_NO_MATCH;
   if (result) goto failed;
   GitIndexClose();
   return IndexEnd() ? S_GIT_INDEX_WRITE : 0;
@@ -174,11 +186,13 @@ failed:
 }
 
 static void Add(void) {
-  unsigned char i;
+  unsigned char i = 2;
   unsigned int result;
-  if (git_args < 3) { GitSay(S_GIT_USAGE); return; }
+  force = 0;
+  if (git_args > i && (GitEqual(git_arg[i], "-f") || GitEqual(git_arg[i], "--force"))) { force = 1; ++i; }
+  if (git_args <= i) { GitSay(S_GIT_USAGE); return; }
   if (!GitRepository()) { GitFail(S_GIT_NOT_REPOSITORY); return; }
-  for (i = 2; i < git_args; ++i) {
+  for (; i < git_args; ++i) {
     if ((result = AddPath(git_arg[i]))) { GitFail(result); return; }
   }
   GitStatus(COMMAND_SUCCESS);
