@@ -719,6 +719,71 @@ static void TerminalShell(const char* image,const char* symbols,const char* data
     fprintf(stderr,"%s terminal builtin redirection passed\n",color?"CGB":"DMG");
 }
 
+// GIT.MOD on a real FAT32 image (GEARBOY_SD_IMAGE: the folder mirror doesn't rename or
+// delete): git init, git config set and get, then desktop Git reads the repository back.
+static void TerminalGit(const char* image,const char* symbols,const char* data,bool color) {
+    char folder[]="/tmp/fatpak-terminal-git-XXXXXX";Check(mkdtemp(folder),"git SD");
+    std::string root(folder),card=root+"/card",img=root+"/sd.img";
+    mkdir(card.c_str(),0700);mkdir((card+"/GBCSYS").c_str(),0700);InstallModules(card,data);
+    Write(card+"/GBCSYS/EDITOR.DAT",Read(data));
+    auto shell=[&](const std::string& command){Check(!system(command.c_str()),command.c_str());};
+    auto capture=[&](const std::string& command){std::string out;FILE* p=popen(command.c_str(),"r");Check(p,"popen");
+        char chunk[256];size_t n;while((n=fread(chunk,1,sizeof(chunk),p))>0)out.append(chunk,n);Check(!pclose(p),command.c_str());
+        while(!out.empty()&&out.back()=='\n')out.pop_back();return out;};
+    shell("mkfs.vfat -F 32 -s 1 -C '"+img+"' 131072 >/dev/null && mcopy -s -i '"+img+"' '"+card+"'/* ::/");
+    setenv("GEARBOY_SD_IMAGE",img.c_str(),1);
+    {
+        GearboyCore core;core.Init();core.SetPS2KeyboardEnabled(true);
+        Check(core.LoadROM(image,!color),"git ROM");auto memory=core.GetMemory();auto syms=Symbols(symbols);
+        auto byte=[&](const char* name){return memory->Read(syms.at(name));};
+        auto row=[&](unsigned n){std::string t;for(unsigned i=0;i<40;++i){unsigned ch=memory->Read(syms.at("tile_buffer")+n*40+i);if(!ch)break;t+=char(ch);}while(!t.empty()&&t.back()==' ')t.pop_back();return t;};
+        auto screen=[&](){std::string t;for(unsigned r=0;r<16;++r)t+=row(r);return t;};
+        auto has=[&](const std::string& t){for(unsigned r=0;r<16;++r)if(row(r)==t)return true;return false;};
+        auto key=[&](u8 code){core.QueuePS2KeyboardScanCode(code);Frames(core,4);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(code);Frames(core,50);};
+        auto shifted=[&](u8 code){core.QueuePS2KeyboardScanCode(0x12);Frames(core,4);key(code);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(0x12);Frames(core,4);};
+        auto command=[&](const std::string& t){
+            Check(t.size()<=40,"git command fits input");
+            const u8 scans[]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};
+            for(char ch:t) {
+                if(ch=='@')shifted(0x1E);
+                else key(ch==' '?0x29:ch=='/'?0x4A:ch=='.'?0x49:ch=='-'?0x4E:scans[ch-'a']);
+            }
+            key(0x5A);Frames(core,400);
+            for(unsigned n=0,still=0;n<20000 && still<240;++n){Frames(core,1);still=byte("_module_id")==24 && byte("_module_busy")?still+1:0;}
+            if(byte("_module_id")!=24){fprintf(stderr,"git command %s module %u\n",t.c_str(),byte("_module_id"));
+                for(unsigned r=0;r<20;++r)fprintf(stderr,"%u|%s\n",r,row(r).c_str());}
+            Check(byte("_module_id")==24,"git command returns to terminal");
+        };
+        Frames(core,600);
+        key(0x0D);for(unsigned wait=0;wait<2400 && !(byte("_module_id")==24 && byte("_module_busy") && row(0).find(">")==0);++wait)Frames(core,1);Frames(core,20);
+        Check(byte("_module_id")==24,"git terminal opens");
+        for(unsigned i=0;i<32;++i)memory->Write(syms.at("stack_top")+i,0xA5);
+        command("mkdir repo");command("cd repo");command("git init");
+        Check(screen().find("Initialized empty repository in /repo/.git/")!=std::string::npos,"git init reports its .git");
+        command("git init");Check(screen().find("Reinitialized repository in /repo/.git/")!=std::string::npos,"git init again keeps it");
+        command("mkdir sub");command("cd sub");
+        command("git config user.name ada");command("git config user.email ada@example.com");
+        command("git config user.name grace");
+        command("clear");command("git config user.name");Check(has("grace"),"git config prints a value");
+        command("clear");command("git config core.bare");Check(has("false"),"git init wrote the config");
+        command("clear");command("cd /");command("git config user.name");Check(has("Not a git repository"),"no repository above the root");
+        command("clear");command("git frob");Check(has("git: unknown command"),"unknown git commands");
+        for(unsigned i=0;i<32;++i)Check(memory->Read(syms.at("stack_top")+i)==0xA5,"git stays within the host stack");
+    }
+    unsetenv("GEARBOY_SD_IMAGE");
+    // The card on a desktop: Git takes the repository and its settings.
+    std::string out=root+"/out",git="GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git -C '"+out+"/repo' ";
+    mkdir(out.c_str(),0700);shell("mcopy -s -n -i '"+img+"' ::/repo '"+out+"/'");
+    Check(capture(git+"config --get-all user.name")=="grace","desktop Git reads user.name");
+    Check(capture(git+"config user.email")=="ada@example.com","desktop Git reads user.email");
+    Check(capture(git+"symbolic-ref HEAD")=="refs/heads/master","HEAD names master");
+    Check(capture(git+"config core.ignorecase")=="true","FAT's settings");
+    Check(capture("mdir -b -i '"+img+"' ::/repo/.git").find("config.lock")==std::string::npos,"the lock file was renamed");
+    shell(git+"fsck --strict >/dev/null 2>&1");
+    shell("rm -rf '"+root+"'");
+    fprintf(stderr,"%s terminal git passed\n",color?"CGB":"DMG");
+}
+
 static void TerminalTools(const char* image,const char* symbols,const char* data,bool color) {
     char folder[]="/tmp/fatpak-terminal-tools-XXXXXX";Check(mkdtemp(folder),"terminal tools SD");
     std::string root(folder);mkdir((root+"/GBCSYS").c_str(),0700);InstallModules(root,data);
@@ -2696,6 +2761,7 @@ int main(int argc,char** argv) {
         else if(!strcmp(only,"terminal_files")){TerminalFiles(argv[1],argv[2],argv[3],false);TerminalFiles(argv[1],argv[2],argv[3],true);}
         else if(!strcmp(only,"terminal_copy")){TerminalCopy(argv[1],argv[2],argv[3],false);TerminalCopy(argv[1],argv[2],argv[3],true);}
         else if(!strcmp(only,"terminal_shell")){TerminalShell(argv[1],argv[2],argv[3],false);TerminalShell(argv[1],argv[2],argv[3],true);}
+        else if(!strcmp(only,"terminal_git")){TerminalGit(argv[1],argv[2],argv[3],false);TerminalGit(argv[1],argv[2],argv[3],true);}
         else if(!strcmp(only,"terminal_read")){TerminalRead(argv[1],argv[2],argv[3],false);TerminalRead(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"terminal")){UI(argv[1],argv[2],argv[3],false);UI(argv[1],argv[2],argv[3],true);GameProperties(argv[1],argv[2],argv[3],false);GameProperties(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"csv")){CsvView(argv[1],argv[2],argv[3],false);CsvView(argv[1],argv[2],argv[3],true);}
@@ -2714,6 +2780,7 @@ int main(int argc,char** argv) {
     TerminalCopy(argv[1],argv[2],argv[3],false);TerminalCopy(argv[1],argv[2],argv[3],true);
     TerminalRead(argv[1],argv[2],argv[3],false);TerminalRead(argv[1],argv[2],argv[3],true);
     TerminalShell(argv[1],argv[2],argv[3],false);TerminalShell(argv[1],argv[2],argv[3],true);
+    TerminalGit(argv[1],argv[2],argv[3],false);TerminalGit(argv[1],argv[2],argv[3],true);
     Operations(argv[1],argv[2]);UI(argv[1],argv[2],argv[3],false);UI(argv[1],argv[2],argv[3],true);
     GameProperties(argv[1],argv[2],argv[3],false);GameProperties(argv[1],argv[2],argv[3],true);
     RenameEdges(argv[1],argv[2],argv[3],false);RenameEdges(argv[1],argv[2],argv[3],true);

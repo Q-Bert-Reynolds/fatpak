@@ -1086,8 +1086,8 @@ planning may require separate modules. One host dispatcher sequences them under
 the single `git` command. Persist command state in a versioned PSRAM record;
 no Git module calls another module or keeps pointers across invocations.
 
-Filesystem mutations are host-service requests between phases until resident
-streaming wrappers have been audited for the pages each module borrows. Reuse
+Filesystem mutations go through `ModStream` (mkdir, unlink and rename were added
+for Git and moved off the borrowed pages: see [GIT.md](GIT.md#the-git-command)). Reuse
 the command runtime's output/cancel/I/O protocol rather than creating a second
 Git-specific filesystem ABI. Long hashes, inflates and scans need progress and
 cooperative cancellation before any irreversible publication step.

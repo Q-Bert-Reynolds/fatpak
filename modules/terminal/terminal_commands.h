@@ -11,7 +11,7 @@ static const TerminalCommandEntry commands[] = {
   {"mv", TERMINAL_MOVE}, {"rm", TERMINAL_REMOVE}, {"touch", TERMINAL_TOUCH},
   {"edit", TERMINAL_EDIT}, {"open", TERMINAL_OPEN}, {"run", TERMINAL_RUN},
   {"find", TERMINAL_FIND}, {"grep", TERMINAL_GREP}, {"build", TERMINAL_BUILD}, {"asm", TERMINAL_BUILD}, {"cc", TERMINAL_BUILD},
-  {"source", COMMAND_SOURCE}, {"echo", COMMAND_ECHO}
+  {"source", COMMAND_SOURCE}, {"echo", COMMAND_ECHO}, {"git", COMMAND_GIT}
 };
 static unsigned char DirectoryWrite(const char* name) {
   return Equal(name, "mkdir") || Equal(name, "rmdir");

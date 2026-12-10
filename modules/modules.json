@@ -28,6 +28,7 @@
     {"name": "TERMREAD", "min_abi": 26, "id": 25, "sources": ["terminal/termread.c", "lib/text.c", "lib/digits.c"]},
     {"name": "TERMEDIT", "min_abi": 26, "id": 26, "sources": ["terminal/termedit.c"]},
     {"name": "TERMCMD", "allocs": 25000, "min_abi": 26, "id": 27, "sources": ["terminal/termcmd.c"]},
-    {"name": "TERMTOOL", "allocs": 25000, "min_abi": 26, "id": 28, "sources": ["terminal/termtool.c"], "sources2": ["terminal/termhistory.c"], "sources3": ["terminal/termredirect.c"], "sources4": ["terminal/termasm.c"], "sources5": ["terminal/termshell.c", "lib/text.c", "lib/digits.c"]}
+    {"name": "TERMTOOL", "allocs": 25000, "min_abi": 26, "id": 28, "sources": ["terminal/termtool.c"], "sources2": ["terminal/termhistory.c"], "sources3": ["terminal/termredirect.c"], "sources4": ["terminal/termasm.c"], "sources5": ["terminal/termshell.c", "lib/text.c", "lib/digits.c"]},
+    {"name": "GIT", "allocs": 25000, "min_abi": 26, "id": 29, "sources": ["git/git.c"], "sources2": ["git/git_core.c"]}
   ]
 }

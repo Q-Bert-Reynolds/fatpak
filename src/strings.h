@@ -4,8 +4,8 @@
 // PutStr(dest, id) and Str(id) (src/strings.asm), ModString in modules; S_PART(id, n) is the
 // text after its nth {}, up to the next
 #define S_PART(id, n) ((id) | ((n) << 12))
-#define STR_COUNT 400
-#define STR_HASH 0xC25Au
+#define STR_COUNT 410
+#define STR_HASH 0x9EC4u
 #define LANGUAGES 2
 #define LANG_CODES "ENES" // 2 characters each: /GBCSYS/LANG/<code>.DAT
 #define S_MENU_FILE 0 // FILE
@@ -408,4 +408,14 @@
 #define S_TERMINAL_CLIP_LONG 397 // Clipboard exceeds line limit
 #define S_TERMINAL_PASTE_LINE 398 // Paste requires one text line
 #define S_TERMINAL_CLIP_UNAVAILABLE 399 // Clipboard unavailable
+#define S_TERMINAL_GIT_PATH 400 // /GBCSYS/MODULES/GIT.MOD
+#define S_GIT_USAGE 401 // usage: git init [folder] | config
+#define S_GIT_UNKNOWN 402 // git: unknown command
+#define S_GIT_INITIALIZED 403 // Initialized empty repository in
+#define S_GIT_REINITIALIZED 404 // Reinitialized repository in
+#define S_GIT_INIT_FAILED 405 // git init: can't write the folder
+#define S_GIT_NOT_REPOSITORY 406 // Not a git repository
+#define S_GIT_KEY 407 // Key must be section.name
+#define S_GIT_CONFIG_READ 408 // Can't read .git/config
+#define S_GIT_CONFIG_WRITE 409 // Can't write .git/config
 #endif

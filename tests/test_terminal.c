@@ -200,6 +200,11 @@ int main(void) {
   // Versioned build adapter: guarded host context, parsed argument arena,
   // exact manifest validation, and completion without touching the document.
   copy_request.browser = c;
+  // git: any words (GIT.MOD splits the line), to the host when it can write.
+  c->terminal = TERMINAL_WRITES;
+  assert(Run("git config user.name 'A B' x y z") == TERMINAL_GIT && state.last_status == COMMAND_USAGE);
+  c->terminal = 0;
+  assert(!Run("git init") && state.last_status == COMMAND_UNAVAILABLE);
   c->terminal = TERMINAL_TOOLS_HOST;
   assert(!Run("build"));
   c->terminal |= TERMINAL_COMMANDS_HOST;

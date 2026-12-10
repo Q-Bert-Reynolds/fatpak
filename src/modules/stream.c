@@ -7,7 +7,8 @@ extern unsigned char buffer[512];
 static void StreamSeek(void* stream);
 
 // A: 0 read-open, 1 append-open, 2 replace-open, 3 read, 4 write,
-// 5 seek, 6 close. DE: opaque FIL[64], data*, count, done, position.
+// 5 seek, 6 close, 8 mkdir, 9 unlink, 10 rename (data to the name at the handle's start).
+// DE: opaque FIL[64], data*, count, done, position.
 unsigned char ModuleAPIStream(unsigned char op, void* stream) __naked {
   (void)op; (void)stream;
   __asm
@@ -43,6 +44,23 @@ unsigned char ModuleAPIStream(unsigned char op, void* stream) __naked {
     call _f_open
     ret
 .io:
+    cp a, 8
+    jr c, .handle
+    ld h, d
+    ld l, e
+    ld c, [hl]
+    inc hl
+    ld b, [hl]              ;// BC: the handle's first word, rename's new name
+    ld hl, 64
+    add hl, de
+    ld e, [hl]
+    inc hl
+    ld d, [hl]              ;// DE: data, the path
+    cp a, 9
+    jp C, _f_mkdir
+    jp Z, _f_unlink
+    jp _f_rename
+.handle:
     cp a, 6
     jp Z, _f_close
     cp a, 5

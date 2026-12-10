@@ -399,3 +399,13 @@ TERMINAL_CLOSE_LARGE,row,asm/cc need the PSRAM a large open document uses,Close 
 TERMINAL_CLIP_LONG,row,the text to cut/copy/paste is longer than the prompt's 40 characters,Clipboard exceeds line limit,El portapapeles supera la línea
 TERMINAL_PASTE_LINE,row,pasting at the prompt: the clipboard has a line break or control characters,Paste requires one text line,Solo se pega una línea de texto
 TERMINAL_CLIP_UNAVAILABLE,row,the clipboard couldn't be written,Clipboard unavailable,Portapapeles no disponible
+TERMINAL_GIT_PATH,row,Git command module,/GBCSYS/MODULES/GIT.MOD,/GBCSYS/MODULES/GIT.MOD
+GIT_USAGE,row,git without a known form,usage: git init [folder] | config,uso: git init [carpeta] | config
+GIT_UNKNOWN,row,git with a command GIT.MOD doesn't have,git: unknown command,git: orden desconocida
+GIT_INITIALIZED,row,git init made a repository; its .git folder follows,Initialized empty repository in ,Repositorio vacío creado en 
+GIT_REINITIALIZED,row,git init in an existing repository (HEAD and config kept); its .git follows,Reinitialized repository in ,Repositorio reiniciado en 
+GIT_INIT_FAILED,row,git init couldn't create a folder or file,git init: can't write the folder,git init: no se puede escribir
+GIT_NOT_REPOSITORY,row,no .git in this folder or above,Not a git repository,No es un repositorio git
+GIT_KEY,row,git config's key isn't section.name,Key must be section.name,La clave debe ser sección.nombre
+GIT_CONFIG_READ,row,reading .git/config failed,Can't read .git/config,No se puede leer .git/config
+GIT_CONFIG_WRITE,row,writing .git/config failed,Can't write .git/config,No se puede escribir .git/config

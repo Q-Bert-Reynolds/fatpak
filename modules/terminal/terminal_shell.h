@@ -37,6 +37,10 @@ static unsigned char Execute(void) {
   if (!*command) return 0;
   state.last_status = COMMAND_USAGE;
   action = Command(command);
+  if (action == COMMAND_GIT) {
+    if (!(c->terminal & TERMINAL_WRITES)) goto unavailable;
+    return TERMINAL_GIT;
+  }
   if (action == TERMINAL_BUILD || action == COMMAND_HELP || action >= COMMAND_ECHO) {
     if (c->terminal & TERMINAL_COMMANDS_HOST) return TERMINAL_BUILD;
     goto unavailable;

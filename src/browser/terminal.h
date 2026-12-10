@@ -38,6 +38,7 @@
 #define TERMINAL_BUILD_RESULT 28
 #define TERMINAL_COMMAND_OUTPUT 29
 #define TERMINAL_COMMAND_FILE 30 // host rename/unlink between output phases
+#define TERMINAL_GIT 31 // GIT.MOD, run like TERMREAD (notes/GIT.md)
 #define TERMINAL_NOT_DIRECTORY 0xFE
 #define TERMINAL_ALL 1
 #define TERMINAL_LONG 2

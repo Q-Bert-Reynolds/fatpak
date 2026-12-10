@@ -35,7 +35,7 @@ static unsigned char Parse(char** command, char** argument) {
   }
   *d = 0;
   if (quote) return 0;
-  if (Equal(*command, "echo")) return 1; // any words: TERMTOOL's shell page reads the line
+  if (Equal(*command, "echo") || Equal(*command, "git")) return 1; // any words: TERMTOOL's shell page or GIT.MOD reads the line
   if (word > 5) return 0;
   if (PathOptions(*command)) {
     i = 1; // cp [-r|-R] [--] source destination

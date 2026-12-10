@@ -467,6 +467,8 @@ unsigned char TerminalCommand(void* browser, unsigned char command) __naked {
     jr c, .tools
     cp a, TERMINAL_OPEN
     jr c, .reader
+    cp a, TERMINAL_GIT
+    jr z, .reader
 .tools:
     ld hl, sp+0
     ld d, h
@@ -535,21 +537,22 @@ unsigned char TerminalCommand(void* browser, unsigned char command) __naked {
     ld [_module_context + 1], a
     ld hl, sp+6
     ld a, [hl]
-    cp a, TERMINAL_COMPLETE
-    ld de, S_TERMINAL_READ_PATH
-    jr nz, .path
     ld de, S_TERMINAL_EDIT_PATH
+    ld b, MODULE_TERMEDIT
+    cp a, TERMINAL_COMPLETE
+    jr z, .path
+    ld de, S_TERMINAL_GIT_PATH
+    ld b, MODULE_GIT
+    cp a, TERMINAL_GIT
+    jr z, .path
+    ld de, S_TERMINAL_READ_PATH
+    ld b, MODULE_TERMREAD
 .path:
+    push bc
     call _Str
     ld d, b
     ld e, c
-    ld hl, sp+6
-    ld a, [hl]
-    cp a, TERMINAL_COMPLETE
-    ld a, MODULE_TERMREAD
-    jr nz, .module
-    ld a, MODULE_TERMEDIT
-.module:
+    pop af                  ;// A: the module (B)
     call _RunModule
     push af
     ld hl, sp+16
