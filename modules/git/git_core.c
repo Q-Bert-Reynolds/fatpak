@@ -439,8 +439,9 @@ static char* Digits2(char* out, unsigned char n) {
   *out++ = '0' + n;
   return out;
 }
-unsigned int GitPerson(char* out, const char* role, const char* name, const char* email, GitU32 seconds, int tz) {
-  char* end = Put(Put(Put(Put(Put(Put(out, role), " "), name), " <"), email), "> ");
+static const char* const roles[] = {"author ", "committer ", ""};
+unsigned int GitPerson(char* out, unsigned char role, const char* name, const char* email, GitU32 seconds, int tz) {
+  char* end = Put(Put(Put(Put(Put(out, roles[role]), name), " <"), email), "> ");
   end += GitDecimal(end, seconds);
   *end++ = ' ';
   *end++ = tz < 0 ? '-' : '+';

@@ -1,13 +1,12 @@
 // Loose objects (git_module.h): the file through the inflater, its last 32 KiB of output in PSRAM
-// (GIT_WINDOW_BLOCK) for the inflater's distances, the header parsed and the contents printed.
-// On GIT.MOD's third page with git_inflate.c, so the per-byte calls stay on the page.
+// (the arena's start) for the inflater's distances, the header parsed and the contents printed;
+// or all of it kept in the arena (GIT_OBJECT_RAW: trees and commits to walk). On GIT.MOD's third
+// page with git_inflate.c, so the per-byte calls stay on the page.
 #include "git_module.h"
-#include "git_inflate.h"
-#include "../lib/psram.h"
-#include "../../src/constants.h"
 
-// The window sits between the theme's text and the SGB file blocks.
-typedef char GitWindowFree[THEME_JSON_BLOCK + THEME_JSON_BLOCKS <= GIT_WINDOW_BLOCK && GIT_WINDOW_BLOCK + 64 <= SGB_FILE_BLOCK ? 1 : -1];
+// The arena sits between the theme's text and the SGB file blocks.
+typedef char GitArenaFree[THEME_JSON_BLOCK + THEME_JSON_BLOCKS <= GIT_WINDOW_BLOCK && GIT_WINDOW_BLOCK + GIT_ARENA_BLOCKS <= SGB_FILE_BLOCK &&
+  (GitU32)GIT_ARENA_BLOCKS * 512 == GIT_ARENA_END ? 1 : -1];
 
 #define STOP_INPUT 3 // the file ended early
 #define STOP_DONE 4 // the header was all that was wanted
@@ -17,6 +16,7 @@ typedef char GitWindowFree[THEME_JSON_BLOCK + THEME_JSON_BLOCKS <= GIT_WINDOW_BL
 
 unsigned char git_object_type;
 GitU32 git_object_size;
+unsigned int git_raw_at, git_raw_end, git_object_body;
 static unsigned char chunk[64], chunk_at, chunk_got, mode, header, used, field;
 static GitU32 out_at, body;
 static char mode_text[8]; // a tree entry's mode
@@ -32,8 +32,12 @@ unsigned char GitInByte(void) {
   }
   return chunk[chunk_at++];
 }
+// Where output byte at goes: the ring, or after git_raw_at.
+static unsigned int Place(unsigned int at) {
+  return mode == GIT_OBJECT_RAW ? git_raw_at + at : at & 0x7FFF;
+}
 unsigned char GitOutBack(unsigned int distance) {
-  unsigned int p = ((unsigned int)out_at - distance) & 0x7FFF;
+  unsigned int p = Place((unsigned int)out_at - distance);
   Window(GIT_WINDOW_BLOCK + (p >> 9));
   return WINDOW[p & 511];
 }
@@ -60,7 +64,8 @@ static void Header(void) {
   }
   header = HEADER_DONE;
   used = 0;
-  if (mode != GIT_OBJECT_PRINT) git_inflate_error = STOP_DONE;
+  git_object_body = git_raw_at + (unsigned int)out_at;
+  if (mode < GIT_OBJECT_PRINT) git_inflate_error = STOP_DONE;
   return;
 bad:
   git_inflate_error = STOP_FORMAT;
@@ -106,7 +111,8 @@ static void Tree(unsigned char byte) {
 }
 
 void GitOutByte(unsigned char byte) {
-  unsigned int p = (unsigned int)out_at & 0x7FFF;
+  unsigned int p = Place((unsigned int)out_at);
+  if (mode == GIT_OBJECT_RAW && (out_at >> 16 || (unsigned int)out_at >= git_raw_end - git_raw_at)) { git_inflate_error = STOP_FORMAT; return; }
   Window(GIT_WINDOW_BLOCK + (p >> 9));
   WINDOW[p & 511] = byte;
   ++out_at;

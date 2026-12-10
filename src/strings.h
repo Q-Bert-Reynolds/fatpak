@@ -4,8 +4,8 @@
 // PutStr(dest, id) and Str(id) (src/strings.asm), ModString in modules; S_PART(id, n) is the
 // text after its nth {}, up to the next
 #define S_PART(id, n) ((id) | ((n) << 12))
-#define STR_COUNT 414
-#define STR_HASH 0xC939u
+#define STR_COUNT 429
+#define STR_HASH 0xAC12u
 #define LANGUAGES 2
 #define LANG_CODES "ENES" // 2 characters each: /GBCSYS/LANG/<code>.DAT
 #define S_MENU_FILE 0 // FILE
@@ -409,7 +409,7 @@
 #define S_TERMINAL_PASTE_LINE 398 // Paste requires one text line
 #define S_TERMINAL_CLIP_UNAVAILABLE 399 // Clipboard unavailable
 #define S_TERMINAL_GIT_PATH 400 // /GBCSYS/MODULES/GIT.MOD
-#define S_GIT_USAGE 401 // git init|config|hash-object|cat-file
+#define S_GIT_USAGE 401 // git init|add|status|commit|config|...
 #define S_GIT_UNKNOWN 402 // git: unknown command
 #define S_GIT_INITIALIZED 403 // Initialized empty repository in
 #define S_GIT_REINITIALIZED 404 // Reinitialized repository in
@@ -422,4 +422,19 @@
 #define S_GIT_OBJECT_BAD 411 // Damaged object
 #define S_GIT_OBJECT_WRITE 412 // Can't write the object
 #define S_GIT_AMBIGUOUS 413 // Ambiguous object name
+#define S_GIT_COMMIT_USAGE 414 // git commit -m "message"
+#define S_GIT_INDEX_BAD 415 // Index damaged or unsupported
+#define S_GIT_INDEX_WRITE 416 // Can't write .git/index
+#define S_GIT_OUTSIDE 417 // Path is outside the repository
+#define S_GIT_NO_MATCH 418 // Path matches no files
+#define S_GIT_TOO_MANY 419 // Too many files or folders
+#define S_GIT_HEAD_BAD 420 // HEAD or a branch is damaged
+#define S_GIT_NO_BRANCH 421 // HEAD (no branch)
+#define S_GIT_NO_COMMITS 422 // No commits yet on
+#define S_GIT_IDENTITY 423 // Set user.name and user.email first
+#define S_GIT_CLOCK 424 // Set the clock first
+#define S_GIT_NOTHING 425 // Nothing to commit
+#define S_GIT_EMPTY_MESSAGE 426 // Empty commit message
+#define S_GIT_ROOT_COMMIT 427 //  (root-commit)
+#define S_GIT_DETACHED 428 // detached HEAD
 #endif

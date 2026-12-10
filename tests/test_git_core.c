@@ -199,8 +199,8 @@ static void TestCommits(const char* tree) {
   for (i = 0; i < 2; ++i) {
     n = snprintf(body, sizeof(body), "tree %s\n", tree);
     if (i) n += snprintf(body + n, sizeof(body) - n, "parent %s\n", first);
-    n += GitPerson(body + n, "author", "Game Boy", "gb@example.com", when, -300);
-    n += GitPerson(body + n, "committer", "Game Boy", "gb@example.com", when + 61, 90);
+    n += GitPerson(body + n, 0, "Game Boy", "gb@example.com", when, -300);
+    n += GitPerson(body + n, 1, "Game Boy", "gb@example.com", when + 61, 90);
     n += snprintf(body + n, sizeof(body) - n, "\n%s\n", i ? "Second" : "First commit");
     Write(ours, GIT_COMMIT, (const unsigned char*)body, n);
     snprintf(command, sizeof(command), "cd '%s' && GIT_AUTHOR_NAME='Game Boy' GIT_AUTHOR_EMAIL=gb@example.com GIT_AUTHOR_DATE='@%lu -0500' "

@@ -400,7 +400,7 @@ TERMINAL_CLIP_LONG,row,the text to cut/copy/paste is longer than the prompt's 40
 TERMINAL_PASTE_LINE,row,pasting at the prompt: the clipboard has a line break or control characters,Paste requires one text line,Solo se pega una línea de texto
 TERMINAL_CLIP_UNAVAILABLE,row,the clipboard couldn't be written,Clipboard unavailable,Portapapeles no disponible
 TERMINAL_GIT_PATH,row,Git command module,/GBCSYS/MODULES/GIT.MOD,/GBCSYS/MODULES/GIT.MOD
-GIT_USAGE,row,git without a known form (its commands),git init|config|hash-object|cat-file,git init|config|hash-object|cat-file
+GIT_USAGE,row,git without a known form (its commands),git init|add|status|commit|config|...,git init|add|status|commit|config|...
 GIT_UNKNOWN,row,git with a command GIT.MOD doesn't have,git: unknown command,git: orden desconocida
 GIT_INITIALIZED,row,git init made a repository; its .git folder follows,Initialized empty repository in ,Repositorio vacío creado en 
 GIT_REINITIALIZED,row,git init in an existing repository (HEAD and config kept); its .git follows,Reinitialized repository in ,Repositorio reiniciado en 
@@ -413,3 +413,18 @@ GIT_BAD_OBJECT,row,"cat-file: not 4 to 40 hex digits, or no such object",Not a v
 GIT_OBJECT_BAD,row,an object file that doesn't inflate or whose header or size is wrong,Damaged object,Objeto dañado
 GIT_OBJECT_WRITE,row,hash-object -w couldn't write or place the object,Can't write the object,No se puede escribir el objeto
 GIT_AMBIGUOUS,row,an abbreviated object ID that more than one object starts with,Ambiguous object name,Nombre de objeto ambiguo
+GIT_COMMIT_USAGE,row,git commit without -m and a message,git commit -m "message",git commit -m "mensaje"
+GIT_INDEX_BAD,row,".git/index unreadable, damaged, or a kind GIT.MOD doesn't read (merge, extensions)",Index damaged or unsupported,Índice dañado o no admitido
+GIT_INDEX_WRITE,row,writing .git/index or a new one failed,Can't write .git/index,No se puede escribir .git/index
+GIT_OUTSIDE,row,git add of a path outside the working tree or in .git,Path is outside the repository,La ruta está fuera del repositorio
+GIT_NO_MATCH,row,git add of a path with no files and no index entries,Path matches no files,La ruta no coincide con ningún archivo
+GIT_TOO_MANY,row,"a folder with too many names, folders too deep, a path too long",Too many files or folders,Demasiados archivos o carpetas
+GIT_HEAD_BAD,row,HEAD or its branch's file isn't something GIT.MOD reads,HEAD or a branch is damaged,HEAD o una rama está dañada
+GIT_NO_BRANCH,row,"git status's branch line, HEAD detached (after ""## "")",HEAD (no branch),HEAD (sin rama)
+GIT_NO_COMMITS,row,"git status's branch line before the first commit; the branch follows",No commits yet on ,Aún no hay commits en 
+GIT_IDENTITY,row,git commit without user.name (or user.email) in .git/config,Set user.name and user.email first,Configura antes user.name y user.email
+GIT_CLOCK,row,git commit when the clock can't be read,Set the clock first,Ajusta antes el reloj
+GIT_NOTHING,row,git commit with the same tree as HEAD's or an empty index,Nothing to commit,No hay nada que confirmar
+GIT_EMPTY_MESSAGE,row,git commit -m with a blank message,Empty commit message,Mensaje de commit vacío
+GIT_ROOT_COMMIT,row,"git commit's line, the first commit (after the branch)", (root-commit), (commit raíz)
+GIT_DETACHED,row,"git commit's line, HEAD detached (in place of the branch)",detached HEAD,HEAD separado

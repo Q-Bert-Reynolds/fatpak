@@ -1,23 +1,29 @@
 // GIT.MOD: the terminal's git command (notes/GIT.md). TERMCMD checked nothing past the
 // command's name and left the whole line in state.history[0]; the host runs this like
-// TERMREAD. A wide module: no frame waits (no paging, no stop key). The formats are in
-// git_core.c on page 2, objects and the inflater on page 3 (git_module.h); literals passed
-// there must be copied to WRAM first.
+// TERMREAD. A wide module: no frame waits (no paging, no stop key). This page has the console,
+// init and config; the other commands are on pages 3-5 (git_module.h), which call back here for
+// the console and the repository. Literals passed to another page must be copied to WRAM first.
 #include "../terminal/terminal_console.h"
 #include "../terminal/terminal_path.h"
 #include "git_module.h"
 #include "git_inflate.h"
 
-#define ARGS 8
+#define ARGS GIT_ARGS
 static char words[FIELD_MAX + 1];
-static char* arg[ARGS];
-static unsigned char args;
+char* git_arg[ARGS];
+unsigned char git_args;
+#define arg git_arg
+#define args git_args
 #define io_error git_io_error
+#define gitdir git_dir
+#define other git_other
+#define lock git_lock
+FileEntry* git_entry;
 ModuleStream git_in, git_out;
-char git_text[130];
+char git_text[136];
 unsigned char git_id[GIT_ID_SIZE];
 char git_hex[GIT_HEX_SIZE + 1];
-static char gitdir[PATH_SIZE + 24], other[PATH_SIZE + 24], lock[PATH_SIZE + 24]; // the repository's .git, a file in it, config.lock or a new object
+char git_dir[GIT_NAME_SIZE], git_other[GIT_NAME_SIZE], git_lock[GIT_NAME_SIZE]; // the repository's .git, a file in it, config.lock or a new object
 static char in_chunk[64], out_chunk[64];
 static unsigned char in_at, in_got, out_n, out_last;
 
@@ -32,10 +38,14 @@ typedef char GitBuffersFit[sizeof(GitConfigBuffers) <= sizeof(GitInflateTables) 
 void GitPrint(const char* text) { Print(text); }
 
 #include "../terminal/terminal_say.h"
-static void Fail(unsigned int id) {
+void GitStatus(unsigned char status) { state.last_status = status; }
+void GitSay(unsigned int id) { Say(id); }
+void GitFail(unsigned int id) {
   state.last_status = COMMAND_FAILURE;
   Say(id);
 }
+#define Fail GitFail
+char* GitResolve(const char* name) { return Resolve(name) ? path : 0; }
 
 // Words as the shell splits them: blanks, quotes, backslashes.
 static unsigned char Split(void) {
@@ -134,12 +144,15 @@ failed:
   Fail(S_GIT_INIT_FAILED);
 }
 
-// Its .git, from the shell's folder up to the root: 1 when found (gitdir).
-static unsigned char Repository(void) {
+// Its .git, from the shell's folder up to the root: 1 when found (gitdir). Object names (50 more
+// characters) must fit after it.
+#define Repository GitRepository
+unsigned char GitRepository(void) {
   unsigned char n;
   Copy(gitdir, state.cwd);
   for (;;) {
     n = Length(gitdir);
+    if (n > GIT_NAME_SIZE - 56) return 0;
     Copy(gitdir + n, "/.git/HEAD");
     if (!Op(&git_in, STREAM_READ_OPEN, gitdir)) {
       ModStream(STREAM_CLOSE, &git_in);
@@ -285,6 +298,12 @@ static unsigned char Scan(unsigned char mode) {
   if (ModStream(STREAM_CLOSE, &git_in)) io_error = 1;
   return 1;
 }
+char* GitConfigGet(const char* wanted) {
+  current[0] = 0;
+  match = insert = NONE;
+  io_error = 0;
+  return Key(wanted) && Scan(CONFIG_GET) && !io_error && match != NONE ? found : 0;
+}
 static void Config(void) {
   unsigned char error;
   current[0] = 0;
@@ -334,122 +353,25 @@ failed:
 #undef found
 #undef text
 
-// git hash-object [-w] [--] <file>: its blob's ID; -w also writes the object (stored, not
-// compressed: notes/GIT.md) to objects/tmp_obj, then renames it to objects/xx/<38>.
-static void HashObject(void) {
-  unsigned char i = 2, n, error, writing = 0;
-  if (args > i && Equal(arg[i], "-w")) { writing = 1; ++i; }
-  if (args > i && Equal(arg[i], "--")) ++i;
-  if (args != i + 1) { Say(S_GIT_USAGE); return; }
-  if (writing && !Repository()) { Fail(S_GIT_NOT_REPOSITORY); return; }
-  if (!Resolve(arg[i]) || !*path) { Say(S_TERMINAL_BAD_PATH); return; }
-  if (Op(&git_in, STREAM_READ_OPEN, path)) { Fail(S_TERMINAL_FILE_ERROR); return; }
-  if (writing) Copy(lock, Name("objects/tmp_obj"));
-  if (GitWriteStart(GIT_BLOB, StreamSize(&git_in), writing ? lock : 0)) { ModStream(STREAM_CLOSE, &git_in); goto failed; }
-  while (!io_error) {
-    git_in.data = in_chunk;
-    git_in.count = sizeof(in_chunk);
-    if (ModStream(STREAM_READ, &git_in)) io_error = 1;
-    else if (!git_in.done) break;
-    else GitWriteData((unsigned char*)in_chunk, git_in.done);
-  }
-  if (ModStream(STREAM_CLOSE, &git_in)) io_error = 1;
-  if (GitWriteEnd()) {
-    if (!writing) { Fail(S_TERMINAL_READ_ERROR); return; }
-    goto failed;
-  }
-  if (writing) {
-    // objects/xx, then the object's name in it; one already there is the same bytes.
-    Name("objects/");
-    Copy(other + Length(other), git_hex);
-    n = Length(other);
-    other[n - 38] = 0;
-    if ((error = Op(&git_out, STREAM_MKDIR, other)) && error != 8) goto failed;
-    other[n - 38] = '/';
-    Copy(other + n - 37, git_hex + 2);
-    StreamRenameTo(&git_out, other);
-    if ((error = Op(&git_out, STREAM_RENAME, lock))) {
-      if (error != 8 || Op(&git_out, STREAM_UNLINK, lock)) goto failed;
-    }
-  }
-  state.last_status = COMMAND_SUCCESS;
-  Print(git_hex);
-  return;
-failed:
-  Fail(S_GIT_OBJECT_WRITE);
-}
-
-// An object named by 4 to 40 hex digits (any case): 1 when it's one object, its file in other and
-// its ID in git_hex; 2 when the abbreviation names more than one; 0 none. A typed line has room
-// for only part of an ID, so abbreviations are what the terminal mostly gets.
-static unsigned char FindObject(const char* id) {
-  unsigned char n = Length(id), i, ch, found = 0;
-  char* rest;
-  FileEntry* entry = c->entry;
-  if (n < 4 || n > GIT_HEX_SIZE) return 0;
-  for (i = 0; i < n; ++i) {
-    ch = id[i] | 0x20;
-    if (!((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f'))) return 0;
-    git_hex[i] = ch;
-  }
-  git_hex[n] = 0;
-  rest = Name("objects/xx") + Length(other);
-  rest[-2] = git_hex[0];
-  rest[-1] = git_hex[1];
-  if (n == GIT_HEX_SIZE) found = 1;
-  else {
-    if (ModDirectory(FS_DIR_OPEN, other, 0)) return 0;
-    while (!ModDirectory(FS_DIR_NEXT, 0, entry) && entry->name[0]) {
-      for (i = 2; i < n && (entry->name[i - 2] | 0x20) == git_hex[i]; ++i);
-      if (i < n || Length(entry->name) != GIT_HEX_SIZE - 2) continue;
-      if (found++) break;
-      for (i = 2; i < GIT_HEX_SIZE; ++i) git_hex[i] = entry->name[i - 2] | 0x20;
-    }
-    ModDirectory(FS_DIR_CLOSE, 0, 0);
-    if (found != 1) return found ? 2 : 0;
-    git_hex[GIT_HEX_SIZE] = 0;
-  }
-  Copy(Copy(rest, "/"), git_hex + 2);
-  return 1;
-}
-
-// git cat-file (-t | -s | -e | -p) <id>: an object's type, size, presence or contents.
-static const char* const git_type_names[] = {"blob", "tree", "commit", "tag"};
-static void CatFile(void) {
-  unsigned char how, result;
-  if (args != 4) { Say(S_GIT_USAGE); return; }
-  how = Equal(arg[2], "-t") ? GIT_OBJECT_TYPE : Equal(arg[2], "-s") ? GIT_OBJECT_SIZE :
-    Equal(arg[2], "-e") ? GIT_OBJECT_EXISTS : Equal(arg[2], "-p") ? GIT_OBJECT_PRINT : 0xFF;
-  if (how == 0xFF) { Say(S_GIT_USAGE); return; }
-  if (!Repository()) { Fail(S_GIT_NOT_REPOSITORY); return; }
-  result = FindObject(arg[3]);
-  if (result != 1) {
-    state.last_status = COMMAND_FAILURE;
-    if (how != GIT_OBJECT_EXISTS) Say(result ? S_GIT_AMBIGUOUS : S_GIT_BAD_OBJECT);
-    return;
-  }
-  result = GitObjectRead(other, how);
-  if (result == GIT_OBJECT_MISSING) {
-    state.last_status = COMMAND_FAILURE;
-    if (how != GIT_OBJECT_EXISTS) Say(S_GIT_BAD_OBJECT);
-    return;
-  }
-  if (result) { Fail(S_GIT_OBJECT_BAD); return; }
-  state.last_status = COMMAND_SUCCESS;
-  if (how == GIT_OBJECT_TYPE) Print(git_type_names[git_object_type]);
-  else if (how == GIT_OBJECT_SIZE) { GitDecimal(git_hex, git_object_size); Print(git_hex); }
-}
-
 unsigned char ModuleMain(TerminalCommandContext* request) {
   c = request->browser;
+  git_entry = c->entry;
   Save(1);
   state.last_status = COMMAND_USAGE;
   if (!Split() || args < 2) Say(S_GIT_USAGE);
   else if (Equal(arg[1], "init")) Init();
   else if (Equal(arg[1], "config")) Config();
-  else if (Equal(arg[1], "hash-object")) HashObject();
-  else if (Equal(arg[1], "cat-file")) CatFile();
-  else Say(S_GIT_UNKNOWN);
+  else if (Equal(arg[1], "cat-file")) GitCatFile();
+  else if (!GitMore()) Say(S_GIT_UNKNOWN);
   Save(0);
   return 0;
 }
+
+#undef arg
+#undef args
+#undef gitdir
+#undef other
+#undef lock
+#undef Fail
+#undef Repository
+#undef io_error

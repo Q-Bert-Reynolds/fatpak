@@ -736,6 +736,8 @@ static void TerminalGit(const char* image,const char* symbols,const char* data,b
         "git -c user.name=T -c user.email=t@x commit -qm first");
     std::string dr="GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git -C '"+card+"/dr' ";
     std::string blob=capture(dr+"rev-parse HEAD:t.txt"),commit=capture(dr+"rev-parse HEAD");
+    // A working tree for add, status and commit.
+    shell("cd '"+card+"' && mkdir -p w/src/lib && seq 1 30 > w/a.txt && seq 100 300 > w/src/main.asm && echo 'DEF X EQU 1' > w/src/lib/x.inc");
     shell("mkfs.vfat -F 32 -s 1 -C '"+img+"' 131072 >/dev/null && mcopy -s -i '"+img+"' '"+card+"'/* ::/");
     setenv("GEARBOY_SD_IMAGE",img.c_str(),1);
     {
@@ -754,6 +756,7 @@ static void TerminalGit(const char* image,const char* symbols,const char* data,b
             const u8 digits[]={0x45,0x16,0x1E,0x26,0x25,0x2E,0x36,0x3D,0x3E,0x46};
             for(char ch:t) {
                 if(ch=='@')shifted(0x1E);
+                else if(ch=='>')shifted(0x49);
                 else key(ch==' '?0x29:ch=='/'?0x4A:ch=='.'?0x49:ch=='-'?0x4E:ch>='0'&&ch<='9'?digits[ch-'0']:scans[ch-'a']);
             }
             // Enter, then GIT.MOD's frames (it's running while module 29 is loaded).
@@ -822,6 +825,23 @@ static void TerminalGit(const char* image,const char* symbols,const char* data,b
         command("cd /repo");command("clear");command("git hash-object -w /t.txt");
         Check(joined().find(blob)!=std::string::npos,"hash-object -w writes a new object");
         fprintf(stderr,"%s git timing: inflate 3893 B in %u frames, hash 3893 B in %u frames, hash and write in %u frames\n",color?"CGB":"DMG",inflate,hash_only,hash);
+        // add, status, commit in a tree the card already had; a change; a second commit.
+        command("cd /w");command("git init");
+        command("git config user.name ada");command("git config user.email ada@example.com");
+        command("clear");command("git status");unsigned status_new=last_frames;
+        Check(has("## No commits yet on master") && has("?? a.txt") && has("?? src/"),"status before anything is added");
+        command("clear");command("git add -A");unsigned add=last_frames;Check(!has("Can't write .git/index"),"add -A");
+        command("clear");command("git status");unsigned status_added=last_frames;
+        Check(has("## No commits yet on master") && has("A  a.txt") && has("A  src/lib/x.inc") && has("A  src/main.asm"),"status after add -A");
+        command("clear");command("git commit -m first");unsigned commit=last_frames;
+        Check(screen().find("[master (root-commit) ")!=std::string::npos && screen().find("] first")!=std::string::npos,"commit reports the root commit");
+        command("clear");command("git status");unsigned status_clean=last_frames;Check(has("## master") && !has("A  a.txt"),"status after the commit: clean");
+        command("echo more > a.txt");
+        command("clear");command("git status");Check(has(" M a.txt"),"status sees the changed file");
+        command("git add a.txt");command("clear");command("git commit -m second");
+        Check(screen().find("] second")!=std::string::npos,"a second commit");
+        command("clear");command("git ls-files");Check(has("a.txt") && has("src/lib/x.inc") && has("src/main.asm"),"ls-files");
+        fprintf(stderr,"%s git timing: status %u (untracked) %u (added) %u (clean), add -A %u, commit %u frames\n",color?"CGB":"DMG",status_new,status_added,status_clean,add,commit);
         command("clear");command("git frob");Check(has("git: unknown command"),"unknown git commands");
         for(unsigned i=0;i<32;++i)Check(memory->Read(syms.at("stack_top")+i)==0xA5,"git stays within the host stack");
     }
@@ -837,6 +857,14 @@ static void TerminalGit(const char* image,const char* symbols,const char* data,b
     Check(capture("mdir -b -i '"+img+"' ::/repo/.git").find("config.lock")==std::string::npos,"the lock file was renamed");
     shell(git+"fsck --strict >/dev/null 2>&1");
     shell("rm -rf '"+out+"/dr' && mcopy -s -n -i '"+img+"' ::/dr '"+out+"/'");
+    // The commits made on the device.
+    shell("mcopy -s -n -i '"+img+"' ::/w '"+out+"/'");
+    std::string w="GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git -C '"+out+"/w' ";
+    shell(w+"fsck --strict >/dev/null 2>&1");
+    Check(capture(w+"log --format='%s %an <%ae>' | tr '\\n' ' '")=="second ada <ada@example.com> first ada <ada@example.com> ","desktop Git reads the device's commits");
+    Check(capture(w+"status --porcelain")=="","desktop Git finds the tree clean");
+    Check(capture(w+"show HEAD:a.txt | tail -1")=="more","the second commit has the change");
+    Check(capture(w+"reflog --format=%gs | tr '\\n' ' '")=="commit: second commit (initial): first ","the logs");
     shell("GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git -C '"+out+"/dr' fsck --strict >/dev/null 2>&1");
     Check(capture("mdir -b -i '"+img+"' ::/dr/.git/objects").find("tmp_obj")==std::string::npos,"no temporary object left");
     shell("rm -rf '"+root+"'");

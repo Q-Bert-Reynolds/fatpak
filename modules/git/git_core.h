@@ -73,8 +73,8 @@ signed char GitTreeOrder(const char* a, unsigned char a_tree, const char* b, uns
 GitU32 GitUnixTime(unsigned int year, unsigned char month, unsigned char day,
   unsigned char hour, unsigned char minute, unsigned char second);
 // A commit's "author"/"committer" line: "<role> <name> <<email>> <seconds> <+hhmm>\n" and a 0;
-// tz is minutes east of UTC. Returns its length (no 0).
-unsigned int GitPerson(char* out, const char* role, const char* name, const char* email, GitU32 seconds, int tz);
+// tz is minutes east of UTC. role: 0 author, 1 committer, 2 none (a reflog's). Returns its length (no 0).
+unsigned int GitPerson(char* out, unsigned char role, const char* name, const char* email, GitU32 seconds, int tz);
 // Unsigned decimal, and a 0; returns the digits.
 unsigned char GitDecimal(char* out, GitU32 n);
 
