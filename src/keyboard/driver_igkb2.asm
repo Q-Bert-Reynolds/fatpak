@@ -1,8 +1,11 @@
 ; iGKBv2: the adapter with the raw HID event firmware (~/Projects/insideGadgetsUSB, README "Wire behavior",
 ; protocol/input_events.c). A press is its HID usage, F0 <usage> its release; modifiers are keys (E0-E7);
 ; E8 <dx> <dy> mouse motion, E9 <wheel>, EA <pan>, EB-EF mouse buttons; A5-AF, F1-F4, F9 gamepad buttons,
-; F5/F6 <x> <y> sticks, F7/F8 <value> triggers, FA-FD the player. Payload bytes take every value, 00 and FF
-; too: 00 is the link's idle byte only between events. The firmware repeats nothing, so held keys repeat here.
+; F5/F6 <x> <y> sticks, F7/F8 <value> triggers, FA-FD the player; FE an extended code: FE 01/02 <x> <y> a
+; touchpad finger, FE F0 01/02 its lift, FE BA <level> <status> a battery, FE C0-C4 the cursor state (mouse,
+; pen hover, pen down, eraser hover, eraser down: E8 is then the pen's absolute <x> <y>), FE C8/C9 <value> pen
+; pressure and tilt. Payload bytes take every value, 00 and FF too: 00 is the link's idle byte only between
+; events. The firmware repeats nothing, so held keys repeat here.
 ; IGKB2.DRV alone (KB_TYPE_IGKB2), SGBIGKB2.DRV with the SNES mouse (KB_TYPE_SNES_IGKB2, SNES_IGKB2_DRIVER).
 IF !DEF(SYS_INFO_SGBFS)
 DEF SYS_INFO_SGBFS EQU %00000100 ; (src/gbdk.asm's: fullscreen terminal active)
@@ -119,6 +122,8 @@ IGKB2Byte:
   jp c, IGKB2Key
   cp $F7
   jr c, .prefix
+  cp $FE;FE <code>: the extended code is the payload, then its own (IGKB2Extended)
+  jr z, .prefix1
   cp $F9
   jp nc, IGKB2Key
 .prefix1
@@ -147,8 +152,18 @@ IGKB2Byte:
   jr z, IGKB2MouseMove
   cp $E9
   jr z, IGKB2Wheel
-  cp $F5
-  ret nz;the pan, right stick and triggers: unused
+  cp $FE
+  jp z, IGKB2Extended
+IF !DEF(SNES_IGKB2_DRIVER);(SGBIGKB2.DRV's slot is full: the SNES mouse is its pointer)
+  cp 1
+  jp z, IGKB2Touch
+  inc a
+  jr z, .lifted
+ELSE
+  inc a
+ENDC
+  cp $F5+1
+  ret nz;the pan, right stick, triggers, finger 2, battery, pen pressure and tilt: unused
   ; the left stick as the d-pad, half way out (up is positive)
   ; (+ 64: -64 to 63 are 0 to 127, out right or up 128 to 191, left or down 192 to 255)
   ld a, [igkb2_first];x
@@ -177,6 +192,13 @@ IGKB2Byte:
   ld a, c
   ld [igkb2_stick], a
   jp IGKB2Pad
+IF !DEF(SNES_IGKB2_DRIVER)
+.lifted;FE F0 <finger>: finger 1's strokes end
+  dec b
+  ret nz
+  ld [igkb2_touch], a
+  ret
+ENDC
 .release
   ld a, KB_FLAG_RELEASE
   ld [kb_flags], a
@@ -217,6 +239,10 @@ IGKB2Wheel:
 IGKB2MouseMove:
   call IGKB2Fullscreen
   ret nz
+  ld a, [igkb2_cursor]
+  and a
+  jr nz, .pen
+.relative
   ld a, [igkb2_first]
   ld e, a
   ld a, [_mouse_x]
@@ -227,6 +253,23 @@ IGKB2MouseMove:
   ld a, [_mouse_y]
   ld c, 144
   call .add
+  ld [_mouse_y], a
+  jp IGKBMouseReport
+.pen; a pen's place, 0 to 255 from the tablet's top left: x 5/8 (0 to 158), y 9/16 (0 to 142)
+  ld a, [igkb2_first]
+  srl a
+  ld c, a
+  srl a
+  srl a
+  add c
+  ld [_mouse_x], a
+  ld a, b
+  srl a
+  ld c, a
+  srl a
+  srl a
+  srl a
+  add c
   ld [_mouse_y], a
   jp IGKBMouseReport
 .add; A + signed E, within 0 to C - 1
@@ -245,6 +288,83 @@ IGKB2MouseMove:
   ld a, c
   dec a
   ret
+
+; B = the code after FE: its payload begun (01/02 and BA two bytes, C8/C9 one, F0 then a finger: prefix FF),
+; or a cursor state taken; an unknown code is dropped (its length isn't known), as the firmware's decoder does
+IGKB2Extended:
+  ld a, b
+  sub $C0
+  cp 5
+  jr c, .cursor
+  ld a, b
+  ld c, 2
+  cp 3
+  jr c, .begin
+  cp $BA
+  jr z, .begin
+  dec c
+  cp $C8
+  jr z, .begin
+  cp $C9
+  jr z, .begin
+  cp $F0
+  ret nz
+  ld a, $FF
+.begin
+  ld hl, igkb2_prefix
+  ld [hli], a
+  ld [hl], c
+  ret
+.cursor; A = the state: a pen's or eraser's tip down (2, 4) holds the left button, any other lets it go
+  ld [igkb2_cursor], a
+  ld hl, igkb_flags
+  res 0, [hl]
+  and a
+  jr z, .report
+  rra
+  jr c, .report
+  set 0, [hl]
+.report
+  call IGKB2Fullscreen
+  ret nz
+  jp IGKBMouseReport
+
+IF !DEF(SNES_IGKB2_DRIVER)
+; finger 1 at [igkb2_first], B (0 to 255 from the pad's top left; it's about 2:1): its motion moves the
+; pointer, half of it across and a quarter down; the odd steps left over count toward the next
+IGKB2Touch:
+  ld hl, igkb2_touch
+  ld a, [hl]
+  ld [hl], 1
+  inc hl
+  and a
+  jr nz, .move
+  ld a, [igkb2_first];touched: where the stroke starts
+  ld [hli], a
+  ld [hl], b
+  ret
+.move
+  ld a, [igkb2_first]
+  sub [hl]
+  and $FE
+  ld c, a
+  add [hl]
+  ld [hli], a
+  ld a, b
+  sub [hl]
+  and $FC
+  ld b, a
+  add [hl]
+  ld [hl], a
+  sra c
+  sra b
+  sra b
+  ld a, c
+  ld [igkb2_first], a
+  call IGKB2Fullscreen
+  ret nz
+  jp IGKB2MouseMove.relative
+ENDC
 
 IGKB2Fullscreen:;nz in the SGB's fullscreen
   ldh a, [sys_info]
@@ -272,8 +392,10 @@ IGKB2Key:
   jr c, .mouse
   sub $F1-$EB
   ret c
+  cp $F9-$F1
+  jr z, .click
   cp 4
-  ret nc;F9 misc and FA-FD the player: unused
+  ret nc;FA-FD the player: unused
   add $AF+1-$A5;the d-pad after the buttons
 .gamepad
   ld e, a
@@ -289,6 +411,8 @@ IGKB2Key:
   ld b, a
   ld hl, igkb2_layer
   jr IGKB2SetBits
+.click;F9, a touchpad's click (or the Switch's capture): the left button
+  xor a
 .mouse
   call IGKB2Bit
   ld hl, igkb_flags
@@ -560,6 +684,12 @@ igkb2_stick: DB 0;the left stick's d-pad
 igkb2_held: DB 0;the key repeating: its usage - 3, 0 for none
 igkb2_held_key: DB 0;its key
 igkb2_timer: DB 0;frames to its next
+igkb2_cursor: DB 0;the pointer's state (FE C0-C4): 0 the mouse, 1-4 a pen's or eraser's
+IF !DEF(SNES_IGKB2_DRIVER)
+igkb2_touch: DB 0;a touchpad's finger 1 is down
+igkb2_touch_x: DB 0;where its motion was last taken
+igkb2_touch_y: DB 0
+ENDC
 igkb2_end:
 
 INCLUDE "src/keyboard/driver_mouse.asm"

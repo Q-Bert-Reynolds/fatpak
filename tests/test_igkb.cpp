@@ -710,6 +710,41 @@ static void V2UI(const char* image, const char* symbols, const char* data, bool 
     if(!snes) Check(Byte(s,"_mouse_y")==y+5 && Byte(s,"_mouse_x")==x,"motion with a 00 byte decodes");
     unsigned buffer=s.syms.at("_kb_scan_code_buffer");
     Check(s.memory->Read(buffer+write)==0xE8 && s.memory->Read(buffer+((write+1)&63))==0 && s.memory->Read(buffer+((write+2)&63))==5,"TEST's capture keeps the event's 00");
+    // extended codes (FE): their payloads are skipped, letters' usages or not; the next key types
+    Frames(s.core,20); at=s.word("_cursor");
+    const u8 extended[]={0xFE,0xBA,0x04,0x01, 0xFE,0xC8,0x05, 0xFE,0xC9,0x06, 0xFE,0x02,0x07,0x08, 0xFE,0xF0,0x02};
+    Check(s.core.QueueIGKBBytes(extended,sizeof(extended)),"queue battery, pen pressure and tilt, finger 2"); Frames(s.core,30);
+    Check(s.word("_cursor")==at,"extended codes type nothing");
+    KeyV2(s,0x04,20); Check(s.word("_cursor")==at+1,"a key after them types");
+    if(!snes) {
+        const unsigned flags=s.syms.at("igkb_flags");
+        Check(s.core.QueueIGKBMouse(80-int(Byte(s,"_mouse_x")),72-int(Byte(s,"_mouse_y")),0),"queue the pointer to the middle"); Frames(s.core,20);
+        // a touchpad's finger 1: its motion, half across and a quarter down; a new stroke doesn't jump
+        const u8 touch[]={0xFE,0x01,0x10,0x10, 0xFE,0x01,0x30,0x50};
+        Check(s.core.QueueIGKBBytes(touch,sizeof(touch)),"queue a stroke"); Frames(s.core,20);
+        Check(Byte(s,"_mouse_x")==96 && Byte(s,"_mouse_y")==88,"the touchpad moves the pointer");
+        const u8 lift[]={0xFE,0xF0,0x01, 0xFE,0x01,0x80,0x80, 0xFE,0x01,0x81,0x80};
+        Check(s.core.QueueIGKBBytes(lift,sizeof(lift)),"queue a lift and a new stroke"); Frames(s.core,20);
+        Check(Byte(s,"_mouse_x")==96 && Byte(s,"_mouse_y")==88,"a new stroke starts where it touches, an odd step waits");
+        const u8 odd[]={0xFE,0x01,0x82,0x80, 0xFE,0xF0,0x01};
+        Check(s.core.QueueIGKBBytes(odd,sizeof(odd)),"queue the odd step's pair"); Frames(s.core,20);
+        Check(Byte(s,"_mouse_x")==97 && Byte(s,"_mouse_y")==88,"the odd steps count together");
+        const u8 click[]={0xF9}, unclick[]={0xF0,0xF9};
+        s.core.QueueIGKBBytes(click,1); Frames(s.core,12);
+        Check(s.memory->Read(flags)&1,"the touchpad's click is the left button");
+        s.core.QueueIGKBBytes(unclick,2); Frames(s.core,12);
+        Check(!(s.memory->Read(flags)&1),"its release");
+        // a pen: its place is absolute (x 5/8, y 9/16), its tip the left button; then the mouse again
+        const u8 hover[]={0xFE,0xC1,0xE8,0x80,0x40}, tip[]={0xFE,0xC2}, up[]={0xFE,0xC1}, away[]={0xFE,0xC0,0xE8,0x05,0x00};
+        s.core.QueueIGKBBytes(hover,sizeof(hover)); Frames(s.core,20);
+        Check(Byte(s,"_mouse_x")==80 && Byte(s,"_mouse_y")==36,"a pen places the pointer");
+        s.core.QueueIGKBBytes(tip,sizeof(tip)); Frames(s.core,12);
+        Check(s.memory->Read(flags)&1,"the pen's tip holds the left button");
+        s.core.QueueIGKBBytes(up,sizeof(up)); Frames(s.core,12);
+        Check(!(s.memory->Read(flags)&1),"lifting it lets go");
+        s.core.QueueIGKBBytes(away,sizeof(away)); Frames(s.core,20);
+        Check(Byte(s,"_mouse_x")==85 && Byte(s,"_mouse_y")==36,"out of range, motion is the mouse's again");
+    }
     if(!snes) {
         Check(s.core.QueueIGKBMouse(500,500,0),"queue motion off the screen"); Frames(s.core,30);
         Check(Byte(s,"_mouse_x")==159 && Byte(s,"_mouse_y")==143,"the pointer stays on the screen");
@@ -737,7 +772,7 @@ static void V2UI(const char* image, const char* symbols, const char* data, bool 
         Check(cold.LoadROM(image,!color),"cold boot iGKBv2"); Frames(cold,1000);
         Check(cold.GetMemory()->Read(s.syms.at("_kb_type"))==7 && cold.GetMemory()->Read(s.syms.at("_kb_driver"))==7,"cold boot restores iGKBv2");
     }
-    printf("%s iGKBv2 typing, Shift, Caps Lock, repeat, modifiers, arrows, wheel, chatpad, mouse, capture, gamepad and menu passed\n",model); fflush(stdout);
+    printf("%s iGKBv2 typing, Shift, Caps Lock, repeat, modifiers, arrows, wheel, chatpad, mouse, extended codes, touchpad, pen, capture, gamepad and menu passed\n",model); fflush(stdout);
 }
 int main(int argc,char** argv) {
     Check(argc==4 || (argc==5 && (!strcmp(argv[4],"mouse") || !strcmp(argv[4],"v2") || !strcmp(argv[4],"scroll") || !strcmp(argv[4],"find") || !strcmp(argv[4],"column") || !strcmp(argv[4],"carets"))),"usage: test ROM SYM DATA [mouse|v2|scroll|find|column|carets]");

@@ -46,7 +46,8 @@ Screen and Shift stayed down; the right Shift's 59 took another path, which is w
 The raw HID event firmware (`~/Projects/insideGadgetsUSB`, its README's "Wire behavior" and `protocol/`):
 a key press is its HID usage, `F0 <usage>` its release, the modifiers are keys (`E0`–`E7`), `E8 <dx> <dy>` is
 mouse motion, `E9 <wheel>`, `EB`–`EF` mouse buttons, `A5`–`AF`, `F1`–`F4` gamepad buttons, `F5`/`F6 <x> <y>`
-sticks, `F7`/`F8` triggers and `FA`–`FD` the player. `src/keyboard/driver_igkb2.asm` (IGKB2.DRV, type 7;
+sticks, `F7`/`F8` triggers, `FA`–`FD` the player and `FE` an extended code (touchpad fingers, battery, pen
+state, pressure and tilt). `src/keyboard/driver_igkb2.asm` (IGKB2.DRV, type 7;
 SGBIGKB2.DRV, type 8, with the SNES mouse) decodes it:
 
 - **Idle and payload bytes**: `00` is the link's idle byte only between events; inside one (after a prefix)
@@ -64,6 +65,17 @@ SGBIGKB2.DRV, type 8, with the SNES mouse) decodes it:
   kernel draws the SNES mouse's pointer, the adapter's mouse is ignored); buttons 1–3 are left, right and
   middle, and go through the same `IGKBMouseReport` as the other mice. The wheel is Up or Down, a key a notch
   (3 at most an event). Pan is ignored.
+- **Extended codes** (`FE`, then the code, or `F0` and the code): each code's payload is skipped by its
+  length (`FE 01`/`02`/`BA` two bytes, `C8`/`C9` one, `F0` one, `C0`–`C4` none); an unknown code is dropped
+  with nothing after it, as the firmware's decoder does. The battery, pen pressure and tilt and the second
+  finger are ignored.
+- **Pens** (`FE C0`–`C4`, the cursor state, `igkb2_cursor`): while a pen or eraser is in range `E8 <x> <y>`
+  is where it is, 0–255 across the tablet, placing the pointer at x·5/8, y·9/16 of the 160x144; its tip down
+  (`C2`, `C4`) holds the left button, hovering lets it go. Barrel buttons are mouse buttons 2 and 3.
+- **Touchpads** (DualShock 4, DualSense): finger 1's motion moves the pointer, half of it across and a
+  quarter down (the pads are about 2:1), odd steps kept for the next; a new touch starts a stroke without a
+  jump. `F9`, the pad's click (or the Switch's capture), is the left button. SGBIGKB2.DRV leaves the touchpad
+  pointer out (its slot is full; the SNES mouse is its pointer) but still skips the codes.
 - **Gamepads**: by position (east is the GB's A, south B, as on Nintendo's pads), select, start, the d-pad and
   the left stick (half way out) are the GB's pad (`kb_button_state`), every player's. The rest is ignored.
 - **Chatpad**: Green and Orange are held like modifiers; with one held a key types its symbol when it's ASCII
@@ -136,7 +148,7 @@ swaps, cold-boot persistence and corrupt/foreign driver rejection on DMG and
 CGB. It also retains the earlier mouse UI tests using explicit legacy type 3;
 those tests do not validate the hardware's mouse wire format. Use
 `tests/run_igkb.sh mouse` for the mouse UI and raw capture checks only, `tests/run_igkb.sh v2` for iGKBv2's
-(typing, Caps Lock, repeat, modifiers, wheel, chatpad, gamepad, the mouse UI on DMG and SGB).
+(typing, Caps Lock, repeat, modifiers, wheel, chatpad, extended codes, touchpad, pen, gamepad, the mouse UI on DMG and SGB).
 Gearboy's `make -C tests igkb` checks queue behavior and both firmwares' encoding.
 
 ## SNES mouse (Super Game Boy)
