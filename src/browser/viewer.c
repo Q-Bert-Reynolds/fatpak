@@ -26,6 +26,7 @@
 #include "../../modules/mapview.h"
 #include "../../modules/view.h"
 #include "../editor/build.h"
+#include "../editor/document.h"
 #include "../sgb/client.h"
 
 extern unsigned char render_background, fs_map; // ModBackground's, on the GB or the SNES (still on: the map's on screen)
@@ -93,8 +94,8 @@ static unsigned char ViewKind(const char* name) __naked {
 }
 
 // a viewer module's path into to (here, not literals: bank 1 is full, page 15 nearly): /GBCSYS/MODULES/, the name,
-// .MOD; returns its ID. which: a kind for its viewer (KIND_TILES, KIND_CSV, KIND_ANIM, KIND_TILEMAP), or an
-// editor's kind | 8 for its other module (TILETOOL, TMAPTOOL)
+// .MOD; returns its ID. which: a kind for its viewer (KIND_TILES, KIND_MAP, KIND_CSV, KIND_ANIM, KIND_TILEMAP), an
+// editor's kind | 8 for its other module (TILETOOL, TMAPTOOL), or the map's MAP_LOAD, MAP_SAVER, MAP_IMAGE (modules/mapview.h)
 static unsigned char ViewerPath(char* to, unsigned char which) __naked { // its module ID
   to; which;
   __asm
@@ -131,9 +132,10 @@ static unsigned char ViewerPath(char* to, unsigned char which) __naked { // its 
 	db	".MOD", 0
 .prefix: ;// then each name and its ID, where the copy leaves hl
 	db	"/GBCSYS/MODULES/", 0
-	db	"TILEVIEW", 0, MODULE_TILEVIEW, 0, 0, "CSVVIEW", 0, MODULE_CSVVIEW, "ANIMVIEW", 0, MODULE_ANIMVIEW ;// kinds 1-4
+	db	"TILEVIEW", 0, MODULE_TILEVIEW, "MAPVIEW", 0, MODULE_MAPVIEW, "CSVVIEW", 0, MODULE_CSVVIEW, "ANIMVIEW", 0, MODULE_ANIMVIEW ;// kinds 1-4
 	db	"TMAPVIEW", 0, MODULE_TMAPVIEW, 0, 0, 0, 0, 0, 0 ;// 5-8
-	db	"TILETOOL", 0, MODULE_TILETOOL, 0, 0, 0, 0, 0, 0, "TMAPTOOL", 0, MODULE_TMAPTOOL ;// 1 | 8, 5 | 8
+	db	"TILETOOL", 0, MODULE_TILETOOL, "MAPLOAD", 0, MODULE_MAPLOAD, "MAPSAVE", 0, MODULE_MAPSAVE ;// 1 | 8, MAP_LOAD, MAP_SAVER
+	db	"MAPIMG", 0, MODULE_MAPIMG, "TMAPTOOL", 0, MODULE_TMAPTOOL ;// MAP_IMAGE, 5 | 8
   __endasm;
 }
 
@@ -190,16 +192,37 @@ static void CacheFolders(void) {
   }
 }
 
-// MAPVIEW.MOD, with the map's folder as module_dir: when the module asks, ASM.MOD and LINK.MOD
+// FILEINFO and viewers use this scratch row only while drawing/loading (their paths): off the browser's deep stack
+extern char file_info_line[FS_NAME_SIZE];
+
+// a map's module: run's (MAP_LOAD, MAP_SAVER, MAP_IMAGE), MAPVIEW.MOD if 0 (page 15, as ViewModules: ROM0 is full)
+static unsigned char MapModule(unsigned char run) __naked {
+  run;
+  __asm
+	or	a, a
+	jr	nz, .run
+	ld	a, KIND_MAP
+.run:
+	ld	de, _file_info_line
+	call	_ViewerPath
+	ld	de, _file_info_line
+	jp	_RunModule
+  __endasm;
+}
+
+// MAPVIEW.MOD, with the map's folder as module_dir: when the module asks (a v1 map), ASM.MOD and LINK.MOD
 // build its wrapper, the image goes to the cache's path, its folders made as needed, and the
 // module runs again to show the map or what went wrong (until VIEW_MENU: ShowFileView's). Not while a
-// large file is open: its add buffer is where the assembler works. m's dir and name set
+// large file is open: its add buffer is where the assembler works. MAP_RUN: the module m->run says next
+// (a v2 map's MAPLOAD.MOD, MAPIMG.MOD, MAPSAVE.MOD), MAPVIEW.MOD if 0. m's dir and name set
 static unsigned char ViewMap(MapContext* m) {
   unsigned char result;
   module_dir = m->dir;
   while (1) {
     module_context = m;
-    if ((result = RUN_MODULE(MAPVIEW)) || module_status != MAP_BUILD) break;
+    if ((result = MapModule(m->run))) break;
+    if (module_status == MAP_RUN) continue;
+    if (module_status != MAP_BUILD) break;
     m->state = MAP_LARGE;
     if (doc_large) continue;
     ShowBusy(Str(S_ASSEMBLING));
@@ -219,9 +242,6 @@ static unsigned char ViewMap(MapContext* m) {
 // a module viewer: CSVVIEW, ANIMVIEW, or an editor's two modules, TILEVIEW.MOD (TMAPVIEW.MOD) and TILETOOL.MOD
 // (TMAPTOOL.MOD) for what it hands over (VIEW_TOOLS: its panel, undo) and the menu's choices that need it (FILE >
 // SAVE, leaving with edits: request, leave), until either returns another result (modules/tiles.h, lib/tmap.h)
-// FILEINFO and viewers use this scratch row only while drawing/loading (their paths): off the browser's deep stack
-extern char file_info_line[FS_NAME_SIZE];
-
 // (asm: SDCC's C for this loop didn't fit any page; it reads request and leave at these offsets)
 typedef char view_request_at[offsetof(ViewContext, request) == 0x23 && offsetof(ViewContext, leave) == 0x24 ? 1 : -1];
 static unsigned char ViewModules(ViewContext* v, unsigned char kind) __naked {
@@ -286,7 +306,7 @@ unsigned char ShowFileView(char* path, const FileEntry* entry, unsigned char mod
     v.dirty = v.request = v.leave = v.redraw = 0;
     v.hires = resolution == RESOLUTION_512;
     m.state = MAP_NEW;
-    m.kept = 0;
+    m.kept = m.run = 0;
     for (n = 0; path[n]; ++n) if (path[n] == '/') slash = path + n;
     while (1) {
       if (!m.kept) {
@@ -329,13 +349,16 @@ unsigned char ShowFileView(char* path, const FileEntry* entry, unsigned char mod
       PadPressed(); // (Escape latched a Start too: not the view's)
       m.state = MAP_RESUME;
       v.request = action == ACTION_SAVE ? VIEW_SAVE : 0;
-      if (v.request) action = 0;
+      if (action == ACTION_REBUILD || action >= ACTION_SAVE) { // the map's (= MAP_REBUILD, MAP_SAVE...)
+        m.state = action; // SAVE AS: its name (MAPVIEW.MOD left the map's)
+        if (action == ACTION_SAVE_AS && !AskName(MAP_SAVE_NAME(&m), S_SAVE_AS)) m.state = MAP_RESUME;
+        action = 0;
+      }
       else if (action && v.dirty) { // the editor asks about its edits first
         v.leave = action;
         action = 0;
       }
-      if (action == ACTION_REBUILD) m.state = MAP_REBUILD;
-      else if (action) break;
+      if (action) break;
       m.kept = render_background | fs_map;
       action = 0;
       if (FileViewOpen(path)) break;

@@ -1,6 +1,6 @@
 ; What a Beisbol map (.gbmap) takes from its game's headers, for MAPVIEW.MOD's build: the map viewer's wrapper
 ; includes this (/GBCSYS/MAPVIEW.INC) instead of the project's -P file, whose headers are most of a build's time.
-; Mirrors beisbolgb's src/color.inc (RGB) and src/map_loader.inc; other names a map uses (doors' targets,
+; Mirrors beisbolgb's src/color.inc (RGB), src/map_loader.inc and src/tile_anim.inc's TILE_ANIM_TYPE_*; other names a map uses (doors' targets,
 ; scripts, teams) aren't defined, and LINK.MOD links them as 0 (ASM_LOOSE).
 MACRO RGB
   DW \3 << 10 | \2 << 5 | \1
@@ -29,3 +29,7 @@ DEF MAP_AVATAR_UP EQU 128
 DEF MAP_AVATAR_DOWN EQU 192
 DEF MAP_AVATAR_STATIONARY EQU 0
 DEF MAP_AVATAR_WANDER EQU 8
+DEF TILE_ANIM_TYPE_LINEAR EQU 0
+DEF TILE_ANIM_TYPE_SCROLL EQU 1
+DEF TILE_ANIM_TYPE_SINE EQU 2
+DEF TILE_ANIM_TYPE_TEXTURE EQU 3

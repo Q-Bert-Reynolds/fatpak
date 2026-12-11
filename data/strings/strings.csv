@@ -49,10 +49,12 @@ FONT_TILES,item,,8X8 TILES,MOSAICOS 8X8
 RES_160,item,"RESOLUTION: these 3 in order, the ones that work there listed",160x144,160x144
 RES_256,item,,256x224,256x224
 RES_512,item,,512x448,512x448
-VFILE_REBUILD,item,"viewer FILE: these 4 in order (REBUILD only in the map viewer, SAVE only in the tile editor)",REBUILD,RECONSTRUIR
+VFILE_REBUILD,item,"viewer FILE: these 6 in order (REBUILD only in the map viewer, SAVE in the tile editor and the map's, SAVE AS and REVERT only in the map's)",REBUILD,RECONSTRUIR
 VFILE_OPEN_AS,item,,OPEN AS,ABRIR COMO
 VFILE_INFO,item,,INFO,INFORMACIÓN
 VFILE_SAVE,item,,SAVE,GUARDAR
+VFILE_SAVE_AS,item,,SAVE AS,GUARDAR COMO
+VFILE_REVERT,item,,REVERT,REVERTIR
 BEDIT_CUT,item,browser EDIT: these 4 in order,CUT,CORTAR
 BEDIT_COPY,item,,COPY,COPIAR
 BEDIT_PASTE,item,,PASTE,PEGAR
@@ -267,6 +269,15 @@ MAP_CANT_BUILD,box,"map viewer: a build that failed outside the assembler; a box
 MAP_ERROR_N,box,the error's number,map: error {},el mapa: error {}
 MAP_WRAPPER,box,map viewer: a build error's file when it's the generated wrapper,(wrapper),(envoltorio)
 MAP_CHUNK,row,map viewer header (Select): the chunk's number follows,chunk ,bloque 
+MAP_LINE_N,box,"map editor: a v2 map it can't read: the line's number; a box's first line, then one of the next 3",Map line {}:,Línea {} del mapa:
+MAP_LONG_LINE,box,,line too long,línea muy larga
+MAP_TOO_BIG,box,,map too big,mapa muy grande
+MAP_UNREADABLE,box,,can't read it,no se puede leer
+MAP_READ_ONLY,box,"map editor: SAVE on a v1 map (gbmapeditor's old format); a box's 2 lines, these 2 in order",Old map format:,Formato antiguo:
+MAP_READ_ONLY2,box,,can't save it,no se puede guardar
+MAP_CHANGED,box,"map editor: SAVE when the file changed on the card since it was read; a box's 2 lines, in order",Changed on card:,Cambió en tarjeta:
+MAP_CHANGED2,box,,Revert or Save As,Revierte o Guarda
+MAP_SAVING,box,map editor: busy box,Saving map...,Guardando mapa...
 CC_PASS,box,"compile progress: CC's pass, 1 to 3, above the file and line",Compiling {}/3,Compilando {}/3
 MODULE_CRASHED,bar,"a module crashed before the last restart (operation:block, FE: an RST $38); /GBCSYS/CRASH.LOG has the details",CRASH LOGGED {}:{},FALLO ANOTADO {}:{}
 HIDDEN_HIDE,item,"HIDDEN FILES: these 2 in order",HIDE,OCULTAR

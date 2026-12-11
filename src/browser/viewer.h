@@ -23,11 +23,13 @@ unsigned char ShowFileView(char* path, const FileEntry* entry, unsigned char mod
 #define MENU_INFO_PAGE 11 // path: the file
 #define MENU_DELETE    12 // path: the file (the host asks first)
 #define MENU_PASTE     13 // path: where the clipboard's goes
-#define ACTION_SAVE    14 // an editor's FILE > SAVE (MENU_EDITOR)
+#define ACTION_SAVE    14 // an editor's FILE > SAVE (MENU_EDITOR, MENU_MAP)
+#define ACTION_SAVE_AS 15 // the map's FILE > SAVE AS, REVERT (= MAP_SAVE_AS, MAP_REVERT)
+#define ACTION_REVERT  16
 #define MENU_BROWSER 0 // BrowserMenu's modes: the browser's Start menu
 #define MENU_VIEWER 2 // a viewer's Start: FILE (OPEN AS, INFO), EDIT (COPY), SETTINGS, HELP, CLOSE
 #define MENU_INFO 3 // the info page's (its INFO goes on)
-#define MENU_MAP 4 // the map viewer's: REBUILD too, and RESOLUTION's 512x448
+#define MENU_MAP 4 // the map editor's: REBUILD, SAVE, SAVE AS, REVERT too, and RESOLUTION's 512x448
 #define MENU_EDITOR 5 // the tile editor's: FILE > SAVE too, after INFO
 // Start's menu (BROWSER.MOD) over a viewer or the info page, what it chose carried out; c is the browser's,
 // its path the folder (the viewed file is its entry)

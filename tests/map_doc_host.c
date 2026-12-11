@@ -1,0 +1,182 @@
+// Runs MAPLOAD.MOD, MAPIMG.MOD and MAPSAVE.MOD (modules/mapload.c, mapimg.c, mapsave.c) on a PC:
+// tests/test_map_doc.py. usage: map_doc_host dir name [load|revert|rebuild|save|saveas NEWNAME]...
+// Each step runs the module MAPVIEW.MOD would ask for, on the same context and PSRAM, then the ones each asks
+// for (MAP_RUN), as the browser's ViewMap would: load and revert read dir/name into the document, then its
+// image is built (written to $MAPDOC_IMAGE if set), rebuild builds it again, save and saveas write it. Prints
+// a line per step: "<step> status <module_status> state <state> box <the last box's text>", then the
+// document's lines and strings counts. Fault injection for ModStream: MAPDOC_FAIL_WRITE=n (the nth write fails),
+// MAPDOC_SHORT_WRITE=n (writes half), MAPDOC_FAIL_RENAME=n, MAPDOC_FAIL_OPEN=1.
+#include <setjmp.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#define int short // the modules are built with 16-bit ints, like SDCC
+#include "../modules/mapview.h"
+#include "../modules/lib/mapdoc.h"
+#undef int
+
+static unsigned char psram[16 << 20];
+unsigned char* psram_window;
+void psram_select(unsigned short block) { psram_window = psram + (unsigned long)block * 512; }
+
+static char base[1024]; // the map's folder (module_dir)
+static char box[256];
+static jmp_buf abort_to;
+static unsigned char abort_result;
+
+typedef struct { unsigned short block, blocks; unsigned long size; } ModuleLoad; // sdk.h's, 16-bit ints
+typedef struct { unsigned char handle[64]; const char* data; unsigned short count, done; unsigned long position; } ModuleStream;
+
+void ModBox(const char* text) { snprintf(box, sizeof(box), "%s", text); }
+void ModMenu(const char* lines, unsigned char count, unsigned char selected) { // its rows joined by \n, as ModBox's
+  unsigned char i;
+  (void)selected;
+  box[0] = 0;
+  for (i = 0; i < count; ++i) snprintf(box + strlen(box), sizeof(box) - strlen(box), "%s%s", i ? "\n" : "", lines + i * 20);
+}
+void ModHideBox(void) {}
+unsigned char ModKey(void) { return 1; }
+void ModAbort(unsigned char result) { abort_result = result; longjmp(abort_to, 1); }
+unsigned long ModStat(unsigned char which) { (void)which; return 0; }
+unsigned char ModSector(unsigned long sector, unsigned short block) { (void)sector; (void)block; return 1; }
+// a string as "#id", a piece of one "#id.n": the tests read them back
+char* ModString(char* dest, unsigned short id) {
+  if (id >> 12) return dest + sprintf(dest, "#%u.%u", id & 0xFFF, id >> 12);
+  return dest + sprintf(dest, "#%u", id);
+}
+
+// like the OS's ModLoad: from the map's folder, then each folder above it
+unsigned char ModLoad(const char* name, ModuleLoad* load) {
+  char dir[1024], full[2048];
+  FILE* f;
+  long size;
+  snprintf(dir, sizeof(dir), "%s", base);
+  while (1) {
+    snprintf(full, sizeof(full), "%s/%s", dir, name);
+    if ((f = fopen(full, "rb"))) break;
+    char* slash = strrchr(dir, '/');
+    if (!slash || slash == dir) return 1;
+    *slash = 0;
+  }
+  fseek(f, 0, SEEK_END);
+  size = ftell(f);
+  fseek(f, 0, SEEK_SET);
+  load->size = size;
+  if ((size + 511) / 512 > load->blocks) {
+    fclose(f);
+    return 2;
+  }
+  if (fread(psram + (unsigned long)load->block * 512, 1, size, f) != (size_t)size) {}
+  fclose(f);
+  return 0;
+}
+
+// ModStream over the PC's files: the handle holds the FILE*
+static unsigned char scratch[512];
+static int writes, renames;
+static int Env(const char* name) { const char* v = getenv(name); return v ? atoi(v) : 0; }
+static const char* Local(const char* path) { // the stream's paths are dir/name: under base's parent
+  static char full[2048];
+  snprintf(full, sizeof(full), "%s%s", getenv("MAPDOC_ROOT") ? getenv("MAPDOC_ROOT") : "", path);
+  return full;
+}
+unsigned char ModStream(unsigned char op, void* stream) {
+  ModuleStream* s = stream;
+  FILE* f;
+  memcpy(&f, s->handle, sizeof(f));
+  switch (op) {
+    case 0: case 1: case 2:
+      if (op == 2 && Env("MAPDOC_FAIL_OPEN")) return 1;
+      if (!(f = fopen(Local(s->data), op == 0 ? "rb" : op == 1 ? "ab" : "wb"))) return 4; // FR_NO_FILE
+      memcpy(s->handle, &f, sizeof(f));
+      return 0;
+    case 4: {
+      unsigned short n = s->count;
+      ++writes;
+      if (Env("MAPDOC_FAIL_WRITE") == writes) return 1; // FR_DISK_ERR
+      if (Env("MAPDOC_SHORT_WRITE") == writes) n /= 2; // the card's full
+      s->done = (unsigned short)fwrite(s->data, 1, n, f);
+      return 0;
+    }
+    case 6:
+      fclose(f);
+      return 0;
+    case 7:
+      *(unsigned char**)stream = scratch;
+      return 0;
+    case 9:
+      return remove(Local(s->data)) ? 4 : 0;
+    case 10: {
+      const char* to;
+      char from[2048];
+      struct stat st;
+      memcpy(&to, s->handle, sizeof(to));
+      ++renames;
+      if (Env("MAPDOC_FAIL_RENAME") == renames) return 1;
+      snprintf(from, sizeof(from), "%s", Local(s->data));
+      if (stat(from, &st)) return 4; // FR_NO_FILE
+      if (!stat(Local(to), &st)) return 8; // FR_EXIST
+      snprintf(from, sizeof(from), "%s", Local(s->data));
+      return rename(from, Local(to)) ? 1 : 0;
+    }
+  }
+  return 19;
+}
+
+unsigned char MapLoadMain(MapContext* c);
+unsigned char MapImgMain(MapContext* c);
+unsigned char MapSaveMain(MapContext* c);
+
+int main(int argc, char** argv) {
+  static MapContext c;
+  static char name[256], newname[256];
+  int i;
+  if (argc < 4) {
+    fprintf(stderr, "usage: map_doc_host dir name step...\n");
+    return 2;
+  }
+  snprintf(base, sizeof(base), "%s%s", getenv("MAPDOC_ROOT") ? getenv("MAPDOC_ROOT") : "", argv[1]);
+  snprintf(name, sizeof(name), "%s", argv[2]);
+  c.dir = argv[1];
+  c.name = name;
+  c.state = MAP_NEW;
+  for (i = 3; i < argc; ++i) {
+    unsigned char status;
+    const char* step = argv[i];
+    box[0] = 0;
+    if (!strcmp(step, "saveas")) {
+      snprintf(newname, sizeof(newname), "%s", argv[++i]);
+      snprintf(MAP_SAVE_NAME(&c), 65, "%s", newname);
+      c.state = MAP_SAVE_AS;
+    }
+    else if (!strcmp(step, "save")) c.state = MAP_SAVE;
+    else if (!strcmp(step, "rebuild")) c.state = MAP_REBUILD;
+    else if (!strcmp(step, "revert")) c.state = MAP_REVERT;
+    else c.state = MAP_NEW;
+    c.run = c.state == MAP_REBUILD ? MAP_IMAGE : c.state >= MAP_SAVE && c.state <= MAP_SAVE_AS ? MAP_SAVER : MAP_LOAD;
+    do {
+      unsigned char run = c.run;
+      if (setjmp(abort_to)) status = abort_result;
+      else status = run == MAP_IMAGE ? MapImgMain(&c) : run == MAP_SAVER ? MapSaveMain(&c) : MapLoadMain(&c);
+    } while (status == MAP_RUN && c.run);
+    printf("%s status %u state %u box %s\n", step, status, c.state, box);
+    if (status == MAP_RUN && c.state == MAP_PARSED && getenv("MAPDOC_IMAGE")) {
+      FILE* f = fopen(getenv("MAPDOC_IMAGE"), "wb");
+      fwrite(psram + (unsigned long)MAP_IMG * 512, 1, MAP_IMG_BLOCKS * 512, f);
+      fclose(f);
+    }
+  }
+  {
+    MapDoc* d = (MapDoc*)(psram + (unsigned long)MAP_DOC * 512);
+    unsigned short n, ro = 0;
+    for (n = 0; n < d->lines; ++n) {
+      unsigned char* l = psram + (unsigned long)MAP_LINES * 512 + (unsigned long)n * MAP_LINE_SIZE;
+      if (l[LINE_KIND] == K_UNKNOWN) printf("unknown line %u\n", n + 1);
+      if (l[LINE_KIND] == K_CHUNK && (l[LINE_FLAGS] & LINE_READ_ONLY)) ++ro;
+    }
+    printf("lines %u strings %u stamps %u chunks %u read-only chunks %u map read-only %u crlf %u eol %u\n",
+           d->lines, d->strings, d->stamps, d->chunks, ro, d->read_only, d->crlf, d->eol);
+  }
+  return 0;
+}

@@ -2765,8 +2765,193 @@ static void MapView(const char* image,const char* symbols,const char* data,bool 
     viewing(3000);
     struct stat again;Check(!stat(cache.c_str(),&again) && again.st_mtime==built.st_mtime,"the second view reads the cache, not a build");
     Check(cell(0,1)==base && cell(2,2)==fill && cell(11,5)==stamp2,"the same map");
+    pad(Start_Key);pad(A_Key);pad(Down_Key);pad(Down_Key);pad(Down_Key);pad(A_Key); // FILE > SAVE: a v1 map can't
+    for(unsigned waited=0;boxText().find("Old map format:")==std::string::npos && waited<600;++waited)Frames(core,1);
+    Check(boxText().find("Old map format:")!=std::string::npos && boxText().find("can't save it")!=std::string::npos,"SAVE on a v1 map: it's the old format");
+    pad(A_Key);viewing(3000);
+    Check(byte("_render_background") && cell(0,1)==base && cell(2,2)==fill,"and the map again");
     close();Frames(core,90);
     printf("%s map view of .gbmap files passed\n",color?"CGB":"DMG");
+}
+
+// Milestone 1's device timing (notes/MAP_EDITOR.md), not in the suite: FATPAK_ONLY=maptiming BEISBOL=../beisbol/beisbolgb.
+// Frames from opening Beisbol's maps until they're shown: v1 (beisbolgb's git HEAD~ copy, if BEISBOL_V1 names
+// its folder) and v2 through ASM.MOD (the v2 map behind 4 KiB of comments: MAPVIEW.MOD doesn't see MAP_BEGIN
+// and builds it as a v1 map), and v2 through MAPLOAD.MOD.
+static void MapTiming(const char* image,const char* symbols,const char* data,bool color) {
+    const char* beisbol=getenv("BEISBOL");Check(beisbol,"BEISBOL names beisbolgb");
+    const char* v1=getenv("BEISBOL_V1");
+    const char* only=getenv("MAP_TIMING_MAP");
+    std::string name=only?only:"Overworld.gbmap";
+    auto text=[](const std::string& s){return std::vector<u8>(s.begin(),s.end());};
+    auto run=[&](const std::string& what,const std::vector<u8>& map){
+        char folder[]="/tmp/fatpak-maptime-XXXXXX";Check(mkdtemp(folder),"map timing SD");
+        std::string root(folder);mkdir((root+"/GBCSYS").c_str(),0700);
+        Write(root+"/GBCSYS/EDITOR.DAT",Read(data));InstallModules(root,data);
+        mkdir((root+"/src").c_str(),0700);mkdir((root+"/maps").c_str(),0700);
+        for(const char* inc:{"map_format.inc","map_loader.inc"})Write(root+"/src/"+inc,Read(std::string(beisbol)+"/src/"+inc));
+        Write(root+"/maps/map_stamps.gbstamp",Read(std::string(beisbol)+"/maps/map_stamps.gbstamp"));
+        Write(root+"/maps/"+name,map);
+        GearboyCore core;core.Init();core.SetEverdriveFolder(folder);
+        Check(core.LoadROM(image,!color),"map timing OS");auto memory=core.GetMemory();auto syms=Symbols(symbols);
+        auto byte=[&](const char* n){return memory->Read(syms.at(n));};
+        auto press=[&](Gameboy_Keys key){core.KeyPressed(key);Frames(core,4);core.KeyReleased(key);Frames(core,60);};
+        Frames(core,600);
+        press(Down_Key);press(Down_Key);press(A_Key); // GBCSYS, maps, src: into maps
+        Frames(core,120);press(Down_Key); // map_stamps.gbstamp, the map (.. first? the list from the top)
+        unsigned waited=0;
+        core.KeyPressed(A_Key);Frames(core,4);core.KeyReleased(A_Key);
+        while(!(byte("_module_busy") && byte("_render_background") && byte("_render_box_top")==255) && waited<400000){Frames(core,1);++waited;}
+        fprintf(stderr,"%s %s %s: %u frames (%.1f s)%s\n",color?"CGB":"DMG",name.c_str(),what.c_str(),waited+4,(waited+4)/59.73,waited>=400000?" (gave up)":"");
+    };
+    std::vector<u8> map=Read(std::string(beisbol)+"/maps/"+name);
+    std::string padded;for(unsigned i=0;i<80;++i)padded+="; (padding: MAPVIEW.MOD looks for MAP_BEGIN in the first 4 KiB) .......\n";
+    std::vector<u8> hidden=text(padded);hidden.insert(hidden.end(),map.begin(),map.end());
+    run("v2, MAPLOAD.MOD",map);
+    run("v2, ASM.MOD",hidden);
+    if(v1)run("v1, ASM.MOD",Read(std::string(v1)+"/"+name));
+}
+
+// A v2 .gbmap (beisbolgb's src/map_format.inc) in the map editor, on a FAT32 image (GEARBOY_SD_IMAGE: the
+// folder mirror doesn't rename or delete): MAPVIEW.MOD sees MAP_BEGIN and MAPLOAD.MOD reads it into its
+// document and builds the image from the records (no ASM.MOD: no cache, no project.gbp), which MAPVIEW.MOD
+// shows as it would the v1 map of MapView. FILE: REBUILD, OPEN AS, INFO, SAVE, SAVE AS, REVERT. SAVE writes
+// it through Test.gbmap.tmp, the old one Test.gbmap.bak, MAP_REVISION raised; SAVE again (the card's entry
+// the one the first save left, so not "changed on card"); REVERT reads it again; SAVE AS Test2.gbmap, which
+// is the map from then on. Then the card on the PC: each file as saved, no .tmp.
+static void MapEdit(const char* image,const char* symbols,const char* data,bool color) {
+    char folder[]="/tmp/fatpak-mapedit-XXXXXX";Check(mkdtemp(folder),"map edit SD");
+    std::string root(folder),card=root+"/card",img=root+"/sd.img",out=root+"/out";
+    mkdir(card.c_str(),0700);mkdir((card+"/GBCSYS").c_str(),0700);InstallModules(card,data);
+    Write(card+"/GBCSYS/EDITOR.DAT",Read(data));
+    mkdir((card+"/img").c_str(),0700);mkdir((card+"/img/maps").c_str(),0700);
+    auto text=[](const std::string& s){return std::vector<u8>(s.begin(),s.end());};
+    Write(card+"/map_stamps.gbstamp",text("GBStamps:: ;7 bytes\nGBStampBox: ;7 bytes\n  DB 2;width\n  DB 2;height\n"
+        ".tiles\n  DB 128, 129\n  DB 129, 128\n.palette\n  DB 130\n"));
+    Write(card+"/img/ui_font.tiles",std::vector<u8>(2048,0));
+    std::vector<u8> tiles(2048,0);
+    for(unsigned y=0;y<8;++y){tiles[y*2]=0xFF;tiles[16+y*2+1]=0xFF;} // 128: colour 1, 129: colour 2
+    Write(card+"/img/maps/test.tiles",tiles);
+    const std::string map=
+        "INCLUDE \"src/map_format.inc\"\n"
+        "\n"
+        "  MAP_BEGIN Test, _TestTiles, _WorldSpritesTiles\n"
+        "  MAP_REVISION 1\n"
+        "\n"
+        "  BG_PALETTE     31,31,31, 31,0,0, 0,31,0\n"
+        "  BG_PALETTE     0,0,31, 31,31,0, 0,31,31\n"
+        "  BG_PALETTE     31,0,31, 24,12,0, 0,12,24\n"
+        "  BG_PALETTE     1,2,3, 1,2,3, 1,2,3\n"
+        "  BG_PALETTE     1,2,3, 1,2,3, 1,2,3\n"
+        "  BG_PALETTE     1,2,3, 1,2,3, 1,2,3\n"
+        "  BG_PALETTE     1,2,3, 1,2,3, 1,2,3\n"
+        "  BG_PALETTE     1,2,3, 1,2,3, 1,2,3\n"
+        "  SPRITE_PALETTE 1,2,3, 1,2,3, 1,2,3\n"
+        "  SPRITE_PALETTE 1,2,3, 1,2,3, 1,2,3\n"
+        "  SPRITE_PALETTE 1,2,3, 1,2,3, 1,2,3\n"
+        "  SPRITE_PALETTE 1,2,3, 1,2,3, 1,2,3\n"
+        "  SPRITE_PALETTE 1,2,3, 1,2,3, 1,2,3\n"
+        "  SPRITE_PALETTE 1,2,3, 1,2,3, 1,2,3\n"
+        "  SPRITE_PALETTE 1,2,3, 1,2,3, 1,2,3\n"
+        "  SPRITE_PALETTE 1,2,3, 1,2,3, 1,2,3\n"
+        "\n"
+        "  TEXTS\n"
+        "\n"
+        "  DOORS\n"
+        "\n"
+        "  CHUNKS 2\n"
+        "\n"
+        "  CHUNK A, 0, 0, 0, A, B, A, B\n"
+        "  TILE_FILL  NONE, 2, 2, 6, 4, 128, 1 ;Floor\n"
+        "  TILE       SCRIPT, 8, 1, 129, 1, 0 ;Sign\n"
+        "  STAMP      NONE, 10, 5, GBStampBox\n"
+        "  STAMP_FILL NONE, 2, 8, 6, 10, GBStampBox\n"
+        "  SPRITES\n"
+        "  CHUNK_END\n"
+        "\n"
+        "  CHUNK B, 129, 2, 0, B, A, B, A\n"
+        "  SPRITES\n"
+        "  CHUNK_END\n"
+        "\n"
+        "  SCRIPTS\n"
+        "\n"
+        "  ITEMS\n"
+        "\n"
+        "  AREAS 0\n"
+        "\n"
+        "  TILE_ANIMS\n"
+        "\n"
+        "  MAP_END\n"
+        ;
+    auto revision=[&](unsigned n){std::string s=map;size_t at=s.find("MAP_REVISION 1");return s.replace(at,14,"MAP_REVISION "+std::to_string(n));};
+    Write(card+"/Test.gbmap",text(map));
+    auto shell=[&](const std::string& command){Check(!system(command.c_str()),command.c_str());};
+    shell("mkfs.vfat -F 32 -s 1 -C '"+img+"' 131072 >/dev/null"); // (the list in directory order: copied in this one)
+    for(const char* name:{"GBCSYS","img","map_stamps.gbstamp","Test.gbmap"})shell("mcopy -s -i '"+img+"' '"+card+"/"+name+"' ::/");
+    setenv("GEARBOY_SD_IMAGE",img.c_str(),1);
+    {
+        GearboyCore core;core.Init();core.SetPS2KeyboardEnabled(true);
+        Check(core.LoadROM(image,!color),"map edit OS");auto memory=core.GetMemory();auto syms=Symbols(symbols);
+        auto byte=[&](const char* name){return memory->Read(syms.at(name));};
+        auto pad=[&](Gameboy_Keys key){bool menu=key==Start_Key && memory->Read(syms.at("_render_box_top"))==255;core.KeyPressed(key);Frames(core,4);core.KeyReleased(key);Frames(core,60);for(unsigned n=0;menu && n<150 && memory->Read(syms.at("_render_box_top"))==255;++n)Frames(core,1);};
+        auto key=[&](u8 code){core.QueuePS2KeyboardScanCode(code);Frames(core,4);core.QueuePS2KeyboardScanCode(0xF0);core.QueuePS2KeyboardScanCode(code);Frames(core,30);};
+        auto row=[&](unsigned n){std::string s;for(unsigned i=0;i<40;++i)s+=char(memory->Read(syms.at("tile_buffer")+n*40+i));
+            while(!s.empty() && s.back()==' ')s.pop_back();return s;};
+        auto cell=[&](unsigned x,unsigned y){return frame[(y*8+3)*160+x*8+3];};
+        auto boxText=[&](){std::string box;for(unsigned l=0;l<8;++l)box+=Text(memory,syms.at("tile_buffer")+20*40+l*20)+"|";return box;};
+        auto viewing=[&](unsigned limit){
+            unsigned waited=0;
+            while(!(byte("_module_busy") && byte("_render_background") && byte("_render_box_top")==255) && waited<limit){Frames(core,1);++waited;}
+            Frames(core,120);return waited;};
+        auto boxSays=[&](const char* what,unsigned limit){ // frames until a box says what (limit: it didn't)
+            unsigned waited=0;
+            while(boxText().find(what)==std::string::npos && waited<limit){Frames(core,1);++waited;}
+            if(waited>=limit)fprintf(stderr,"box: %s\n",boxText().c_str());
+            return waited;};
+        auto drawn=[&](){u16 base=cell(0,1),fill=cell(2,2),sign=cell(8,1),stamp1=cell(10,5),stamp2=cell(11,5);
+            bool ok=base!=fill && base!=sign && fill!=sign && stamp1!=stamp2 && cell(6,2)==base && cell(5,3)==fill &&
+                cell(10,6)==stamp2 && cell(11,6)==stamp1 && cell(12,5)==base && cell(2,8)==stamp1 && cell(3,8)==stamp2 && cell(6,8)==base;
+            return ok && (!color || stamp1!=fill);};
+        auto file=[&](unsigned item){pad(Start_Key);pad(A_Key);for(unsigned i=0;i<item;++i)pad(Down_Key);pad(A_Key);};
+        Frames(core,600);
+        for(unsigned i=0;i<3;++i)pad(Down_Key); // GBCSYS, img, map_stamps.gbstamp, Test.gbmap
+        core.KeyPressed(A_Key);Frames(core,4);core.KeyReleased(A_Key);
+        unsigned took=viewing(6000);
+        if(took>=6000){fprintf(stderr,"busy %u box %u status %u: %s\n",byte("_module_busy"),byte("_render_box_top"),byte("_module_status"),boxText().c_str());
+            for(unsigned r=0;r<20;++r)fprintf(stderr,"row %u: %s\n",r,row(r).c_str());}
+        Check(byte("_render_background") && drawn(),"a v2 map: read, its image built from the records, shown as a v1 map's");
+        fprintf(stderr,"%s v2 map: viewed after %u frames\n",color?"CGB":"DMG",took);
+        Check(row(18)==" Test.gbmap" && row(19).find(" chunk 0  0,0")==0,"the bars: its name, where the view is");
+        pad(Start_Key);pad(A_Key);
+        Check(boxText().find(" REBUILD| OPEN AS| INFO| SAVE| SAVE AS| REVERT|")==0,"FILE: REBUILD, OPEN AS, INFO, SAVE, SAVE AS, REVERT");
+        pad(B_Key);pad(B_Key);viewing(3000);
+        file(3);took=boxSays("SAVED",3000);
+        Check(took<3000,"FILE > SAVE: SAVED");
+        fprintf(stderr,"%s v2 map: saved after %u frames\n",color?"CGB":"DMG",took);
+        pad(A_Key);viewing(3000);Check(drawn(),"and the map again");
+        file(3);Check(boxSays("SAVED",3000)<3000,"SAVE again: the card's entry is the one it saved");
+        pad(A_Key);viewing(3000);
+        file(5);viewing(3000);Check(drawn(),"REVERT: read again and shown");
+        file(4);Frames(core,120);
+        for(unsigned i=0;i<6;++i)key(0x66); // NAME.MOD: Test.gbmap less .gbmap
+        for(u8 code:{0x1E,0x49,0x34,0x32,0x3A,0x1C,0x4D})key(code); // 2.gbmap
+        key(0x5A);
+        Check(boxSays("SAVED",3000)<3000,"SAVE AS Test2.gbmap: SAVED");
+        pad(A_Key);viewing(3000);Check(drawn(),"the map again");
+        file(3);Check(boxSays("SAVED",3000)<3000,"SAVE: now Test2.gbmap");
+        pad(A_Key);viewing(3000);
+        pad(Start_Key);pad(Up_Key);pad(A_Key); // CLOSE
+        for(unsigned waited=0;(byte("_module_busy") || byte("_render_box_top")!=255) && waited<300;++waited)Frames(core,1);
+        Frames(core,90);
+        Check(row(18)==" /","CLOSE: the browser");
+    }
+    unsetenv("GEARBOY_SD_IMAGE");
+    mkdir(out.c_str(),0700);shell("mcopy -s -n -i '"+img+"' ::/ '"+out+"/'");
+    auto read=[&](const std::string& name){std::vector<u8> v=Read(out+"/"+name);return std::string(v.begin(),v.end());};
+    Check(read("Test.gbmap")==revision(3) && read("Test.gbmap.bak")==revision(2),"Test.gbmap: two saves, MAP_REVISION 3, the first's its .bak");
+    Check(read("Test2.gbmap")==revision(5) && read("Test2.gbmap.bak")==revision(4),"Test2.gbmap: SAVE AS (4), then SAVE (5)");
+    struct stat st;Check(stat((out+"/Test.gbmap.tmp").c_str(),&st) && stat((out+"/Test2.gbmap.tmp").c_str(),&st),"no .tmp left");
+    printf("%s map editor passed\n",color?"CGB":"DMG");
 }
 
 // FILE > OPEN AS forces a view, DELETE asks first and removes files and empty folders only, and A
@@ -3025,6 +3210,9 @@ int main(int argc,char** argv) {
         else if(!strcmp(only,"terminal_git")){TerminalGit(argv[1],argv[2],argv[3],false);TerminalGit(argv[1],argv[2],argv[3],true);}
         else if(!strcmp(only,"terminal_read")){TerminalRead(argv[1],argv[2],argv[3],false);TerminalRead(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"terminal")){UI(argv[1],argv[2],argv[3],false);UI(argv[1],argv[2],argv[3],true);GameProperties(argv[1],argv[2],argv[3],false);GameProperties(argv[1],argv[2],argv[3],true);}
+        if(!strcmp(only,"map")){MapView(argv[1],argv[2],argv[3],false);MapView(argv[1],argv[2],argv[3],true);}
+        if(!strcmp(only,"maptiming")){MapTiming(argv[1],argv[2],argv[3],true);}
+        if(!strcmp(only,"mapedit")){MapEdit(argv[1],argv[2],argv[3],false);MapEdit(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"csv")){CsvView(argv[1],argv[2],argv[3],false);CsvView(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"corpus")){CsvCorpus(argv[1],argv[2],argv[3],false);}
         if(!strcmp(only,"anim")){AnimView(argv[1],argv[2],argv[3],false);AnimView(argv[1],argv[2],argv[3],true);}
@@ -3060,6 +3248,7 @@ int main(int argc,char** argv) {
     TileView(argv[1],argv[2],argv[3],false);TileView(argv[1],argv[2],argv[3],true);
     TileEdit(argv[1],argv[2],argv[3],false);TileEdit(argv[1],argv[2],argv[3],true);
     MapView(argv[1],argv[2],argv[3],false);MapView(argv[1],argv[2],argv[3],true);
+    MapEdit(argv[1],argv[2],argv[3],false);MapEdit(argv[1],argv[2],argv[3],true);
     FileMenu(argv[1],argv[2],argv[3],false);FileMenu(argv[1],argv[2],argv[3],true);
     HiddenFiles(argv[1],argv[2],argv[3],false);HiddenFiles(argv[1],argv[2],argv[3],true);
     SortOrder(argv[1],argv[2],argv[3],false);SortOrder(argv[1],argv[2],argv[3],true);

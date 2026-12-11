@@ -39,8 +39,8 @@
 #define IMG_BLOCKS 64
 #define TIL 0x0240    // tiles 0-255, 16 bytes each, 8 blocks
 #define SECTOR 0x0240 // the map's directory sector, before the tiles are read
-#define CHK 0x0248    // chunks as drawn: 4 blocks each, a row of 32 tiles then its 32 palettes
-#define SLOTS 100     // chunk numbers below this keep theirs; the 9 after are drawn again each time
+#define CHK 0x0248    // chunks as drawn: 4 blocks each, a row of 32 tiles then its 32 palettes (lib/mapdoc.h's
+#define SLOTS 52      // MAP_CHK, MAP_SLOTS) chunk numbers below this keep theirs; the 9 after are drawn again each time
 
 // the cache's key, at image address 0: magic, version, the map's directory entry (time, date and
 // size), then the tileset's path from KEY_TILES, NUL ended
@@ -134,7 +134,8 @@ static unsigned char Load(const char* name, unsigned short block, unsigned char 
 // --- The cache's key -----------------------------------------------------------------------------
 
 // the map's tileset: the first _...Tiles name in its first 4 KiB (the header's), as
-// img/maps/snake_case.tiles in tiles, else "". ModRead (into text): before anything closes the map
+// img/maps/snake_case.tiles in tiles, else "". ModRead (into text): before anything closes the map.
+// A MAP_BEGIN before it: a v2 map (m->v2), which MAPLOAD.MOD reads
 static unsigned char Same(const char* a, const char* b) { // a starts with b
   while (*b) if (*a++ != *b++) return 0;
   return 1;
@@ -143,16 +144,17 @@ static void TilesPath(void) {
   char name[40], *dst, c;
   unsigned char n = 0, got, i;
   unsigned short pos = 0;
-  tiles[0] = 0;
+  tiles[0] = m->v2 = 0;
   while (pos < 4096 && (got = ModRead(pos, text, MODULE_SOURCE_CHUNK))) {
     for (i = 0; i < got; ++i) {
       c = text[i];
       if (c == '_' || (unsigned char)((c | 0x20) - 'a') < 26 || (unsigned char)(c - '0') < 10) { // a name's
-        if (n < sizeof(tiles) - 16 && (n || c == '_')) name[n++] = c;
+        if (n < sizeof(tiles) - 16) name[n++] = c;
         continue;
       }
       name[n] = 0;
-      if (n > 6 && Same(name + n - 5, "Tiles")) {
+      if (n == 9 && Same(name, "MAP_BEGIN")) m->v2 = 1;
+      if (n > 6 && name[0] == '_' && Same(name + n - 5, "Tiles")) {
         dst = PutText(tiles, "img/maps/"); // _WorldSpritesTiles: img/maps/world_sprites.tiles
         for (i = 1; i < n - 5; ++i) {
           c = name[i];
@@ -259,6 +261,7 @@ static unsigned char Wrapper(void) {
   return MAP_BUILD;
 }
 
+// a box's two lines: strings id and id + 1
 // a box's two lines: strings id and id + 1
 static char* Lines(unsigned int id) {
   char* end = ModString(text, id);
@@ -823,28 +826,54 @@ static void View(unsigned char resume) {
 }
 
 // Start: VIEW_MENU (modules/view.h), the host's menu, after which it runs again with MAP_RESUME (the map,
-// tiles and drawn chunks still in PSRAM) or MAP_REBUILD
+// tiles and drawn chunks still in PSRAM), MAP_REBUILD, or (a v2 map) MAP_SAVE, MAP_SAVE_AS or MAP_REVERT,
+// which MAPLOAD.MOD and MAPSAVE.MOD carry out (MAP_RUN); they come back with MAP_PARSED (the image built:
+// view it where m->view says, cleared for a new map) or MAP_RESUME. A v1 map can't be saved
 unsigned char ModuleMain(MapContext* context) {
-  unsigned char i, resume;
+  unsigned char i, resume, fresh;
   m = context;
   if (m->state == MAP_LARGE || (m->state == MAP_BUILT && (m->result || m->status))) return Report();
-  if (m->state == MAP_REBUILD) { // FILE > REBUILD: the key and tileset from the cache
-    m->state = MAP_NEW;
-    FromKey();
-    return Wrapper();
+  if (m->state >= MAP_REBUILD) {
+    if (m->v2) {
+      m->run = m->state == MAP_REBUILD ? MAP_IMAGE : (unsigned char)(m->state - MAP_SAVE) < 2 ? MAP_SAVER : MAP_LOAD;
+      return MAP_RUN;
+    }
+    if (m->state == MAP_REBUILD) { // FILE > REBUILD: the key and tileset from the cache
+      m->state = MAP_NEW;
+      FromKey();
+      return Wrapper();
+    }
+    ModString(text, S_MAP_READ_ONLY); // (ModMenu's lines, BOX_STRIDE apart: ModBox keeps 19 characters in all)
+    ModString(text + BOX_STRIDE, S_MAP_READ_ONLY2);
+    ModMenu(text, 2, 0xFF);
+    while (!ModKey());
+    ModHideBox();
+    m->state = MAP_RESUME;
+    m->kept = 0;
   }
-  if (!(resume = m->state == MAP_RESUME)) {
+  resume = !(fresh = m->state != MAP_RESUME);
+  if (m->state == MAP_PARSED) {
+    FromKey();
+    resume = 1;
+  }
+  else if (fresh) {
     ModBox(Str(S_MAP_READING));
     key[0] = 'F'; key[1] = 'P'; key[2] = 'M'; key[3] = 'C'; key[4] = KEY_VERSION;
     for (i = KEY_ENTRY; i < KEY_SIZE; ++i) key[i] = 0;
     if (m->state == MAP_NEW) {
       Entry();
       TilesPath();
+      if (m->v2) {
+        m->run = MAP_LOAD;
+        return MAP_RUN;
+      }
     }
     if (!Cached()) {
       if (m->state != MAP_NEW) { m->result = 0xFF; return Report(); } // built, but not readable
       return Wrapper();
     }
+  }
+  if (fresh) {
     for (at = 0; at < 8 * 512; ++at) { // tiles: none until a file has them
       Window(TIL + (at >> 9));
       WINDOW[at & 511] = 0;
@@ -864,8 +893,9 @@ unsigned char ModuleMain(MapContext* context) {
   full = m->full; // SETTINGS > FULL SCREEN and RESOLUTION
   hires = sgb && m->hires;
   Size();
-  if (!resume) ModHideBox();
+  if (fresh) ModHideBox();
   View(resume);
+  PutText(MAP_SAVE_NAME(m), m->name)[0] = 0; // (SAVE AS's to start from: the build's context is done with)
   return VIEW_MENU;
 }
 

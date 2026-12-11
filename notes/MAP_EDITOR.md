@@ -1,6 +1,7 @@
 # Map editor plan
 
-Status: design, not started (2026-12-03). MAPVIEW becomes a map editor for
+Status: milestones 1, 3 and 4 done (2026-12-11): the v2 format, the document and its
+save; see [Progress](#progress). Milestone 2 (Unity) is separate. MAPVIEW becomes a map editor for
 building Beisbol maps on a Game Boy with the joypad alone, using the existing
 tiles and stamps. Unity stays: most of the game is still made there, so maps
 must move freely between Unity and the device. Drawing tiles and writing game
@@ -252,6 +253,51 @@ replace the map and redraw it on return. In SGB fullscreen, all drawing goes
 through `ModBackground`'s SNES commands. The cursor, selection and collision
 overlays must never change saved tiles. Prototype one cursor/outline style on
 every display mode before building the tools around it.
+
+## Progress
+
+**2026-12-11: milestones 1, 3 and 4.**
+
+- **Format.** `beisbolgb/src/map_format.inc` and `beisbolgb/convert_maps.py` (v1 to v2,
+  strict: it refuses what it doesn't recognise). All five maps converted; `make rom`
+  is byte-identical, and so is ASM.MOD's code (`build/asm_host`). Overworld went from
+  245 KB to 68 KB (1,296 lines). Where it differs from the sketch above:
+  - Records stay in the binary's order (header, palettes, texts, doors, chunks,
+    scripts, items, areas, tile animations), not tables first. Byte identity needs
+    that order, and forward references work anyway: rgbasm and ASM.MOD both resolve
+    constants defined later in `DB`. Counts the macros can't know yet (an area's
+    encounters, the tile animations) are such forward constants.
+  - `NONE` and `NONE_FILL` are `COLLISION` and `COLLISION_FILL`: the game defines
+    `NONE`. `MAP_REVISION n` follows `MAP_BEGIN` and emits no bytes.
+  - `CHUNK` links are the chunks' names (`CHUNK A, tile, pal, area, N, E, S, W`).
+- **Model.** MAPLOAD.MOD reads a v2 map into a line table: one 32-byte record per
+  line (macro, up to 12 16-bit fields, a mask of which are strings, the comment),
+  with strings kept once in a string table. Lines it doesn't understand are kept
+  verbatim and make their chunk read only (the whole map outside chunks).
+  MAPIMG.MOD builds the image from the records: what ASM.MOD would build
+  (`ASM_LOOSE`, names the map doesn't define are 0), so MAPVIEW.MOD draws it like a
+  v1 map's cache. The PSRAM layout is in `modules/lib/mapdoc.h`: 52 drawn-chunk
+  slots (was 100) pay for the lines (2,048) and strings (32 KiB).
+  `tests/test_map_doc.py` runs all three modules natively: round trips, the image
+  against ASM.MOD's, malformed input.
+- **Save.** MAPSAVE.MOD writes `<name>.tmp`, removes `<name>.bak`, renames the map to
+  `.bak` and the `.tmp` to the map; any failure removes the `.tmp` and leaves the
+  map. It reuses `ModStream` (ABI 22) with rename and unlink, so no new ABI was
+  needed. SAVE refuses when the map's directory entry changed since it was read or
+  saved. SAVE AS saves under a new name, and from then on the map is that file.
+  REVERT reads the file again. Every save raises `MAP_REVISION`. A v1 map can't be
+  saved. Tests cover failed opens, writes and renames, short writes (a full card),
+  and on the device (Gearboy, a FAT32 image: `MapEdit` in
+  `tests/test_browser_menu.cpp`) save, save again, revert and SAVE AS.
+- **Device timing.** A v2 map opens through MAPLOAD.MOD and MAPIMG.MOD (no
+  assembler, no cache): the test map in 191 frames on CGB, saved in 28. Overworld's
+  device build time is **not measured yet**: `FATPAK_ONLY=maptiming` (MapTiming in
+  `tests/test_browser_menu.cpp`: v1 and v2 through ASM.MOD, v2 through MAPLOAD.MOD)
+  is unfinished. Its first run didn't see Overworld shown within 400,000 frames, and
+  it isn't known whether its folder navigation or the device is at fault.
+- **Modules.** MAPVIEW.MOD runs the others through the host (`MAP_RUN` and
+  `MapContext.run`; `ViewMap` and `ViewerPath` in `src/browser/viewer.c`). MAPVIEW
+  has 8 bytes left, so the editor shell (milestone 5) has to live in its own module.
 
 ## Milestones
 
