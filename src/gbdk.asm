@@ -190,8 +190,9 @@ ENDC
     jr .rowLoop\@
 ENDM
 
-SECTION "GBDK WRAM Vars", WRAM0, ALIGN[8]
-;ensure OAM buffer starts at $XX00 and is not in switchable WRAM, see gbdk_SetupDMATransfer
+SECTION "GBDK WRAM Vars", WRAM0[$C100];OAM_BUFFER (src/constants.asm, included after this file: src/main.asm asserts they agree)
+;ensure OAM buffer starts at $XX00 and is not in switchable WRAM, see gbdk_SetupDMATransfer; fixed: modules
+;place MODULE_SPRITE there (src/constants.asm)
 oam_buffer:: DS 4*40
 
 SECTION "GBDK Code", ROM0

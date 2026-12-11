@@ -2080,10 +2080,11 @@ static void TilemapView(const char* image,const char* symbols,const char* data,b
     close();
     open("wide.tilemap"," 32x20");
     Check(memory->Read(0xFF43)==0 && memory->Read(0xFF42)==248,"bigger than the view: from its top left");
-    core.KeyPressed(Right_Key);Frames(core,40);core.KeyReleased(Right_Key);Frames(core,10);
-    unsigned scx=memory->Read(0xFF43);Check(scx>=30 && scx<=50,"Right scrolls a pixel a frame");
-    core.KeyPressed(B_Key);core.KeyPressed(Down_Key);Frames(core,60);core.KeyReleased(Down_Key);core.KeyReleased(B_Key);Frames(core,10);
-    Check(memory->Read(0xFF42)==(unsigned)((160-128-8)&255),"B held runs, to the map's bottom");
+    for(unsigned i=0;i<15;++i)pad(Right_Key);
+    unsigned scx=memory->Read(0xFF43);Check(scx==15*8+4-80,"the view glides after the cursor, keeping it centred");
+    Check(memory->Read(0xC100+39*4+1)==15*8-scx+8,"the cursor sprite on its cell");
+    core.KeyPressed(B_Key);Frames(core,8);for(unsigned i=0;i<5;++i)pad(Down_Key);core.KeyReleased(B_Key);Frames(core,30);
+    Check(memory->Read(0xFF42)==(unsigned)((160-128-8)&255),"B held: four cells a press, to the map's bottom");
     pad(Start_Key);Frames(core,90);Check(byte("_render_box_rows")==7,"Start: the viewer's menu");
     pad(B_Key);Frames(core,240);
     if(memory->Read(0xFF43)!=scx)fprintf(stderr,"scx %u (was %u) scy %u footer '%s' box %u\n",memory->Read(0xFF43),scx,memory->Read(0xFF42),row(19).c_str(),byte("_render_box_top"));
@@ -2100,6 +2101,87 @@ static void TilemapView(const char* image,const char* symbols,const char* data,b
     Check(cell(0,0)==2 && cell(1,0)==0,"a folder's set: <folder>.asm, away_ dropped");
     footer(" 2x1 3 tiles","no palettes");
     printf("%s tilemap view passed\n",color?"CGB":"DMG");
+}
+
+// The tilemap editor (TMAPVIEW.MOD with TMAPTOOL.MOD, modules/lib/tmap.h) on a 3x2 image of 3 tiles: the cursor
+// sprite, Select's panel in the $9C00 map's rows under the view (ModBackground mode 5), a tile picked, the pencil,
+// undo and redo from the panel, the fill, FILE > SAVE, then CLOSE with edits: DISCARD EDITS.
+static void TilemapEdit(const char* image,const char* symbols,const char* data,bool color) {
+    char folder[]="/tmp/fatpak-tmedit-XXXXXX";Check(mkdtemp(folder),"tilemap edit SD");
+    std::string root(folder);mkdir((root+"/GBCSYS").c_str(),0700);
+    Write(root+"/GBCSYS/EDITOR.DAT",Read(data));InstallModules(root,data);
+    std::vector<u8> t3(48,0);for(unsigned i=0;i<16;i+=2){t3[i]=0xFF;t3[16+i+1]=0xFF;t3[32+i]=0xFF;t3[32+i+1]=0xFF;} // colours 1, 2, 3
+    std::string asmtext="DEF _PIC_ROWS EQU 2\nDEF _PIC_COLUMNS EQU 3\n_PicColors:\n  RGB 31,  0,  0\n  RGB  0, 31,  0\n  RGB  0,  0, 31\n  RGB 31, 31,  0\n"
+        "_PicPaletteMap:\n  DB 0,1,0\n  DB 1,0,1\n_PicTiles: INCBIN \"img/pic.tiles\"\n";
+    Write(root+"/pic.asm",std::vector<u8>(asmtext.begin(),asmtext.end()));
+    Write(root+"/pic.tiles",t3);Write(root+"/pic.tilemap",std::vector<u8>{0,1,2,2,1,0});
+    GearboyCore core;core.Init();core.SetEverdriveFolder(folder);core.SetPS2KeyboardEnabled(true);
+    Check(core.LoadROM(image,!color),"tilemap edit OS");auto memory=core.GetMemory();auto syms=Symbols(symbols);
+    auto byte=[&](const char* name){return memory->Read(syms.at(name));};
+    auto row=[&](unsigned n){std::string s;for(unsigned i=0;i<40;++i){unsigned c=memory->Read(syms.at("tile_buffer")+n*40+i);if(!c)break;s+=char(c);}
+        while(!s.empty() && s.back()==' ')s.pop_back();return s;};
+    auto pad=[&](Gameboy_Keys key){bool menu=key==Start_Key && byte("_render_box_top")==255;core.KeyPressed(key);Frames(core,4);core.KeyReleased(key);Frames(core,30);for(unsigned n=0;menu && n<150 && byte("_render_box_top")==255;++n)Frames(core,1);};
+    auto until=[&](const char* footer){for(unsigned n=0;row(19).find(footer)!=0 && n<900;++n)Frames(core,1);Frames(core,30);
+        if(row(19).find(footer)!=0)fprintf(stderr,"footer '%s', wanted '%s'\n",row(19).c_str(),footer);return row(19).find(footer)==0;};
+    auto cell=[&](unsigned x,unsigned y){return (unsigned)memory->GetVRAMBank0()[0x1800+y*32+x];};
+    auto sprite=[&](unsigned i){return (unsigned)memory->Read(0xC100+39*4+i);};
+    auto shot=[&](const char* name){if(const char* dir=getenv("FATPAK_SCREENSHOT")){
+        std::string path=std::string(dir)+"/tmap_"+name+(color?"_cgb.ppm":"_dmg.ppm");
+        FILE* f=fopen(path.c_str(),"wb");fprintf(f,"P6 160 144 255\n");
+        for(unsigned i=0;i<160*144;++i){u16 p=frame[i];u8 rgb[3]={u8((p>>11)<<3),u8(((p>>5)&63)<<2),u8((p&31)<<3)};fwrite(rgb,1,3,f);}
+        fclose(f);}};
+    Frames(core,600);
+    auto selected=[&](){for(unsigned r=0;r<18;++r)if(memory->Read(syms.at("_render_sel")+(r+1)*2+1))return r;return 99u;};
+    unsigned at=18;for(unsigned n=0;n<300 && at==18;++n){Frames(core,1);for(at=0;at<18 && row(at)!=" pic.tilemap";++at);}
+    Check(at<18,"the tilemap in the list");
+    for(unsigned n=0;n<20 && selected()!=at;++n)pad(selected()<at?Down_Key:Up_Key);
+    core.KeyPressed(A_Key);Frames(core,4);core.KeyReleased(A_Key);
+    Check(until(" 3x2 3 tiles"),"the editor opens");
+    Check(sprite(0)==8+56+16 && sprite(1)==68+8 && sprite(2)==127,"the cursor sprite on cell 0, 0 of the centred map");
+    pad(Select_Key);
+    Check(until(" Tile 0"),"Select: the tool panel, its first button (a tile) named in the footer");
+    const u8* bank=color?memory->GetVRAMBank1():memory->GetVRAMBank0();
+    Check(memory->Read(0xFF43)==192 && memory->Read(0xFF42)==(unsigned)((-56-8)&255),"the view snapped to whole cells");
+    Check(memory->GetVRAMBank0()[0x1C00+4*32+24]==122 && memory->GetVRAMBank0()[0x1C00+5*32+24]==42 && memory->GetVRAMBank0()[0x1C00+8*32+(24+19)%32]==42+79,
+        "the panel's cells in the $9C00 map's rows from the view's line 96");
+    Check(bank[0x7A0]==0xFF && bank[0x7A1]==0xFF,"the separator's tile: its top line");
+    Check(sprite(0)==0,"the cursor hidden under the panel");
+    shot("panel");
+    pad(Right_Key);pad(Right_Key);Check(until(" Tile 2"),"right: the next tile");
+    pad(A_Key);Check(until(" 3x2 3 tiles"),"a tile closes the panel");
+    Check(memory->Read(0xFF43)==(unsigned)((256-68)&255),"the view glides back to the map's centred place");
+    pad(A_Key);Frames(core,10);
+    Check(cell(0,0)==2 && cell(1,0)==1,"A: the pencil puts the tile in the cursor's cell");
+    pad(Select_Key);Check(until(" Tile 2"),"the panel again, where it was");
+    for(unsigned i=0;i<6;++i)pad(Right_Key);
+    Check(until(" Undo"),"right past A's tools: undo");
+    pad(A_Key);Frames(core,10);Check(cell(0,0)==0,"undo, shown with the panel up");
+    pad(Down_Key);Check(until(" Redo"),"down: redo");
+    pad(A_Key);Frames(core,10);Check(cell(0,0)==2,"redo");
+    pad(Up_Key);pad(Left_Key);pad(Left_Key);Check(until(" Fill"),"the fill");
+    pad(A_Key);Check(until(" 3x2 3 tiles"),"a tool closes the panel");
+    pad(Right_Key);pad(A_Key);Frames(core,10);
+    Check(cell(1,0)==2 && cell(1,1)==2 && cell(2,1)==0 && cell(0,1)==2,"the fill: the cell's tile, and those of it joined to it");
+    pad(Start_Key);Frames(core,90);pad(A_Key);Frames(core,60);pad(Down_Key);pad(Down_Key);pad(A_Key); // FILE: OPEN AS, INFO, SAVE (the menu over a map takes a while)
+    Check(until(" SAVED"),"FILE > SAVE: SAVED in the footer");
+    std::vector<u8> want{2,2,2,2,2,0};
+    Check(Read(root+"/pic.tilemap")==want,"the file as edited, byte for byte");
+    Frames(core,60);
+    pad(Left_Key);pad(Down_Key);
+    pad(Select_Key);Check(until(" Fill"),"the panel");
+    for(unsigned i=0;i<5;++i)pad(Left_Key); // (the pencil, then past the gap: tiles 4 to 1)
+    Check(until(" Tile 1"),"left: back to the tiles");
+    pad(A_Key);Check(until(" 3x2 3 tiles"),"tile 1 picked");
+    pad(A_Key);Frames(core,10);
+    Check(cell(0,1)==1 && cell(0,0)==1 && cell(2,1)==0,"another edit: the fill again, with tile 1");
+    pad(Start_Key);Frames(core,90);pad(Up_Key);pad(A_Key); // CLOSE
+    Check(until(" Unsaved edits") && byte("_render_box_top")!=255,"CLOSE with edits asks first");
+    pad(Down_Key);pad(A_Key); // DISCARD EDITS
+    for(unsigned n=0;row(18)!=" /" && n<600;++n)Frames(core,1);
+    Frames(core,60);
+    Check(byte("_render_text")==0 && row(18)==" /","DISCARD EDITS: back to the browser");
+    Check(Read(root+"/pic.tilemap")==want,"the file as saved");
+    printf("%s tilemap editor passed\n",color?"CGB":"DMG");
 }
 
 // Beisbol's images (~/Projects/beisbol/beisbolgb/img, BEISBOL_GB; skipped without them): each viewed with its
@@ -2948,6 +3030,7 @@ int main(int argc,char** argv) {
         if(!strcmp(only,"anim")){AnimView(argv[1],argv[2],argv[3],false);AnimView(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"tiles")){for(bool color:{false,true}){TileView(argv[1],argv[2],argv[3],color);TileEdit(argv[1],argv[2],argv[3],color);}}
         if(!strcmp(only,"tilemap")){TilemapView(argv[1],argv[2],argv[3],false);TilemapView(argv[1],argv[2],argv[3],true);}
+        if(!strcmp(only,"tmapedit")){TilemapEdit(argv[1],argv[2],argv[3],false);TilemapEdit(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"tmapcorpus")){TilemapCorpus(argv[1],argv[2],argv[3],false);TilemapCorpus(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"animcorpus")){AnimCorpus(argv[1],argv[2],argv[3],false);AnimCorpus(argv[1],argv[2],argv[3],true);}
         return 0;}
@@ -2972,6 +3055,7 @@ int main(int argc,char** argv) {
     AnimView(argv[1],argv[2],argv[3],false);AnimView(argv[1],argv[2],argv[3],true);
     AnimCorpus(argv[1],argv[2],argv[3],true);
     TilemapView(argv[1],argv[2],argv[3],false);TilemapView(argv[1],argv[2],argv[3],true);
+    TilemapEdit(argv[1],argv[2],argv[3],false);TilemapEdit(argv[1],argv[2],argv[3],true);
     TilemapCorpus(argv[1],argv[2],argv[3],true);
     TileView(argv[1],argv[2],argv[3],false);TileView(argv[1],argv[2],argv[3],true);
     TileEdit(argv[1],argv[2],argv[3],false);TileEdit(argv[1],argv[2],argv[3],true);

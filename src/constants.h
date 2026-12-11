@@ -94,6 +94,8 @@
 #define TB_WIDTH  TB_COLS*8//pixels per row
 #define TB_STRIDE 40//characters per row in tile_buffer
 #define RENDER_SPANS 5//render_spans: other selections' spans on rows that have one (src/editor/carets.asm)
+#define OAM_BUFFER 0xC100u//oam_buffer's fixed address (src/gbdk.asm), for a module's sprite
+#define MODULE_SPRITE 39//a module's own sprite in oam_buffer (TMAPVIEW's cursor): hidden (y 0) before it returns
 #define MAX_SCREEN_ROWS 56//logical row capacity: 512x448's (SGB fullscreen)// the GB renderer remains 18 rows
 #define RESOLUTION_512 2//SETTINGS > RESOLUTION's 512x448 (src/sgb/client.h)
 #define GB_MAX_ROWS 28//the GB renderer's tables (render_row_blocks, ring_blocks), filled only in its layout

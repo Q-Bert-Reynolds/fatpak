@@ -1,12 +1,13 @@
 // Views of files the editor can't show: .tiles, .tile and .2bpp (2bpp Game Boy tiles, as img2rgbds.py writes
-// them) in the tile editor, TILEVIEW.MOD with TILETOOL.MOD (modules/tiles.h: ViewTiles; its menu has SAVE), .csv tables in CSVVIEW.MOD
+// them) in the tile editor, TILEVIEW.MOD with TILETOOL.MOD (modules/tiles.h: ViewModules; its menu has SAVE), .csv tables in CSVVIEW.MOD
 // (modules/csvview.c, notes/SPREADSHEET.md), Beisbol .gbms metasprites in ANIMVIEW.MOD (modules/animview.c,
-// notes/ANIMATION.md), Beisbol .tilemap images (with their .asm) in TMAPVIEW.MOD (modules/tmapview.c),
+// notes/ANIMATION.md), Beisbol .tilemap images (with their .asm) in the tilemap editor, TMAPVIEW.MOD with TMAPTOOL.MOD (modules/lib/tmap.h),
 // Beisbol .gbmap maps in MAPVIEW.MOD
 // (modules/mapview.c), and binary files (a NUL in the first sector; text never has one) in
 // HEXVIEW.MOD (modules/hexview.c). HEXVIEW reads the file through ModRead, TILEVIEW too past 112 KiB. MAPVIEW
 // views a cache of the map assembled (ViewMap): the first time, or after the map changes, ASM.MOD and
 // LINK.MOD build it from a wrapper the module writes, and it goes to /GBCSYS/CACHE.
+#include <stddef.h>
 #include "viewer.h"
 #include "../input.h"
 #include "paths.h"
@@ -91,33 +92,48 @@ static unsigned char ViewKind(const char* name) __naked {
   __endasm;
 }
 
-// CSVVIEW's, ANIMVIEW's or TMAPVIEW's path for KIND_CSV, KIND_ANIM or KIND_TILEMAP into to (here, not
-// literals: bank 1 is full; their IDs follow each other as the kinds do)
-#if MODULE_ANIMVIEW != MODULE_CSVVIEW + 1 || MODULE_TMAPVIEW != MODULE_CSVVIEW + 2
-#error "the viewers' module IDs must follow their kinds"
-#endif
-static void ViewerPath(char* to, unsigned char kind) __naked {
-  to; kind;
+// a viewer module's path into to (here, not literals: bank 1 is full, page 15 nearly): /GBCSYS/MODULES/, the name,
+// .MOD; returns its ID. which: a kind for its viewer (KIND_TILES, KIND_CSV, KIND_ANIM, KIND_TILEMAP), or an
+// editor's kind | 8 for its other module (TILETOOL, TMAPTOOL)
+static unsigned char ViewerPath(char* to, unsigned char which) __naked { // its module ID
+  to; which;
   __asm
-	ld	hl, .paths
-	sub	a, KIND_CSV
-	jr	z, .copy
+	ld	c, a
+	ld	hl, .prefix
+	call	.copy
+	ld	a, c
+	dec	a ;// (the table from kind 1)
+	jr	z, .name
 	ld	b, a
 .skip:
 	ld	a, [hl+]
 	or	a, a
 	jr	nz, .skip
+	inc	hl ;// (its ID)
 	dec	b
 	jr	nz, .skip
-.copy:
+.name:
+	call	.copy
+	ld	c, [hl]
+	ld	hl, .suffix
+	call	.copy
+	ld	[de], a ;// (0)
+	ld	a, c
+	ret
+.copy: ;// up to hl's 0 (hl past it, a 0), de at the end
 	ld	a, [hl+]
+	or	a, a
+	ret	z
 	ld	[de], a
 	inc	de
-	or	a, a
-	jr	nz, .copy
-	ret
-.paths:
-	db	"/GBCSYS/MODULES/CSVVIEW.MOD", 0, "/GBCSYS/MODULES/ANIMVIEW.MOD", 0, "/GBCSYS/MODULES/TMAPVIEW.MOD", 0
+	jr	.copy
+.suffix:
+	db	".MOD", 0
+.prefix: ;// then each name and its ID, where the copy leaves hl
+	db	"/GBCSYS/MODULES/", 0
+	db	"TILEVIEW", 0, MODULE_TILEVIEW, 0, 0, "CSVVIEW", 0, MODULE_CSVVIEW, "ANIMVIEW", 0, MODULE_ANIMVIEW ;// kinds 1-4
+	db	"TMAPVIEW", 0, MODULE_TMAPVIEW, 0, 0, 0, 0, 0, 0 ;// 5-8
+	db	"TILETOOL", 0, MODULE_TILETOOL, 0, 0, 0, 0, 0, 0, "TMAPTOOL", 0, MODULE_TMAPTOOL ;// 1 | 8, 5 | 8
   __endasm;
 }
 
@@ -200,24 +216,55 @@ static unsigned char ViewMap(MapContext* m) {
   return result;
 }
 
-// the tile editor: TILEVIEW.MOD, and TILETOOL.MOD for what it hands over (VIEW_TOOLS: its panel, undo) and the
-// menu's choices that need it (FILE > SAVE, leaving with edits: request, leave), until either returns another
-// result (modules/tiles.h)
-static unsigned char ViewTiles(ViewContext* v) {
-  unsigned char result;
-  do {
-    module_context = v; // (RunModule clears it)
-    result = v->request || v->leave ? RUN_MODULE(TILETOOL) : RUN_MODULE(TILEVIEW);
-  } while (!result && module_status == VIEW_TOOLS);
-  return result;
+// a module viewer: CSVVIEW, ANIMVIEW, or an editor's two modules, TILEVIEW.MOD (TMAPVIEW.MOD) and TILETOOL.MOD
+// (TMAPTOOL.MOD) for what it hands over (VIEW_TOOLS: its panel, undo) and the menu's choices that need it (FILE >
+// SAVE, leaving with edits: request, leave), until either returns another result (modules/tiles.h, lib/tmap.h)
+// FILEINFO and viewers use this scratch row only while drawing/loading (their paths): off the browser's deep stack
+extern char file_info_line[FS_NAME_SIZE];
+
+// (asm: SDCC's C for this loop didn't fit any page; it reads request and leave at these offsets)
+typedef char view_request_at[offsetof(ViewContext, request) == 0x23 && offsetof(ViewContext, leave) == 0x24 ? 1 : -1];
+static unsigned char ViewModules(ViewContext* v, unsigned char kind) __naked {
+  v; kind;
+  __asm
+	push	de ;// v
+	ld	c, a ;// kind
+.again:
+	pop	de
+	push	de
+	ld	hl, _module_context ;// (RunModule clears it)
+	ld	[hl], e
+	inc	hl
+	ld	[hl], d
+	ld	hl, 0x23 ;// request, then leave: either, the editor's other module (kind | 8)
+	add	hl, de
+	ld	a, [hl+]
+	or	a, [hl]
+	ld	a, c
+	jr	z, .view
+	or	a, 8
+.view:
+	push	bc
+	ld	de, _file_info_line
+	call	_ViewerPath
+	ld	de, _file_info_line
+	call	_RunModule
+	pop	bc
+	or	a, a
+	jr	nz, .done
+	ld	a, [_module_status]
+	cp	a, VIEW_TOOLS
+	jr	z, .again
+	xor	a, a
+.done:
+	pop	de
+	ret
+  __endasm;
 }
 
 // Start in a viewer (VIEW_MENU): BrowserMenu (MENU_VIEWER, MENU_MAP), and the view again where it was;
 // a map still on screen (only the menu's boxes covered it) isn't drawn again, the map's REBUILD builds it
 unsigned char ShowFileView(char* path, const FileEntry* entry, unsigned char mode, BrowseContext* c) {
-  // FILEINFO and viewers use this scratch row only while drawing/loading.
-  // Keep it off the browser's deep stack.
-  extern char file_info_line[FS_NAME_SIZE];
   ViewContext v;
   MapContext m;
   unsigned char result, kind = mode == VIEW_TILES ? KIND_TILES : mode == VIEW_SHEET ? KIND_CSV : mode ? KIND_HEX : ViewKind(entry->name),
@@ -265,11 +312,7 @@ unsigned char ShowFileView(char* path, const FileEntry* entry, unsigned char mod
         module_dir = path;
         v.name = slash + 1;
         v.dir = path;
-        if (kind == KIND_TILES) result = ViewTiles(&v);
-        else {
-          ViewerPath(file_info_line, kind);
-          result = RunModule(file_info_line, MODULE_CSVVIEW + kind - KIND_CSV);
-        }
+        result = ViewModules(&v, kind);
         module_dir = 0;
         *slash = '/';
       }
@@ -281,7 +324,7 @@ unsigned char ShowFileView(char* path, const FileEntry* entry, unsigned char mod
       }
       FileViewClose(); // (INFO reads it)
       *slash = 0;
-      action = BrowserMenu(c, kind == KIND_MAP ? MENU_MAP : kind == KIND_TILES ? MENU_EDITOR : MENU_VIEWER);
+      action = BrowserMenu(c, kind == KIND_MAP ? MENU_MAP : kind == KIND_TILES || kind == KIND_TILEMAP ? MENU_EDITOR : MENU_VIEWER);
       *slash = '/';
       PadPressed(); // (Escape latched a Start too: not the view's)
       m.state = MAP_RESUME;

@@ -608,10 +608,10 @@ RenderLCDInterrupt::
 .wx
   ldh [rWX], a
   ldh a, [rLCDC]
-  and a, ~(LCDCF_BG8000 | LCDCF_WINON)
+  and a, ~(LCDCF_BG8000 | LCDCF_WINON | LCDCF_BG9C00)
   ld c, a
   ld a, b
-  and a, LCDCF_BG8000 | LCDCF_WINON
+  and a, LCDCF_BG8000 | LCDCF_WINON | LCDCF_BG9C00
   or a, c
   ldh [rLCDC], a
   ret
@@ -1030,7 +1030,8 @@ ENDR
 ;Mode 1: the module draws the BG map and the tiles it shows itself, with SCX and SCY set here (call it in
 ;VBlank, after ModFrame) and kept: render_target_scy follows, so the LCD interrupt doesn't scroll them back.
 ;GBC: in $8800 mode as always, map tiles from VRAM bank 0 $8800-$8FFF and bank 1 $9000-$97FF; DMG/SGB:
-;all the tiles, one tile mode ($8800). Mode 1 keeps the bars over it, mode 2 is full screen: every call
+;all the tiles, one tile mode ($8800). Mode 1 keeps the bars over it (mode 5: and the tool panel's 5 rows above
+;the status bar, lines 96-135, from the $9C00 map's rows and the $8000 tiles 42-127, GBC: any bank), mode 2 is full screen: every call
 ;stages the bars' LCD events (or none). Meanwhile EditorDraw draws only the bars (the footer's clock, through
 ;ModFrame, included), never text rows, whose tiles are the module's; DMG/SGB: the bars move to blocks 0 and 1,
 ;$8000 only, on their first call (BackgroundBars). Mode 0: the text back (BackgroundText): before a box or
@@ -1079,10 +1080,20 @@ _ModuleAPIBackground::
   ld [hli], a
   xor a
   ld [hli], a
+  bit 2, c;mode 5: the tool panel's 5 rows above the status bar, from the $9C00 map and the $8000 tiles
+  jr z, .bar
+  ld a, SCRN_Y - 8 - 5*8
+  ld [hli], a
+  ld a, LCDCF_BG9C00 | LCDCF_BG8000
+  ld [hli], a
+  inc c;(the count's 3)
+.bar
   ld a, SCRN_Y - 8;the window again, carrying on at its next row: the status bar
   ld [hli], a
   ld [hl], b
-  ld a, 2
+  ld a, c;2, or 3 with the panel (mode 1 + 1, 5 + 1 with bit 1 off: c & 3 + 1)
+  and a, 3
+  inc a
   jr .count
 .full
   xor a

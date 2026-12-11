@@ -105,7 +105,10 @@
 
 # Tilemap Editor
 
-- TMAPVIEW editing with the same tool panel (`modules/lib/tools.c`): a cell cursor, the tileset as the panel's palette, pencil/fill/picker of tiles, undo, save. Its view is the BG map (no raw rows for the panel): draw the panel into BG rows it leaves free, or the window. Like TILEVIEW it'll need a second module (the tile editor's split: `modules/tiles.h`).
+- Edit in SGB fullscreen (the SNES's map: cells sent as they change, a cursor there).
+- Edit the palette map (GBC colours a cell) and save the .asm's `_<Name>PaletteMap`.
+- Selections: copy, paste and fill an area of cells.
+- Open the cursor's tile in the tile editor.
 
 # Hex Editor
 

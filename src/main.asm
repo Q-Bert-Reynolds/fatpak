@@ -174,3 +174,4 @@ MainStart:
 
 .start
   TRAMPOLINE _AppMain;never returns
+ASSERT oam_buffer == OAM_BUFFER, "src/gbdk.asm's oam_buffer must be at OAM_BUFFER (modules place MODULE_SPRITE there)"

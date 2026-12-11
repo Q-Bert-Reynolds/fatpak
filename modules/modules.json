@@ -23,13 +23,14 @@
     {"name": "SEARCH", "id": 20, "sources": ["search.c", "lib/field.c", "lib/field_edit.c"]},
     {"name": "CSVVIEW", "id": 21, "sources": ["csvview.c", "lib/text.c"]},
     {"name": "ANIMVIEW", "id": 22, "sources": ["animview.c", "lib/text.c"]},
-    {"name": "TMAPVIEW", "id": 23, "sources": ["tmapview.c", "lib/text.c"]},
+    {"name": "TMAPVIEW", "id": 23, "allocs": 25000, "sources": ["tmapview.c", "lib/tmap.c", "lib/text.c"]},
     {"name": "TERMINAL", "allocs": 25000, "min_abi": 26, "id": 24, "sources": ["terminal/terminal.c"]},
     {"name": "TERMREAD", "min_abi": 26, "id": 25, "sources": ["terminal/termread.c", "lib/text.c", "lib/digits.c"]},
     {"name": "TERMEDIT", "min_abi": 26, "id": 26, "sources": ["terminal/termedit.c"]},
     {"name": "TERMCMD", "allocs": 25000, "min_abi": 26, "id": 27, "sources": ["terminal/termcmd.c"]},
     {"name": "TERMTOOL", "allocs": 25000, "min_abi": 26, "id": 28, "sources": ["terminal/termtool.c"], "sources2": ["terminal/termhistory.c"], "sources3": ["terminal/termredirect.c"], "sources4": ["terminal/termasm.c"], "sources5": ["terminal/termshell.c", "lib/text.c", "lib/digits.c"]},
-    {"name": "TILETOOL", "id": 30, "sources": ["tiletool.c", "lib/tiles.c", "lib/tools.c", "lib/text.c"]},
+    {"name": "TILETOOL", "id": 30, "sources": ["tiletool.c", "lib/tiles.c", "lib/tools.c", "lib/edit.c", "lib/text.c"]},
+    {"name": "TMAPTOOL", "id": 31, "sources": ["tmaptool.c", "lib/tmap.c", "lib/tools.c", "lib/edit.c", "lib/text.c"]},
     {"name": "GIT", "allocs": 25000, "min_abi": 26, "id": 29, "sources": ["git/git.c"], "sources2": ["git/git_core.c", "git/git_write.c", "git/git_ignore.c", "git/git_refresh.c"], "sources3": ["git/git_object.c", "git/git_inflate.c", "git/git_cat.c", "git/git_message.c"], "sources4": ["git/git_index.c", "git/git_add.c"], "sources5": ["git/git_refs.c", "git/git_status.c", "git/git_commit.c"]}
   ]
 }

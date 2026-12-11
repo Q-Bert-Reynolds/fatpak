@@ -3,7 +3,7 @@
 // The tile editor's two modules (one page can't hold it): TILEVIEW.MOD (modules/tileview.c: the view, the
 // cursor, A's tools) and TILETOOL.MOD (modules/tiletool.c: the tool panel and its actions, undo, saving, the
 // edits kept or let go when leaving). TILEVIEW returns VIEW_TOOLS with a request for TILETOOL, which returns
-// VIEW_TOOLS (TILEVIEW again) when done; the host (src/browser/viewer.c's ViewTiles) runs whichever's asked for.
+// VIEW_TOOLS (TILEVIEW again) when done; the host (src/browser/viewer.c's ViewModules) runs whichever's asked for.
 // What they share: the file in PSRAM, the editor's state there (TileMeta), the GB's rows (lib/tiles.c).
 #include "../build/modules/sdk.h"
 #include "view.h"

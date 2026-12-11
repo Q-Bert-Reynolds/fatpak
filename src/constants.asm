@@ -120,6 +120,8 @@ DEF TB_WIDTH  EQU TB_COLS*8;pixels per row
 DEF TB_STRIDE EQU 40;characters per row in tile_buffer
 DEF RENDER_SPANS EQU 5;render_spans: other selections' spans on rows that have one (src/editor/carets.asm)
 DEF CARETS_MAX EQU 8;kept selections (src/editor/carets.asm; with the cursor's, 9 places): a sprite each
+DEF OAM_BUFFER EQU $C100;oam_buffer's fixed address (src/gbdk.asm), for a module's sprite
+DEF MODULE_SPRITE EQU 39;a module's own sprite in oam_buffer (TMAPVIEW's cursor): hidden (y 0) before it returns
 DEF CARET_SPRITE EQU 4;after the cursor, keyboard highlight, pointer and scroll bar (src/ui/scrollbar.asm)
 DEF MAX_SCREEN_ROWS EQU 56;logical row capacity: 512x448's (SGB fullscreen); the GB renderer remains 18 rows
 DEF WIDE_ROWS EQU 28;SGB fullscreen's rows at 256x224

@@ -5,7 +5,7 @@ import os
 from PIL import Image
 
 NAMES = ['PENCIL', 'FILL', 'PICKER', 'UNDO', 'REDO', 'FLIP_H', 'FLIP_V', 'ROTATE',
-         'SHIFT_L', 'SHIFT_R', 'SHIFT_U', 'SHIFT_D', 'COPY', 'PASTE']
+         'SHIFT_L', 'SHIFT_R', 'SHIFT_U', 'SHIFT_D', 'COPY', 'PASTE', 'REPLACE_ALL']
 ROOT = os.path.join(os.path.dirname(__file__), '..', 'modules', 'lib')
 
 def main():

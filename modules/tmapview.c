@@ -1,4 +1,4 @@
-// TMAPVIEW: a Beisbol .tilemap (img2rgbds.py's: a tile number a byte, row by row) viewed, read only, with
+// TMAPVIEW: a Beisbol .tilemap (img2rgbds.py's: a tile number a byte, row by row) viewed and edited with
 // what its .asm says: the size (DEF _<NAME>_ROWS and _COLUMNS), the tiles (the "Tiles: INCBIN" file, from
 // this folder), and the GBC colours (_<Name>Colors: two RGB middle colours a palette, white and black around
 // them as the game's GBCSetTwoColorBGPalettes loads them; _<Name>PaletteMap: a palette a cell). The .asm is
@@ -8,27 +8,20 @@
 //
 // The screen is the BG map itself (ModBackground, as MAPVIEW's): the tiles at their numbers ($8800 mode; GBC:
 // 0-127 in VRAM bank 1, as MAPVIEW's font, since the host's text uses bank 0 there),
-// the map at the BG map's top left, the rest a dotted backdrop; a map smaller than the view is centred, a
-// bigger one scrolls a pixel a frame (four with B held). GBC: the image's palettes (greys without any);
-// DMG and an SGB at 160x144: greys. SGB fullscreen: the SNES's map the same way (its tiles, cells and
-// colours), rows drawn as they come into view.
+// the map at the BG map's top left, the rest a dotted backdrop; a map smaller than the view is centred.
+// GBC: the image's palettes (greys without any); DMG and an SGB at 160x144: greys.
 //
-// Controls (notes/MODULES.md): the d-pad scrolls, B held runs. Start (or Escape): the host's menu.
-#include "../build/modules/sdk.h"
-#include "lib/psram.h"
+// Editing (lib/tmap.h, TMAPTOOL.MOD the rest): a cursor sprite on a cell, which the d-pad moves (four cells with B
+// held), the view gliding after it to keep it centred. A uses A's tool: the pencil puts the panel's tile in the
+// cell (held while moving: in each cell on the way, one undo step), the fill in the cells around it of its tile,
+// the picker takes the cell's tile, then the pencil again. Select: the tool panel (TMAPTOOL); Ctrl+Z, Ctrl+Y.
+// SGB fullscreen views only: the SNES's map the same way (its tiles, cells and colours), rows drawn as they come
+// into view, the d-pad scrolling a pixel a frame (four with B held).
+//
+// Start (or Escape): the host's menu (FILE > SAVE: TMAPTOOL).
+#include "lib/tmap.h"
 #include "lib/text.h"
-#include "view.h"
 
-// PSRAM (the viewers' blocks)
-#define ASM_BLOCK 0x0200 // the .asm, up to ASM_BLOCKS
-#define ASM_BLOCKS 16
-#define TIL 0x0210 // the tiles file, 256 tiles
-#define OUT 0x0218 // the tiles as drawn (a _2x image's doubled), 32 a block; BACKDROP the last
-#define MAP 0x0220 // the tilemap, up to 1024 entries
-#define PAL 0x0222 // a palette a cell (rows * cols, a _2x image's before doubling)
-#define BACKDROP 255
-
-#define SYS_INFO_SGBFS 4 // ModDriver(0x43)'s sys_info: the fullscreen terminal
 #define SNES_CELLS 4 // ModBackground's in SGB fullscreen (src/sgb/display.asm's FsBackground): a row of cells
 #define SNES_CELL 5 // tile << 8 | palette
 #define SNES_TILES 6 // the PSRAM window's 32 tiles, the first one's number
@@ -40,30 +33,17 @@
 #define WALK 1
 #define RUN 4
 
-#ifdef HOST_TEST
-#define VBK host_vbk
-#define BGP host_bgp
-#else
-#define VBK (*(volatile unsigned char*)0xFF4F)
-#define BGP (*(volatile unsigned char*)0xFF47)
-#endif
-#define BG_MAP ((unsigned char*)0x9800)
-
-static ViewContext* v;
 static char line[96], upper[40], tiles_name[40], text[48];
-static unsigned char lp, rows, cols, palettes, doubled, gbc, sgb, view_rows, state; // palettes: RGB lines read, 2 a palette
+static unsigned char lp, view_rows, state, stroke;
 static unsigned long pos, size;
 static unsigned int pals; // the palette map's entries so far
-static unsigned char colors[64]; // 8 palettes of 4 BGR555 colours
-static unsigned int cam_x, cam_y, max_x, max_y; // the view's top left in the map's pixels (negative: centred), its limit
+static unsigned int max_x, max_y; // the camera's limit (a map smaller than the view: its centred place)
+static unsigned int tail; // the fill's queue
 
 static const unsigned char twice[16] = { // 4 pixels of a plane, each twice
   0x00, 0x03, 0x0C, 0x0F, 0x30, 0x33, 0x3C, 0x3F, 0xC0, 0xC3, 0xCC, 0xCF, 0xF0, 0xF3, 0xFC, 0xFF};
-
-static unsigned char* At(unsigned int b, unsigned int offset) {
-  Window(b + (offset >> 9)); // (selected each time: the host's calls move the window)
-  return WINDOW + (offset & 511);
-}
+static const unsigned char ring[16] = { // the cursor sprite: a ring of colour 3, one of colour 1 inside it, clear within
+  0xFF, 0xFF, 0xFF, 0x81, 0xC3, 0x81, 0xC3, 0x81, 0xC3, 0x81, 0xC3, 0x81, 0xFF, 0x81, 0xFF, 0xFF};
 
 // --- The .asm ------------------------------------------------------------------------------------
 
@@ -122,8 +102,8 @@ static void Read(void) {
       i = Word("ROWS") ? 1 : Word("COLUMNS") ? 2 : 0;
       if (!i || !Has(" EQU")) continue;
       n = Number();
-      if (i == 1) rows = n;
-      else cols = n;
+      if (i == 1) s.rows = n;
+      else s.cols = n;
       continue;
     }
     if (Has("Tiles: INCBIN \"")) { // the tiles' file name, past its folders
@@ -142,14 +122,14 @@ static void Read(void) {
     if (state == L_COLORS && Word("RGB")) { // a palette's middle colours, 1 then 2
       unsigned char* c;
       unsigned int bgr;
-      if (palettes == 16) continue;
-      c = colors + ((palettes >> 1) << 3) + 2 + ((palettes & 1) << 1);
+      if (s.palettes == 16) continue;
+      c = s.colors + ((s.palettes >> 1) << 3) + 2 + ((s.palettes & 1) << 1);
       bgr = Number();
       bgr |= (unsigned int)Number() << 5;
       bgr |= (unsigned int)Number() << 10;
       c[0] = (unsigned char)bgr;
       c[1] = bgr >> 8;
-      ++palettes;
+      ++s.palettes;
       continue;
     }
     if (state == L_PALS && Word("DB")) {
@@ -184,11 +164,11 @@ static unsigned char FindAsm(void) {
     text[i] = k;
   }
   upper[i] = 0;
-  doubled = i > 3 && upper[i - 3] == '_' && upper[i - 2] == '2' && upper[i - 1] == 'X';
+  s.doubled = i > 3 && upper[i - 3] == '_' && upper[i - 2] == '2' && upper[i - 1] == 'X';
   PutText(text + i, ".asm")[0] = 0;
   if (Load(text, ASM_BLOCK, ASM_BLOCKS)) {
     Read();
-    if (rows && cols) return 1;
+    if (s.rows && s.cols) return 1;
   }
   for (i = 0; dir[i]; ++i) if (dir[i] == '/') folder = dir + i + 1;
   for (k = 0; k < 3; ++k) { // (one of them, at the start)
@@ -199,7 +179,7 @@ static unsigned char FindAsm(void) {
   PutText(PutText(text, folder), ".asm")[0] = 0;
   if (!Load(text, ASM_BLOCK, ASM_BLOCKS)) return 0;
   Read();
-  return rows && cols;
+  return s.rows && s.cols;
 }
 
 // --- The tiles -----------------------------------------------------------------------------------
@@ -209,7 +189,7 @@ static void Tiles(void) {
   unsigned char t[16], o[16], i, q, *p;
   unsigned int k;
   for (k = 0; k < 256; ++k) {
-    if (doubled) {
+    if (s.doubled) {
       if (!(k & 3)) { p = At(TIL, (k >> 2) << 4); for (i = 0; i < 16; ++i) t[i] = p[i]; }
       q = k & 3;
       for (i = 0; i < 8; ++i) { // line i: the source's line (q's half) i / 2, its half's 4 pixels twice
@@ -229,47 +209,8 @@ static void Tiles(void) {
 // --- The screen ----------------------------------------------------------------------------------
 
 #ifdef HOST_TEST
-void VPut(unsigned char* to, unsigned char value);
-void VTile(unsigned char* to, const unsigned char* from);
 void LoadPalettes(const unsigned char* colors);
 #else
-static void VPut(unsigned char* to, unsigned char value) __naked { // a byte to VRAM outside mode 3
-  to; value;
-  __asm
-	ld	b, a
-	ld	h, d
-	ld	l, e
-	di
-.vput:
-	ldh	a, [$FF41] ;// STAT: mode 2 or 3 has bit 1
-	and	a, 2
-	jr	nz, .vput
-	ld	[hl], b
-	ei
-	ret
-  __endasm;
-}
-static void VTile(unsigned char* to, const unsigned char* from) __naked { // 16 bytes, each outside mode 3
-  to; from;
-  __asm
-	ld	h, b
-	ld	l, c
-	ld	c, 16
-.vtile:
-	di
-.vtwait:
-	ldh	a, [$FF41]
-	and	a, 2
-	jr	nz, .vtwait
-	ld	a, [hl+]
-	ld	[de], a
-	ei
-	inc	de
-	dec	c
-	jr	nz, .vtile
-	ret
-  __endasm;
-}
 static void LoadPalettes(const unsigned char* colors) __naked { // the 8 BG palettes, 64 bytes
   colors;
   __asm
@@ -294,96 +235,66 @@ static void LoadPalettes(const unsigned char* colors) __naked { // the 8 BG pale
 }
 #endif
 
-static unsigned int row_at[32], pal_at[32]; // each row's first entry in MAP and in PAL
-
-// the map's cell x, y (signed: past the map, the backdrop) as tile << 8 | palette
-static unsigned int Cell(int x, int y) {
-  unsigned char t, p = 0;
-  if (x < 0 || y < 0 || x >= cols || y >= rows) return BACKDROP << 8 | (palettes < 15 ? 7 : 0);
-  t = *At(MAP, row_at[y] + x);
-  if (palettes) {
-    if (doubled) x >>= 1; // (pal_at has each row's: a _2x image's pairs share one)
-    p = *At(PAL, pal_at[y] + x);
-  }
-  return (unsigned int)t << 8 | p;
-}
-
 // SGB fullscreen: the SNES map's row for the map's row y, its 33 cells from the view's left
 static void SnesRow(int y) {
-  int x = (int)cam_x >> 3, end = x + SGB_COLS;
+  int x = s.cam_x >> 3, end = x + SGB_COLS;
   ModBackground(SNES_CELLS, (unsigned int)((unsigned char)x & 63) << 8 | ((unsigned char)y & 31));
   for (; x != end; ++x) ModBackground(SNES_CELL, Cell(x, y));
 }
 
-// ModBackground's view: the map under the bars, its row 0 below the header; SGB: bits 6-7 x's 256s
-static unsigned char Background(void) {
-  unsigned int sx = cam_x & 511, sy = (cam_y - 8) & 255;
-  return ModBackground(1 | (sgb ? (unsigned char)(sx >> 8) << 6 : 0), sy << 8 | (sx & 255));
-}
-
 static void Footer(void) {
-  char* end = PutNumber(text, cols);
+  char* end = PutNumber(text, s.cols);
   *end++ = 'x';
-  end = PutNumber(end, rows);
+  end = PutNumber(end, s.rows);
   *end++ = ' ';
-  end = PutNumber(end, size >> 4);
+  end = PutNumber(end, s.tiles);
   end = PutText(end, Str(S_TMAP_TILES));
-  if (palettes) {
+  if (s.palettes) {
     *end++ = ' ';
-    end = PutNumber(end, (palettes + 1) >> 1);
+    end = PutNumber(end, (s.palettes + 1) >> 1);
     end = PutText(end, Str(S_TMAP_PALETTES));
   }
   *end = 0;
   ModText(MOD_STATUS, 1, text);
 }
 
-// everything on screen: tiles, colours, cells
+// everything on screen: tiles, colours, cells, the cursor's tile
 static void Show(void) {
   unsigned int t;
-  unsigned char x, y, i;
+  unsigned char i;
   int r;
   ModDraw(); // the host's rows, then a frame or two for a box's rows to go back
   ModFrame();
   ModFrame();
-  Background();
+  Background(1);
   if (sgb) {
     for (i = 0; i < 8; ++i) {
       Window(OUT + i);
       ModBackground(SNES_TILES, i << 5);
     }
-    ModBackground(SNES_COLORS, (unsigned int)colors);
-    for (r = ((int)cam_y - 8) >> 3, i = 0; i < SGB_ROWS; ++i, ++r) SnesRow(r);
-    Background();
+    ModBackground(SNES_COLORS, (unsigned int)s.colors);
+    for (r = (s.cam_y - 8) >> 3, i = 0; i < SGB_ROWS; ++i, ++r) SnesRow(r);
+    Background(1);
+    return;
   }
-  else {
-    for (t = 0; t < 256; ++t) { // GBC: 0-127 in bank 1 (the host's text uses bank 0's $9000, as MAPVIEW found)
-      if (gbc) VBK = t < 128;
-      VTile((unsigned char*)(t < 128 ? 0x9000 + (t << 4) : 0x8000 + (t << 4)), At(OUT, t << 4));
-    }
-    VBK = 0;
-    if (gbc) LoadPalettes(colors);
-    else BGP = 0xE4;
-    for (y = 0; y < 32; ++y)
-      for (x = 0; x < 32; ++x) {
-        unsigned char* to = BG_MAP + ((unsigned int)y << 5) + x;
-        t = Cell(x, y);
-        VPut(to, t >> 8);
-        if (gbc) {
-          VBK = 1;
-          VPut(to, (t & 7) | ((unsigned char)(t >> 8) < 128 ? 8 : 0)); // the palette, bank 1 for 0-127
-          VBK = 0;
-        }
-      }
+  for (t = 0; t < 256; ++t) { // GBC: 0-127 in bank 1 (the host's text uses bank 0's $9000, as MAPVIEW found)
+    if (gbc) VBK = t < 128;
+    VTile((unsigned char*)(t < 128 ? 0x9000 + (t << 4) : 0x8000 + (t << 4)), At(OUT, t << 4));
   }
-  Footer();
+  VBK = gbc; // the cursor's tile ($8000 mode, as sprites are: GBC bank 1)
+  VTile((unsigned char*)0x8000 + (CURSOR_TILE << 4), ring);
+  VBK = 0;
+  if (gbc) LoadPalettes(s.colors);
+  else BGP = 0xE4;
+  Cells();
 }
 
 // the view's range: a map smaller than it centred, else 0 to the map less the view
-static void Range(unsigned int map, unsigned int view, unsigned int* at, unsigned int* max) {
-  if (map <= view) *at = *max = (unsigned int)-(int)((view - map) >> 1);
+static void Range(unsigned int map, unsigned int view, int* at, unsigned int* max) {
+  if (map <= view) *at = (int)(*max = (unsigned int)-(int)((view - map) >> 1));
   else {
     *max = map - view;
-    if ((int)*at < 0 || *at > *max) *at = 0;
+    if (*at < 0 || *at > (int)*max) *at = 0;
   }
 }
 
@@ -395,59 +306,170 @@ static unsigned char Report(unsigned int id) {
   return 0;
 }
 
-unsigned char ModuleMain(ViewContext* context) {
-  unsigned char i, pressed, held = 0, step;
-  unsigned int acc, pacc;
+// --- Editing -------------------------------------------------------------------------------------
+
+static unsigned char* Entry(unsigned char x, unsigned char y) { return At(MAP, Times(y, s.cols) + x); }
+
+// the fill's: a cell given the tile, then looked around
+static void Mark(unsigned char x, unsigned char y) {
+  unsigned char* q;
+  *Entry(x, y) = s.tile;
+  q = At(QUEUE, tail << 1);
+  q[0] = x;
+  q[1] = y;
+  ++tail;
+}
+
+// the cells of tile old joined to the cursor's (and it) given the pencil's tile, each once (it isn't old)
+static void Fill(unsigned char old) {
+  unsigned int head = 0;
+  unsigned char x, y, *q;
+  tail = 0;
+  Mark(s.x, s.y);
+  while (head != tail) {
+    q = At(QUEUE, head++ << 1);
+    x = q[0];
+    y = q[1];
+    if (x && *Entry(x - 1, y) == old) Mark(x - 1, y);
+    if (x + 1 < s.cols && *Entry(x + 1, y) == old) Mark(x + 1, y);
+    if (y && *Entry(x, y - 1) == old) Mark(x, y - 1);
+    if (y + 1 < s.rows && *Entry(x, y + 1) == old) Mark(x, y + 1);
+  }
+  Cells();
+}
+
+// A's tool at the cursor: an undo step first, unless the stroke has one
+static void Use(void) {
+  unsigned char t = *Entry(s.x, s.y);
+  if (s.tool == B_PICKER) {
+    s.tile = t;
+    s.tool = B_PENCIL;
+    return;
+  }
+  if (t == s.tile) return;
+  if (!stroke) Push();
+  stroke = 1;
+  if (s.tool == B_FILL) Fill(t);
+  else {
+    *Entry(s.x, s.y) = s.tile;
+    PutCell(s.x, s.y);
+  }
+}
+
+// the camera's goal on one axis: cell c centred, within 0 to max (a map smaller than the view: its place)
+static int Goal(unsigned char c, unsigned int max, unsigned char half) {
+  int g;
+  if ((int)max <= 0) return (int)max;
+  g = ((int)c << 3) + 4 - half;
+  return g < 0 ? 0 : g > (int)max ? (int)max : g;
+}
+
+// a quarter of the way there, at least a pixel
+static int Glide(int at, int goal) {
+  int d = goal - at;
+  return at + (d > 0 ? (d + 3) >> 2 : -((3 - d) >> 2));
+}
+
+// the cursor sprite on its cell, hidden off the view (the camera still on its way)
+static void Cursor(void) {
+  int y = ((int)s.y << 3) - s.cam_y + 8;
+  SPRITE[1] = (unsigned char)(((int)s.x << 3) - s.cam_x + 8);
+  SPRITE[2] = CURSOR_TILE;
+  SPRITE[3] = gbc ? 8 : 0; // (GBC: its tile in bank 1)
+  SPRITE[0] = y < 8 || y > (int)view_rows << 3 ? 0 : (unsigned char)(y + 16);
+}
+
+// the GB's: the cursor, A's tools, the panel and undo (TMAPTOOL's)
+static unsigned char Edit(void) {
+  const unsigned char* buttons = (const unsigned char*)ModDriver(0x44);
+  unsigned char key, step;
+  while (1) {
+    s.cam_x = Glide(s.cam_x, Goal(s.x, max_x, 80));
+    s.cam_y = Glide(s.cam_y, Goal(s.y, max_y, view_rows << 2));
+    Background(1);
+    Cursor();
+    key = ModKey();
+    if (!key) continue;
+    if (key == KEY_MENU) return VIEW_MENU;
+    v->request = key == KEY_UNDO ? TMAP_UNDO : key == KEY_REDO ? TMAP_REDO : key == KEY_INFO ? TMAP_PANEL : 0;
+    if (v->request) return VIEW_TOOLS;
+    if (key == KEY_ENTER) {
+      stroke = 0; // (A's press starts a stroke)
+      Use();
+      continue;
+    }
+    step = *buttons & PADF_B ? 4 : 1;
+    if (key == KEY_LEFT) s.x = s.x < step ? 0 : s.x - step;
+    else if (key == KEY_RIGHT) s.x = s.x + step >= s.cols ? s.cols - 1 : s.x + step;
+    else if (key == KEY_UP) s.y = s.y < step ? 0 : s.y - step;
+    else if (key == KEY_DOWN) s.y = s.y + step >= s.rows ? s.rows - 1 : s.y + step;
+    else continue;
+    if ((*buttons & PADF_A) && s.tool == B_PENCIL) Use(); // a stroke
+  }
+}
+
+// SGB fullscreen's: the d-pad scrolls
+static void Scroll(void) {
+  unsigned char pressed, held = 0, step;
   int was, now;
-  v = context;
-  sgb = *(const unsigned char*)ModDriver(0x43) & SYS_INFO_SGBFS;
-  VBK = 0;
-  gbc = !sgb && VBK != 0xFF; // DMG's reads $FF
-  view_rows = (unsigned char)ModStat(MODULE_STAT_ROWS);
+  while (1) {
+    pressed = held & PADF_DPAD ? 0 : ModFrame();
+    held = Background(1);
+    if ((pressed & PADF_START) || (unsigned char)ModEvent() == KEY_ESCAPE) return;
+    step = held & PADF_B ? RUN : WALK;
+    was = (s.cam_y - 8) >> 3;
+    if ((held & PADF_RIGHT) && (int)max_x > 0) s.cam_x = s.cam_x + step > (int)max_x ? (int)max_x : s.cam_x + step;
+    else if ((held & PADF_LEFT) && (int)max_x > 0) s.cam_x = s.cam_x < step ? 0 : s.cam_x - step;
+    if ((held & PADF_DOWN) && (int)max_y > 0) s.cam_y = s.cam_y + step > (int)max_y ? (int)max_y : s.cam_y + step;
+    else if ((held & PADF_UP) && (int)max_y > 0) s.cam_y = s.cam_y < step ? 0 : s.cam_y - step;
+    now = (s.cam_y - 8) >> 3;
+    if (now != was) { // a row coming into view
+      SnesRow(now > was ? now + SGB_ROWS - 1 : now);
+      Background(1);
+    }
+  }
+}
+
+// the image read: the .asm, the tiles, the map; 0 if it couldn't be (said)
+static unsigned char Open(void) {
+  unsigned char i;
   for (i = 0; i < 64; i += 8) { // greys: white, light, dark, black
-    ((unsigned int*)(colors + i))[0] = WHITE;
-    ((unsigned int*)(colors + i))[1] = 23 | 23 << 5 | 23 << 10;
-    ((unsigned int*)(colors + i))[2] = 15 | 15 << 5 | 15 << 10;
-    ((unsigned int*)(colors + i))[3] = 0;
+    ((unsigned int*)(s.colors + i))[0] = WHITE;
+    ((unsigned int*)(s.colors + i))[1] = 23 | 23 << 5 | 23 << 10;
+    ((unsigned int*)(s.colors + i))[2] = 15 | 15 << 5 | 15 << 10;
+    ((unsigned int*)(s.colors + i))[3] = 0;
   }
   if (!FindAsm()) return Report(S_TMAP_NO_SIZE);
-  if (rows > 32 || cols > 32) return Report(S_TMAP_TOO_BIG);
+  if (s.rows > 32 || s.cols > 32) return Report(S_TMAP_TOO_BIG);
   if (!Load(tiles_name, TIL, 8)) return Report(S_TMAP_NO_TILES);
-  acc = (unsigned int)size; // (the tiles' size, for the footer: Load sets size)
-  if (!Load(v->name, MAP, 2)) return 1;
-  size = acc;
-  for (i = 0, acc = pacc = 0; i < rows; ++i) {
-    row_at[i] = acc;
-    acc += cols;
-    pal_at[i] = pacc;
-    if (!doubled || (i & 1)) pacc += doubled ? cols >> 1 : cols;
-  }
+  s.tiles = (unsigned int)(size >> 4);
+  if (!Load(v->name, MAP, 2)) return 0;
   Tiles();
-  if (v->records) { cam_x = (unsigned int)v->top; cam_y = (unsigned int)v->cursor; }
-  else cam_x = cam_y = 0;
-  v->records = 1;
-  Range((unsigned int)cols << 3, sgb ? 256 : 160, &cam_x, &max_x);
-  Range((unsigned int)rows << 3, (unsigned int)view_rows << 3, &cam_y, &max_y);
-  ModHideBox(); // the host's loading box
-  Show();
-  while (1) {
-    pressed = sgb && (held & PADF_DPAD) ? 0 : ModFrame();
-    held = Background();
-    if ((pressed & PADF_START) || (unsigned char)ModEvent() == KEY_ESCAPE) {
-      v->top = cam_x;
-      v->cursor = cam_y;
-      return VIEW_MENU;
-    }
-    step = held & PADF_B ? RUN : WALK;
-    was = ((int)cam_y - 8) >> 3;
-    if ((held & PADF_RIGHT) && (int)max_x > 0) cam_x = cam_x + step > max_x ? max_x : cam_x + step;
-    else if ((held & PADF_LEFT) && (int)max_x > 0) cam_x = cam_x < step ? 0 : cam_x - step;
-    if ((held & PADF_DOWN) && (int)max_y > 0) cam_y = cam_y + step > max_y ? max_y : cam_y + step;
-    else if ((held & PADF_UP) && (int)max_y > 0) cam_y = cam_y < step ? 0 : cam_y - step;
-    now = ((int)cam_y - 8) >> 3;
-    if (sgb && now != was) { // a row coming into view
-      SnesRow(now > was ? now + SGB_ROWS - 1 : now);
-      Background();
-    }
+  s.tool = B_PENCIL;
+  s.magic = TMAP_MAGIC;
+  return 1;
+}
+
+unsigned char ModuleMain(ViewContext* context) {
+  unsigned char redraw = context->redraw, result = VIEW_MENU;
+  TmapBegin(context);
+  v->redraw = 0;
+  if (s.magic != TMAP_MAGIC) { // the first time
+    if (!Open()) return 0;
+    v->records = 1;
   }
+  view_rows = (unsigned char)ModStat(MODULE_STAT_ROWS);
+  Range((unsigned int)s.cols << 3, sgb ? 256 : 160, &s.cam_x, &max_x);
+  Range((unsigned int)s.rows << 3, (unsigned int)view_rows << 3, &s.cam_y, &max_y);
+  if (!(redraw & TMAP_KEPT)) {
+    ModHideBox(); // the host's loading box
+    Show();
+  }
+  else if (redraw & TMAP_CELLS) Cells();
+  if (!(redraw & TMAP_FOOTER)) Footer();
+  if (sgb) Scroll();
+  else result = Edit();
+  Hide();
+  TmapKeep();
+  return result;
 }

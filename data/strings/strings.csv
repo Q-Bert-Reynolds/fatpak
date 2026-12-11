@@ -229,6 +229,9 @@ TOOL_SHIFT_U,bar,,Shift up,Desplazar arriba
 TOOL_SHIFT_D,bar,,Shift down,Desplazar abajo
 TOOL_COPY,bar,,Copy tile,Copiar tile
 TOOL_PASTE,bar,,Paste tile,Pegar tile
+TOOL_PREV,bar,"the tilemap editor's tool panel: its page of tiles before, after; then every cell of the cursor's tile given the pencil's",Previous tiles,Tiles anteriores
+TOOL_NEXT,bar,,Next tiles,Tiles siguientes
+TOOL_REPLACE,bar,,Replace all,Reemplazar todos
 TILE_UNSAVED,bar,"the tile editor, leaving with edits: over SAVE, DISCARD EDITS, KEEP EDITING",Unsaved edits,Cambios sin guardar
 INGAME_RESUME,item,in-game menu (scripts/ingame_menu.py draws them at build time): these 4,Resume game,Seguir jugando
 INGAME_SAVE,item,,Save state,Guardar estado

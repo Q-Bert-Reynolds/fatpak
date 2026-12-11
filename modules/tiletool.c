@@ -11,7 +11,7 @@
 // Each edit is an undo step (Push): undo and redo swap the step's bytes with its tile's, which is selected.
 #include "tiles.h"
 #include "lib/psram.h"
-#include "lib/stream.h"
+#include "lib/edit.h"
 #include "lib/text.h"
 #include "lib/tools.h"
 
@@ -141,61 +141,12 @@ unsigned char ToolsButton(unsigned char id, unsigned char lit, unsigned char* ar
 
 unsigned char ToolsActive(unsigned char id) { return id == m.color || id == m.tool; }
 
-// the file written from PSRAM (ModStream, its handle and data in the host's scratch: WRAM), in 256-byte
-// pieces; SAVED or what went wrong in the footer. 0 if it was
-static unsigned char Save(void) {
-  ModuleStream* s;
-  unsigned int pieces = (unsigned int)((v->size + 255) >> 8), piece, n, i;
-  unsigned char result = 0, closed, last = (unsigned char)v->size, *data;
-  char* d;
-  ModStream(STREAM_SCRATCH, &s);
-  data = (unsigned char*)(s + 1);
-  s->data = (char*)data;
-  d = PutText((char*)data, v->dir);
-  *d++ = '/';
-  PutText(d, v->name)[0] = 0;
-  if (!(result = ModStream(STREAM_REPLACE_OPEN, s))) {
-    for (piece = 0; piece < pieces; ++piece) {
-      n = piece + 1 == pieces && last ? last : 256;
-      Window(TILE_BLOCK + (piece >> 1));
-      for (i = 0; i < n; ++i) data[i] = WINDOW[((piece & 1) << 8) + i];
-      s->count = n;
-      if ((result = ModStream(STREAM_WRITE, s))) break;
-      if (s->done != n) {
-        result = 0xFF; // the card's full
-        break;
-      }
-    }
-    closed = ModStream(STREAM_CLOSE, s);
-    if (!result) result = closed;
-  }
-  if (!result) v->dirty = 0;
-  Say(!result ? S_SAVED : result == 0xFF ? S_DISK_FULL : S_SD_ERROR);
-  return result;
-}
-
 // leaving with unsaved edits: SAVE, DISCARD EDITS or KEEP EDITING; 1 to go
 static unsigned char Leave(void) {
-  unsigned char sel = 0, key;
-  ModString((char*)out, S_SUB_SAVE);
-  ModString((char*)out + BOX_STRIDE, S_THEME_DISCARD);
-  ModString((char*)out + 2 * BOX_STRIDE, S_THEME_KEEP);
-  Say(S_TILE_UNSAVED);
-  while (1) {
-    ModMenu((const char*)out, 3, sel);
-    do key = ModKey(); while (!key);
-    if (key == KEY_UP) sel = sel ? sel - 1 : 2;
-    else if (key == KEY_DOWN) sel = sel == 2 ? 0 : sel + 1;
-    else if (key == KEY_ENTER) break;
-    else if (key == KEY_BACKSPACE || key == KEY_MENU) {
-      sel = 2;
-      break;
-    }
-  }
-  ModHideBox();
-  if (sel) return sel == 1;
+  unsigned char sel = EditLeave();
+  if (sel) return sel == EDIT_DISCARD;
   v->redraw = TILE_FOOTER; // (what went wrong, if it did)
-  return !Save();
+  return !EditSave(v, TILE_BLOCK);
 }
 
 unsigned char ModuleMain(ViewContext* context) {
@@ -213,7 +164,7 @@ unsigned char ModuleMain(ViewContext* context) {
     v->leave = 0;
   }
   else if (request == VIEW_SAVE) {
-    Save();
+    EditSave(v, TILE_BLOCK);
     v->redraw = TILE_FOOTER;
   }
   else if (request == VIEW_UNDO || request == VIEW_REDO) Undo(request == VIEW_REDO);
