@@ -369,14 +369,14 @@ static unsigned char Menu(void) {
     if (menu == 3) return MENU_HELP;
     if (menu == 2) return MENU_SETTINGS;
     // FILE: OPEN, OPEN AS, INFO, RENAME, DELETE; a viewer's OPEN AS, INFO (the map's REBUILD first, at
-    // OPEN's index). EDIT: CUT, COPY, PASTE, FIND; a viewer's COPY
+    // OPEN's index; the tile editor's SAVE last, at RENAME's). EDIT: CUT, COPY, PASTE, FIND; a viewer's COPY
     first = menu ? S_BEDIT_CUT : S_FILE_OPEN;
     count = menu ? 4 : 5;
     off = 0;
     if (viewer) {
       off = 1;
       first = menu ? S_BEDIT_COPY : S_VFILE_OPEN_AS;
-      count = menu ? 1 : 2;
+      count = menu ? 1 : 2 + (c->mode == MENU_EDITOR); // (the tile editor's SAVE after INFO)
       if (!menu && c->mode == MENU_MAP) {
         off = 0;
         first = S_VFILE_REBUILD;
@@ -411,7 +411,7 @@ static unsigned char Menu(void) {
   if (!menu) {
     if (c->mode == MENU_MAP && !item) return ACTION_REBUILD;
     if (item < 2) return ACTION_OPEN + (item ? view + 1 : VIEW_AUTO);
-    if (item == 3) return ACTION_RENAME;
+    if (item == 3) return c->mode == MENU_EDITOR ? ACTION_SAVE : ACTION_RENAME;
     if (c->mode == MENU_INFO) return 0; // (its own page)
     if (!Join(c->entry->name, FS_NAME_SIZE + 1)) return 0;
     return item == 2 ? MENU_INFO_PAGE : MENU_DELETE;

@@ -197,6 +197,7 @@ assets:
 	$(PYTHON) scripts/fonts.py
 	$(PYTHON) scripts/syntax.py
 	$(PYTHON) scripts/sgb_border.py
+	$(PYTHON) scripts/tool_icons.py
 
 clean:
 	@rm -rf $(BUILD_DIR)

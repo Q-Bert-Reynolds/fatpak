@@ -8,5 +8,6 @@ ROM0: ViewMap
 15: BackgroundBars
 14: CacheFolders
 12: ShowFileView
-12: ViewKind
+6: ViewKind # (page 12 is full: ShowFileView)
+15: ViewTiles # (FIXED is full; 15 is a wide module's page: TILEVIEW and TILETOOL must stay single-page modules)
 7: ViewerPath

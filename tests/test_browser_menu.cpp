@@ -2386,7 +2386,7 @@ static void HexView(const char* image,const char* symbols,const char* data,bool 
 }
 
 // A .tiles file opens TILEVIEW.MOD: the selected tile 8x (each pixel a tile), 2x and 1x beside it,
-// a sheet of the tiles below with the selected one inverted. Checked on the screen: every copy shows
+// a sheet of the tiles below with the selected one inverted; B held and the arrows move a tile. Checked on the screen: every copy shows
 // the file's pixel values, 0 as the blank background and 3 as the frame. FATPAK_SCREENSHOT=dir saves it.
 static void TileView(const char* image,const char* symbols,const char* data,bool color) {
     char folder[]="/tmp/fatpak-tiles-XXXXXX";Check(mkdtemp(folder),"tiles SD");
@@ -2417,7 +2417,7 @@ static void TileView(const char* image,const char* symbols,const char* data,bool
         unsigned sx=16+(t-first)%16*8,sy=88+(t-first)/16*8;
         for(unsigned y=0;y<8;++y)for(unsigned x=0;x<8;++x){unsigned v=value(t,x,y);
             for(unsigned dy=0;dy<8;dy+=7)for(unsigned dx=0;dx<8;dx+=7)
-                Check(pixel(16+x*8+dx,16+y*8+dy)==shade[v],"each pixel 8x, a whole tile");
+                Check(pixel(16+x*8+dx,16+y*8+dy)==shade[v] || (!x && !y),"each pixel 8x, a whole tile (the cursor's framed)");
             Check(pixel(128+x,48+y)==shade[v],"1x copy");
             Check(pixel(104+x*2,40+y*2)==shade[v] && pixel(105+x*2,41+y*2)==shade[v],"2x copy");
             if(seen[3-v])Check(pixel(sx+x,sy+y)==shade[3-v],"the selected tile is inverted in the sheet");} // (a shade the tile lacks wasn't measured)
@@ -2432,16 +2432,17 @@ static void TileView(const char* image,const char* symbols,const char* data,bool
     Frames(core,90);
     Check(row(18)==" Font.TILES","tile view header shows the file name");
     Check(row(19).find(" Tile 0/256  $0000")==0 && memory->Read(syms.at("tile_buffer")+19*40+32)==0x81,"footer: tile, count, offset and the clock");
-    pad(Right_Key);Frames(core,30);
-    Check(row(19).find(" Tile 1/256  $0010")==0,"right selects the next tile");
+    auto fast=[&](Gameboy_Keys key){core.KeyPressed(B_Key);Frames(core,8);pad(key);core.KeyReleased(B_Key);Frames(core,30);};
+    fast(Right_Key);
+    Check(row(19).find(" Tile 1/256  $0010")==0,"B held and right select the next tile");
     check(1,0);
     if(const char* dir=getenv("FATPAK_SCREENSHOT")){ // 160x144 RGB565
         std::string path=std::string(dir)+(color?"/tiles_cgb.ppm":"/tiles_dmg.ppm");
         FILE* f=fopen(path.c_str(),"wb");fprintf(f,"P6 160 144 255\n");
         for(unsigned i=0;i<160*144;++i){u16 p=frame[i];u8 rgb[3]={u8((p>>11)<<3),u8(((p>>5)&63)<<2),u8((p&31)<<3)};fwrite(rgb,1,3,f);}
         fclose(f);}
-    pad(Down_Key);Frames(core,30);
-    Check(row(19).find(" Tile 17/256  $0110")==0,"down moves a sheet row");
+    fast(Down_Key);
+    Check(row(19).find(" Tile 17/256  $0110")==0,"B held and down move a sheet row");
     check(17,0);
     extended(0x69); // End: the sheet scrolls to show the last row
     Check(row(19).find(" Tile 255/256  $0FF0")==0,"End selects the last tile");
@@ -2454,6 +2455,70 @@ static void TileView(const char* image,const char* symbols,const char* data,bool
     Check(byte("_render_text")==0 && row(18)==" /" && (row(0)+row(1)).find("Font.TILES")!=std::string::npos,"B returns to the browser");
     Check(pixel(16+3,48+3)==pixel(156,130) && pixel(156,130)!=pixel(0,0),"blank browser rows replace the tiles, in the theme's paper");
     printf("%s tile view of .tiles files passed\n",color?"CGB":"DMG");
+}
+
+// The tile editor (TILEVIEW.MOD and TILETOOL.MOD, modules/tiles.h) on a file of 20 blank tiles: the cursor
+// moves a pixel and on into the next tile, A paints (black), the footer marks the edit, B held moves a tile;
+// Select opens the tool panel (TILETOOL) under the 8x tile, whose flip shows at once and whose colour closes
+// it; FILE > SAVE writes the file (checked byte for byte); an edit then CLOSE asks, and DISCARD EDITS leaves
+// the file as saved.
+static void TileEdit(const char* image,const char* symbols,const char* data,bool color) {
+    char folder[]="/tmp/fatpak-tedit-XXXXXX";Check(mkdtemp(folder),"tile edit SD");
+    std::string root(folder);mkdir((root+"/GBCSYS").c_str(),0700);
+    Write(root+"/GBCSYS/EDITOR.DAT",Read(data));InstallModules(root,data);
+    Write(root+"/Edit.tiles",std::vector<u8>(20*16,0));
+    GearboyCore core;core.Init();core.SetEverdriveFolder(folder);core.SetPS2KeyboardEnabled(true);
+    Check(core.LoadROM(image,!color),"tile edit OS");auto memory=core.GetMemory();auto syms=Symbols(symbols);
+    auto byte=[&](const char* name){return memory->Read(syms.at(name));};
+    auto row=[&](unsigned n){std::string s;for(unsigned i=0;i<40;++i)s+=char(memory->Read(syms.at("tile_buffer")+n*40+i));
+        while(!s.empty() && s.back()==' ')s.pop_back();return s;};
+    auto pad=[&](Gameboy_Keys key){bool menu=key==Start_Key && byte("_render_box_top")==255;core.KeyPressed(key);Frames(core,4);core.KeyReleased(key);Frames(core,30);for(unsigned n=0;menu && n<150 && byte("_render_box_top")==255;++n)Frames(core,1);};
+    auto until=[&](const char* footer){for(unsigned n=0;row(19).find(footer)!=0 && n<900;++n)Frames(core,1);Frames(core,30);return row(19).find(footer)==0;};
+    auto pixel=[&](unsigned x,unsigned y){return frame[y*160+x];};
+    auto zoom=[&](unsigned x,unsigned y){return pixel(16+x*8+3,16+y*8+3);}; // a pixel of the 8x tile, inside the cursor's frame
+    Frames(core,600);
+    pad(Down_Key);
+    core.KeyPressed(A_Key);Frames(core,4);core.KeyReleased(A_Key);
+    Check(until(" Tile 0/20  $0000"),"the editor opens on tile 0");
+    u16 white=zoom(1,0),black=pixel(19,15); // a blank pixel, the frame above the 8x tile
+    Check(white!=black,"blank and frame shades differ");
+    pad(Right_Key);pad(A_Key);
+    Check(until(" Tile 0/20  $0000 *"),"A paints: the footer marks the edit");
+    Check(zoom(1,0)==black && zoom(2,0)==white,"the pencil's pixel black, the next one blank");
+    for(unsigned i=0;i<7;++i)pad(Right_Key);
+    Check(until(" Tile 1/20  $0010 *"),"right past the tile's edge: the next tile");
+    core.KeyPressed(B_Key);Frames(core,8);pad(Left_Key);core.KeyReleased(B_Key);
+    Check(until(" Tile 0/20  $0000 *"),"B held: a tile back");
+    pad(Select_Key);
+    Check(until(" White"),"Select: the tool panel, its first button named in the footer");
+    Check(pixel(40,96)==black,"the panel's separator above its buttons, where the OSK goes");
+    if(const char* dir=getenv("FATPAK_SCREENSHOT")){ // 160x144 RGB565: the panel
+        std::string path=std::string(dir)+(color?"/tile_panel_cgb.ppm":"/tile_panel_dmg.ppm");
+        FILE* f=fopen(path.c_str(),"wb");fprintf(f,"P6 160 144 255\n");
+        for(unsigned i=0;i<160*144;++i){u16 p=frame[i];u8 rgb[3]={u8((p>>11)<<3),u8(((p>>5)&63)<<2),u8((p&31)<<3)};fwrite(rgb,1,3,f);}
+        fclose(f);}
+    pad(Down_Key);Check(until(" Flip horizontally"),"down: the second row of buttons");
+    pad(A_Key);Frames(core,60);
+    Check(zoom(6,0)==black && zoom(1,0)==white,"the flip shows at once");
+    pad(Up_Key);Check(until(" White"),"up: the colours again");
+    pad(Right_Key);pad(Right_Key);pad(Right_Key);Check(until(" Black"),"right: the next buttons");
+    pad(A_Key);
+    Check(until(" Tile 0/20  $0000 *"),"a colour closes the panel");
+    pad(Start_Key);pad(A_Key);pad(Down_Key);pad(Down_Key);pad(A_Key); // FILE: OPEN AS, INFO, SAVE
+    Check(until(" SAVED"),"FILE > SAVE: SAVED in the footer");
+    std::vector<u8> saved=Read(root+"/Edit.tiles"),want(20*16,0);want[0]=want[1]=0x02; // tile 0's pixel 6, 0: black
+    Check(saved==want,"the file as edited, byte for byte");
+    Frames(core,60);Check(row(19).find(" SAVED")==0 || row(19).find(" Tile 0/20  $0000")==0,"no edit mark after saving");
+    for(unsigned i=0;i<5;++i)pad(Right_Key);
+    pad(A_Key);Check(until(" Tile 0/20  $0000 *"),"another edit");
+    pad(Start_Key);pad(Up_Key);pad(A_Key); // CLOSE
+    Check(until(" Unsaved edits") && byte("_render_box_top")!=255,"CLOSE with edits asks first");
+    pad(Down_Key);pad(A_Key); // DISCARD EDITS
+    for(unsigned n=0;row(18)!=" /" && n<600;++n)Frames(core,1);
+    Frames(core,60);
+    Check(byte("_render_text")==0 && row(18)==" /","DISCARD EDITS: back to the browser");
+    Check(Read(root+"/Edit.tiles")==want,"the file as saved");
+    printf("%s tile editor passed\n",color?"CGB":"DMG");
 }
 
 // A .gbmap opens MAPVIEW.MOD. The first time, ASM.MOD and LINK.MOD build it into
@@ -2881,6 +2946,7 @@ int main(int argc,char** argv) {
         if(!strcmp(only,"csv")){CsvView(argv[1],argv[2],argv[3],false);CsvView(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"corpus")){CsvCorpus(argv[1],argv[2],argv[3],false);}
         if(!strcmp(only,"anim")){AnimView(argv[1],argv[2],argv[3],false);AnimView(argv[1],argv[2],argv[3],true);}
+        if(!strcmp(only,"tiles")){for(bool color:{false,true}){TileView(argv[1],argv[2],argv[3],color);TileEdit(argv[1],argv[2],argv[3],color);}}
         if(!strcmp(only,"tilemap")){TilemapView(argv[1],argv[2],argv[3],false);TilemapView(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"tmapcorpus")){TilemapCorpus(argv[1],argv[2],argv[3],false);TilemapCorpus(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"animcorpus")){AnimCorpus(argv[1],argv[2],argv[3],false);AnimCorpus(argv[1],argv[2],argv[3],true);}
@@ -2908,6 +2974,7 @@ int main(int argc,char** argv) {
     TilemapView(argv[1],argv[2],argv[3],false);TilemapView(argv[1],argv[2],argv[3],true);
     TilemapCorpus(argv[1],argv[2],argv[3],true);
     TileView(argv[1],argv[2],argv[3],false);TileView(argv[1],argv[2],argv[3],true);
+    TileEdit(argv[1],argv[2],argv[3],false);TileEdit(argv[1],argv[2],argv[3],true);
     MapView(argv[1],argv[2],argv[3],false);MapView(argv[1],argv[2],argv[3],true);
     FileMenu(argv[1],argv[2],argv[3],false);FileMenu(argv[1],argv[2],argv[3],true);
     HiddenFiles(argv[1],argv[2],argv[3],false);HiddenFiles(argv[1],argv[2],argv[3],true);

@@ -1,10 +1,10 @@
-// Read only views of files the editor can't show: .tiles, .tile and .2bpp (2bpp Game Boy tiles, as
-// img2rgbds.py writes them) in TILEVIEW.MOD (modules/tileview.c), .csv tables in CSVVIEW.MOD
+// Views of files the editor can't show: .tiles, .tile and .2bpp (2bpp Game Boy tiles, as img2rgbds.py writes
+// them) in the tile editor, TILEVIEW.MOD with TILETOOL.MOD (modules/tiles.h: ViewTiles; its menu has SAVE), .csv tables in CSVVIEW.MOD
 // (modules/csvview.c, notes/SPREADSHEET.md), Beisbol .gbms metasprites in ANIMVIEW.MOD (modules/animview.c,
 // notes/ANIMATION.md), Beisbol .tilemap images (with their .asm) in TMAPVIEW.MOD (modules/tmapview.c),
 // Beisbol .gbmap maps in MAPVIEW.MOD
 // (modules/mapview.c), and binary files (a NUL in the first sector; text never has one) in
-// HEXVIEW.MOD (modules/hexview.c). TILEVIEW and HEXVIEW read the file through ModRead. MAPVIEW
+// HEXVIEW.MOD (modules/hexview.c). HEXVIEW reads the file through ModRead, TILEVIEW too past 112 KiB. MAPVIEW
 // views a cache of the map assembled (ViewMap): the first time, or after the map changes, ASM.MOD and
 // LINK.MOD build it from a wrapper the module writes, and it goes to /GBCSYS/CACHE.
 #include "viewer.h"
@@ -200,6 +200,18 @@ static unsigned char ViewMap(MapContext* m) {
   return result;
 }
 
+// the tile editor: TILEVIEW.MOD, and TILETOOL.MOD for what it hands over (VIEW_TOOLS: its panel, undo) and the
+// menu's choices that need it (FILE > SAVE, leaving with edits: request, leave), until either returns another
+// result (modules/tiles.h)
+static unsigned char ViewTiles(ViewContext* v) {
+  unsigned char result;
+  do {
+    module_context = v; // (RunModule clears it)
+    result = v->request || v->leave ? RUN_MODULE(TILETOOL) : RUN_MODULE(TILEVIEW);
+  } while (!result && module_status == VIEW_TOOLS);
+  return result;
+}
+
 // Start in a viewer (VIEW_MENU): BrowserMenu (MENU_VIEWER, MENU_MAP), and the view again where it was;
 // a map still on screen (only the menu's boxes covered it) isn't drawn again, the map's REBUILD builds it
 unsigned char ShowFileView(char* path, const FileEntry* entry, unsigned char mode, BrowseContext* c) {
@@ -224,6 +236,7 @@ unsigned char ShowFileView(char* path, const FileEntry* entry, unsigned char mod
     v.size = view_size;
     v.top = v.cursor = 0;
     v.records = 0;
+    v.dirty = v.request = v.leave = v.redraw = 0;
     v.hires = resolution == RESOLUTION_512;
     m.state = MAP_NEW;
     m.kept = 0;
@@ -247,25 +260,37 @@ unsigned char ShowFileView(char* path, const FileEntry* entry, unsigned char mod
         result = ViewMap(&m);
         *slash = '/';
       }
-      else if (kind >= KIND_CSV) { // its folder for ModLoad, which reads the file whole
+      else if (kind) { // its folder for ModLoad, which reads the file whole (TILEVIEW's, and to save it)
         *slash = 0;
         module_dir = path;
         v.name = slash + 1;
         v.dir = path;
-        ViewerPath(file_info_line, kind);
-        result = RunModule(file_info_line, MODULE_CSVVIEW + kind - KIND_CSV);
+        if (kind == KIND_TILES) result = ViewTiles(&v);
+        else {
+          ViewerPath(file_info_line, kind);
+          result = RunModule(file_info_line, MODULE_CSVVIEW + kind - KIND_CSV);
+        }
         module_dir = 0;
         *slash = '/';
       }
-      else result = kind ? RUN_MODULE(TILEVIEW) : RUN_MODULE(HEXVIEW);
+      else result = RUN_MODULE(HEXVIEW);
       if (result) ShowModuleError(result);
-      if (result || module_status != VIEW_MENU) break;
+      if (result || module_status != VIEW_MENU) {
+        action = v.leave; // (the editor's edits saved or let go)
+        break;
+      }
       FileViewClose(); // (INFO reads it)
       *slash = 0;
-      action = BrowserMenu(c, kind == KIND_MAP ? MENU_MAP : MENU_VIEWER);
+      action = BrowserMenu(c, kind == KIND_MAP ? MENU_MAP : kind == KIND_TILES ? MENU_EDITOR : MENU_VIEWER);
       *slash = '/';
       PadPressed(); // (Escape latched a Start too: not the view's)
       m.state = MAP_RESUME;
+      v.request = action == ACTION_SAVE ? VIEW_SAVE : 0;
+      if (v.request) action = 0;
+      else if (action && v.dirty) { // the editor asks about its edits first
+        v.leave = action;
+        action = 0;
+      }
       if (action == ACTION_REBUILD) m.state = MAP_REBUILD;
       else if (action) break;
       m.kept = render_background | fs_map;

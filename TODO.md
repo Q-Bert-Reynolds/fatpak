@@ -95,9 +95,17 @@
 
 # Tile Editor
 
-- SGB fullscreen (the SNES's map): try it on hardware.
+- SGB fullscreen (the SNES's map): try it on hardware; the tool panel there (TILETOOL draws GB rows only; Select does nothing in fullscreen).
+- TILEVIEW.MOD has 6 bytes left: `SnesCell` (1 KB of C) and `ModuleMain` (1.3 KB) in asm before adding anything.
+- Opening and closing the panel swaps modules (TILEVIEW, TILETOOL): measure it on hardware; Ctrl+Z redraws the whole view.
+- Selection (A held: a rectangle across tiles), lines and rectangles, more than one tile copied; GBC palettes from a tilemap's .asm.
+- Save As, a `.bak`, new files (File > Create > tileset).
 - FULL SCREEN doesn't hide its bars.
 - The menu after Start redraws the page.
+
+# Tilemap Editor
+
+- TMAPVIEW editing with the same tool panel (`modules/lib/tools.c`): a cell cursor, the tileset as the panel's palette, pencil/fill/picker of tiles, undo, save. Its view is the BG map (no raw rows for the panel): draw the panel into BG rows it leaves free, or the window. Like TILEVIEW it'll need a second module (the tile editor's split: `modules/tiles.h`).
 
 # Hex Editor
 

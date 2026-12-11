@@ -49,9 +49,10 @@ FONT_TILES,item,,8X8 TILES,MOSAICOS 8X8
 RES_160,item,"RESOLUTION: these 3 in order, the ones that work there listed",160x144,160x144
 RES_256,item,,256x224,256x224
 RES_512,item,,512x448,512x448
-VFILE_REBUILD,item,"viewer FILE: these 3 in order (REBUILD only in the map viewer)",REBUILD,RECONSTRUIR
+VFILE_REBUILD,item,"viewer FILE: these 4 in order (REBUILD only in the map viewer, SAVE only in the tile editor)",REBUILD,RECONSTRUIR
 VFILE_OPEN_AS,item,,OPEN AS,ABRIR COMO
 VFILE_INFO,item,,INFO,INFORMACIÓN
+VFILE_SAVE,item,,SAVE,GUARDAR
 BEDIT_CUT,item,browser EDIT: these 4 in order,CUT,CORTAR
 BEDIT_COPY,item,,COPY,COPIAR
 BEDIT_PASTE,item,,PASTE,PEGAR
@@ -210,6 +211,25 @@ KB_UNUSED3,row,,,
 KB_UNUSED4,row,,,
 KB_TIMEOUT,row,,timeout,tiempo
 TILE_N,bar,tile viewer footer: the tile's number follows,Tile ,Tile 
+TOOL_WHITE,bar,"the tile editor's tool panel (Select): the highlighted button, in the footer; these 18 in order",White,Blanco
+TOOL_LIGHT,bar,,Light grey,Gris claro
+TOOL_DARK,bar,,Dark grey,Gris oscuro
+TOOL_BLACK,bar,,Black,Negro
+TOOL_PENCIL,bar,,Pencil,Lápiz
+TOOL_FILL,bar,,Fill,Relleno
+TOOL_PICKER,bar,"takes the colour under the cursor, then the pencil again",Pick a colour,Tomar un color
+TOOL_UNDO,bar,,Undo,Deshacer
+TOOL_REDO,bar,,Redo,Rehacer
+TOOL_FLIP_H,bar,,Flip horizontally,Voltear en horizontal
+TOOL_FLIP_V,bar,,Flip vertically,Voltear en vertical
+TOOL_ROTATE,bar,,Rotate clockwise,Girar a la derecha
+TOOL_SHIFT_L,bar,"moves the tile's pixels, those pushed off coming back on the other side",Shift left,Desplazar a la izquierda
+TOOL_SHIFT_R,bar,,Shift right,Desplazar a la derecha
+TOOL_SHIFT_U,bar,,Shift up,Desplazar arriba
+TOOL_SHIFT_D,bar,,Shift down,Desplazar abajo
+TOOL_COPY,bar,,Copy tile,Copiar tile
+TOOL_PASTE,bar,,Paste tile,Pegar tile
+TILE_UNSAVED,bar,"the tile editor, leaving with edits: over SAVE, DISCARD EDITS, KEEP EDITING",Unsaved edits,Cambios sin guardar
 INGAME_RESUME,item,in-game menu (scripts/ingame_menu.py draws them at build time): these 4,Resume game,Seguir jugando
 INGAME_SAVE,item,,Save state,Guardar estado
 INGAME_LOAD,item,,Load state,Cargar estado
