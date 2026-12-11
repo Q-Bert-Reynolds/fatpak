@@ -46,13 +46,7 @@ KBHandleEditorKey::;a = key, queues key presses in editor mode
 
 KBHandleCharacter::;a = character in ASCII
   ld b, a
-  ld a, [kb_mode]
-  cp a, KB_MODE_EDITOR
-  jr nz, .buttons
-  ld a, b
-  jp KBHandleEditorKey
-.buttons
-  ld a, b
+  EDITOR_KEY b
   ld b, PADF_A
   cp a, 'z'
   jp z, KBUpdateButtons

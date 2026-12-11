@@ -37,8 +37,7 @@ ENDC
   ld [igkb_packet], a
 .frame
   call IGKBMouseFrame
-  ldh a, [sys_info]
-  and SYS_INFO_SGBFS
+  call IGKBFullscreen
   jr z, .bridge
   ; fullscreen: the kernel's events (fs_mouse, src/sgb/display.asm); P1 is the mailbox's, no bridge to ACK
   ld hl, fs_mouse
@@ -75,8 +74,7 @@ ENDC
   srl a
   and 3
   ld [igkb_flags], a
-  ldh a, [sys_info]
-  and SYS_INFO_SGBFS
+  call IGKBFullscreen
   jr nz, .place ; (fullscreen: the SNES's 256x224, already within it)
   ld a, c
   cp 160

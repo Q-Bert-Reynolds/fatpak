@@ -5,12 +5,16 @@
 ; touchpad finger, FE F0 01/02 its lift, FE BA <level> <status> a battery, FE C0-C4 the cursor state (mouse,
 ; pen hover, pen down, eraser hover, eraser down: E8 is then the pen's absolute <x> <y>), FE C8/C9 <value> pen
 ; pressure and tilt. Payload bytes take every value, 00 and FF too: 00 is the link's idle byte only between
-; events. The firmware repeats nothing, so held keys repeat here.
+; events, and FF is never a code: one there (or an unknown extended code) means a byte was lost. The firmware
+; repeats nothing, so held keys repeat here; it paces itself to about 4 bytes a frame, sending a few together
+; after a quiet spell. FA-FD name the player of the gamepad events after them: each player's buttons are its own.
 ; IGKB2.DRV alone (KB_TYPE_IGKB2), SGBIGKB2.DRV with the SNES mouse (KB_TYPE_SNES_IGKB2, SNES_IGKB2_DRIVER).
 IF !DEF(SYS_INFO_SGBFS)
 DEF SYS_INFO_SGBFS EQU %00000100 ; (src/gbdk.asm's: fullscreen terminal active)
 ENDC
-DEF IGKB2_BUDGET EQU 4;bytes a frame (each about 1 ms); an event begun is finished past it
+DEF IGKB2_BUDGET EQU 8;bytes a frame (each about 1 ms, waited for only while bytes come: an idle 00 ends it);
+  ;an event begun is finished past it. The firmware's largest burst: its saved allowance (LINK_BURST_BYTES, 4)
+  ;is overdrawn by an event sent whole, so 3 one-byte events then a player code + FE 01 x y is 8 back to back
 DEF IGKB2_CAPS EQU 1;IGKB2Keys: Caps Lock (the GB keeps it: the firmware sends the key)
 
 IGKB2Process::
@@ -91,7 +95,13 @@ ENDC
   jr nz, .next;internal clock: one byte time
   jr .read
 
+; the first frame: the link's first transfer begun, so .read takes no byte before one has come
 IGKB2Reset:
+  xor a
+  ldh [rSB], a
+  ld a, SCF_START | SCF_SOURCE
+  ldh [rSC], a
+IGKB2Clear:;A = 0
   xor a
   ld hl, igkb2_prefix
   ld c, igkb2_end - igkb2_prefix
@@ -102,6 +112,17 @@ IGKB2Reset:
   ld [igkb_flags], a
   ret
 
+; a byte was lost (FF where a code starts, or an unknown extended code: neither is ever sent), maybe a release:
+; nothing is held any more. The frame's reading stops (an unplugged link reads FF).
+IGKB2Lost:
+  call IGKB2Clear
+  ld c, a;no modifiers (IGKB2Key.locks)
+  inc a
+  ld [igkb_budget], a
+  call IGKB2Key.locks
+  call IGKB2Pad
+  jp IGKB2Extended.report
+
 ; A = a byte of the stream
 IGKB2Byte:
   ld hl, igkb2_prefix
@@ -111,11 +132,10 @@ IGKB2Byte:
   jr nz, .payload
   ; F0 E9 EA F7 F8 take a byte, E8 F5 F6 two
   cp $E8
+  jp c, IGKB2Key
   jr z, .prefix
-  cp $E9
-  jr z, .prefix1
-  cp $EA
-  jr z, .prefix1
+  cp $EA+1
+  jr c, .prefix1
   cp $F0
   jr z, .prefix1
   cp $F5
@@ -124,6 +144,7 @@ IGKB2Byte:
   jr c, .prefix
   cp $FE;FE <code>: the extended code is the payload, then its own (IGKB2Extended)
   jr z, .prefix1
+  jr nc, IGKB2Lost;FF
   cp $F9
   jp nc, IGKB2Key
 .prefix1
@@ -189,8 +210,9 @@ ENDC
   or e
   ld c, a
 .stick
-  ld a, c
-  ld [igkb2_stick], a
+  call IGKB2Player
+  inc hl
+  ld [hl], c
   jp IGKB2Pad
 IF !DEF(SNES_IGKB2_DRIVER)
 .lifted;FE F0 <finger>: finger 1's strokes end
@@ -237,7 +259,7 @@ IGKB2Wheel:
 ; [igkb2_first] = dx, B = dy, signed; the pointer stays on the GB's 160x144 (in the SGB's fullscreen the
 ; SNES mouse's: the kernel draws that pointer)
 IGKB2MouseMove:
-  call IGKB2Fullscreen
+  call IGKBFullscreen
   ret nz
   ld a, [igkb2_cursor]
   and a
@@ -290,7 +312,7 @@ IGKB2MouseMove:
   ret
 
 ; B = the code after FE: its payload begun (01/02 and BA two bytes, C8/C9 one, F0 then a finger: prefix FF),
-; or a cursor state taken; an unknown code is dropped (its length isn't known), as the firmware's decoder does
+; or a cursor state taken; an unknown code means a byte was lost (IGKB2Lost)
 IGKB2Extended:
   ld a, b
   sub $C0
@@ -308,7 +330,7 @@ IGKB2Extended:
   cp $C9
   jr z, .begin
   cp $F0
-  ret nz
+  jp nz, IGKB2Lost
   ld a, $FF
 .begin
   ld hl, igkb2_prefix
@@ -325,7 +347,7 @@ IGKB2Extended:
   jr c, .report
   set 0, [hl]
 .report
-  call IGKB2Fullscreen
+  call IGKBFullscreen
   ret nz
   jp IGKBMouseReport
 
@@ -361,15 +383,10 @@ IGKB2Touch:
   sra b
   ld a, c
   ld [igkb2_first], a
-  call IGKB2Fullscreen
+  call IGKBFullscreen
   ret nz
   jp IGKB2MouseMove.relative
 ENDC
-
-IGKB2Fullscreen:;nz in the SGB's fullscreen
-  ldh a, [sys_info]
-  and SYS_INFO_SGBFS
-  ret
 
 ; A = a usage pressed, or released with KB_FLAG_RELEASE
 IGKB2Key:
@@ -395,7 +412,13 @@ IGKB2Key:
   cp $F9-$F1
   jr z, .click
   cp 4
-  ret nc;FA-FD the player: unused
+  jr c, .dpad
+  sub $FA-$F1;FA-FD: the player (a lost byte's F0 F5-F8 or FE too: any player, kept in range)
+  and 3
+  add a
+  ld [igkb2_player], a
+  ret
+.dpad
   add $AF+1-$A5;the d-pad after the buttons
 .gamepad
   ld e, a
@@ -403,7 +426,7 @@ IGKB2Key:
   ld hl, IGKB2PadBits
   add hl, de
   ld b, [hl]
-  ld hl, igkb2_pad
+  call IGKB2Player
   call IGKB2SetBits
   jr IGKB2Pad
 .layer;the chatpad's Green and Orange, held like modifiers
@@ -417,7 +440,7 @@ IGKB2Key:
   call IGKB2Bit
   ld hl, igkb_flags
   call IGKB2SetBits
-  call IGKB2Fullscreen
+  call IGKBFullscreen
   ret nz
   jp IGKBMouseReport
 .modifier;E0-E7: left Ctrl, Shift, Alt, GUI, then the right ones
@@ -428,6 +451,7 @@ IGKB2Key:
   swap a
   or c
   ld c, a
+.locks;C = the modifiers held (IGKB2Lost: none)
   ld hl, kb_modifiers
   ld a, [hl]
   ld e, a;was Super held
@@ -457,11 +481,23 @@ IGKB2Key:
   ld a, KEY_MENU;Super pressed: the menu, as PS/2's (KBHandleEditorKey ignores releases)
   jp KBHandleEditorKey
 
-IGKB2Pad:;the gamepads' buttons and left stick as the GB's (UpdateInput adds them to the pad's)
-  ld a, [igkb2_pad]
-  ld hl, igkb2_stick
+IGKB2Pad:;every player's buttons and left stick as the GB's (UpdateInput adds them to the pad's)
+  ld hl, igkb2_pads
+  ld b, 8
+  xor a
+.player
   or [hl]
+  inc hl
+  dec b
+  jr nz, .player
   ldh [kb_button_state], a
+  ret
+
+IGKB2Player:;HL = the current player's buttons (its left stick's d-pad after them)
+  ld a, [igkb2_player]
+  add LOW(igkb2_pads)
+  ld l, a
+  ld h, HIGH(igkb2_pads)
   ret
 
 IGKB2Bit:;B = 1 << A
@@ -679,8 +715,9 @@ igkb2_count: DB 0;its payload bytes still to come
 igkb2_first: DB 0;the first of two
 igkb2_mods: DB 0;the modifiers held: bit n is usage $E0 + n
 igkb2_layer: DB 0;the chatpad's Green (bit 0) and Orange (bit 1)
-igkb2_pad: DB 0;the gamepads' buttons held (PADF_*)
-igkb2_stick: DB 0;the left stick's d-pad
+igkb2_player: DB 0;the player of the gamepad events (FA-FD) times 2
+igkb2_pads: DS 8, 0;each player's buttons held (PADF_*) and left stick's d-pad
+  ASSERT HIGH(igkb2_pads) == HIGH(igkb2_pads + 7);(IGKB2Player)
 igkb2_held: DB 0;the key repeating: its usage - 3, 0 for none
 igkb2_held_key: DB 0;its key
 igkb2_timer: DB 0;frames to its next

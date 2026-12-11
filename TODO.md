@@ -107,7 +107,7 @@
 # Super Game Boy
 
 - Boot time (Gearboy, to the browser reading keys: DMG 3.0 s, CGB 1.5 s, SGB 13.7 s). On SGB: stream EDITOR.DAT with multi-block reads (CMD18) once the game launch through the same reads works (above); fullscreen startup 6.3 s (reading SGB.DAT 1.5 s, streamable once SGB reads are trusted; its CRC 1.3 s; the 49 KB upload 1.9 s); each packet's fixed 67 ms wait (`src/sgb/packet.asm`), most of the first 1.7 s and the theme's palettes: try shorter on hardware (the BIOS drops packets sent too close); each module's load and page swaps about 1 s (three at SGB boot). Check Gearboy's SD timing against a real card.
-- Retest on hardware: left Shift and Shift + arrows; OSK/menu opening at 160x144; the mouse with NONE and iGKB; iGKBv2 with the new firmware (the AVR bridge and 00 bytes, typing, the mouse, gamepads, the chatpad, a DualShock 4 or DualSense touchpad, a pen tablet); the pointer over 256x224 menus; the scroll bar at all resolutions (watch for torn lines at 160x144 and flicker in fullscreen); Shift + click; RUN from fullscreen; SGB colours at 160x144; dropped PS/2 keys with the mouse.
+- Retest on hardware: left Shift and Shift + arrows; OSK/menu opening at 160x144; the mouse with NONE and iGKB; iGKBv2 with the paced firmware (the AVR bridge and 00 bytes, mouse motion no longer typing keys, two gamepads at once, typing, the mouse, gamepads, the chatpad, a DualShock 4 or DualSense touchpad, a pen tablet); the pointer over 256x224 menus; the scroll bar at all resolutions (watch for torn lines at 160x144 and flicker in fullscreen); Shift + click; RUN from fullscreen; SGB colours at 160x144; dropped PS/2 keys with the mouse.
 - Fullscreen input latency: try fewer `FsSettle` reads; speed up the snapshot compare and the page CRC read-back; the first edit on a long file moves the text gap (~6 frames). Profile with `bin/SGB.DAT`.
 - Mouse: the double click is hard to hit (its timing is probably measured late; check SGB.LOG); offer mouse speed in fullscreen; flicker at 160x144.
 - Theme looked wrong after 256x224 > 512x448 (not reproduced; suspect FsPalette giving up on a pending page).
@@ -134,7 +134,7 @@
 
 # Peripherals
 
-- iGKBv2 on SGB: let the adapter's own mouse be chosen instead of the SNES mouse (not everyone has one), in fullscreen too; SGBIGKB2.DRV's slot is full (124 bytes were left), so probably a separate driver.
+- iGKBv2 on SGB: let the adapter's own mouse be chosen instead of the SNES mouse (not everyone has one), in fullscreen too; SGBIGKB2.DRV's slot is full (1 byte left), so a separate driver.
 - iGKBv2 drivers for what's plugged into the adapter: a pen tablet (pressure, tilt, the eraser) or a touchpad (DualShock 4, DualSense: both fingers, gestures), chosen in DRIVERS so each fits its slot.
 - WorkBoy keyboard
 - Game Boy Printer output.

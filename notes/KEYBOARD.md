@@ -52,7 +52,17 @@ SGBIGKB2.DRV, type 8, with the SNES mouse) decodes it:
 
 - **Idle and payload bytes**: `00` is the link's idle byte only between events; inside one (after a prefix)
   every byte is data, `00` and `FF` too. The firmware sends at 1 Mbaud, so an event is whole at the bridge
-  before the GB clocks its second byte. Four bytes a frame, and an event begun is finished past that.
+  before the GB clocks its second byte. It paces itself to about 4 bytes a frame, merging motion and other
+  values while they wait. Its allowance saved while idle is 4 bytes (`LINK_BURST_BYTES`), but an event always
+  goes out whole, overdrawing it, so the largest burst is 8: three one-byte events, then a player code and
+  `FE 01 <x> <y>`, followed by a pause while the debt is paid. The driver reads up to 8 a frame
+  (`IGKB2_BUDGET`, about 1 ms each, waited for only while bytes come: an idle `00` ends it), and an event begun
+  is finished past that. Its first frame starts the first transfer (`IGKB2Reset`), so no byte is decoded
+  before one has come.
+- **Lost bytes**: `FF` where a code starts, or an unknown extended code, is never sent, so either means a byte
+  was lost, maybe a release. `IGKB2Lost` lets go of everything held: the repeating key, the modifiers (not the
+  locks), the chatpad's layers, every player's buttons and stick, the mouse buttons, the pen and the touchpad
+  finger. It stops the frame's reading too: an unplugged link reads `FF`.
 - **Keys**: a table from usage to character or `KEY_*` (`IGKB2Keys`, `IGKB2Shifted` for Shift's punctuation).
   The left and right modifiers are held separately (`igkb2_mods`), so letting go of one leaves the other's.
   Caps Lock is the GB's (the firmware sends the key): it toggles `KB_MOD_CAPS_LOCK`, which Shift reverses on
@@ -66,9 +76,8 @@ SGBIGKB2.DRV, type 8, with the SNES mouse) decodes it:
   middle, and go through the same `IGKBMouseReport` as the other mice. The wheel is Up or Down, a key a notch
   (3 at most an event). Pan is ignored.
 - **Extended codes** (`FE`, then the code, or `F0` and the code): each code's payload is skipped by its
-  length (`FE 01`/`02`/`BA` two bytes, `C8`/`C9` one, `F0` one, `C0`–`C4` none); an unknown code is dropped
-  with nothing after it, as the firmware's decoder does. The battery, pen pressure and tilt and the second
-  finger are ignored.
+  length (`FE 01`/`02`/`BA` two bytes, `C8`/`C9` one, `F0` one, `C0`–`C4` none); an unknown code is a lost
+  byte (above). The battery, pen pressure and tilt and the second finger are ignored.
 - **Pens** (`FE C0`–`C4`, the cursor state, `igkb2_cursor`): while a pen or eraser is in range `E8 <x> <y>`
   is where it is, 0–255 across the tablet, placing the pointer at x·5/8, y·9/16 of the 160x144; its tip down
   (`C2`, `C4`) holds the left button, hovering lets it go. Barrel buttons are mouse buttons 2 and 3.
@@ -77,7 +86,9 @@ SGBIGKB2.DRV, type 8, with the SNES mouse) decodes it:
   jump. `F9`, the pad's click (or the Switch's capture), is the left button. SGBIGKB2.DRV leaves the touchpad
   pointer out (its slot is full; the SNES mouse is its pointer) but still skips the codes.
 - **Gamepads**: by position (east is the GB's A, south B, as on Nintendo's pads), select, start, the d-pad and
-  the left stick (half way out) are the GB's pad (`kb_button_state`), every player's. The rest is ignored.
+  the left stick (half way out) are the GB's pad (`kb_button_state`). `FA`–`FD` name the player of the events
+  after them; each player's buttons and stick are kept apart (`igkb2_pads`) and the pad is all of them
+  together, so one player's release leaves another's button held. The rest is ignored.
 - **Chatpad**: Green and Orange are held like modifiers; with one held a key types its symbol when it's ASCII
   (`IGKB2Chatpad`, from `protocol/chatpad_symbols.c`), else the plain key (Orange+E, é, types e).
 
@@ -148,7 +159,7 @@ swaps, cold-boot persistence and corrupt/foreign driver rejection on DMG and
 CGB. It also retains the earlier mouse UI tests using explicit legacy type 3;
 those tests do not validate the hardware's mouse wire format. Use
 `tests/run_igkb.sh mouse` for the mouse UI and raw capture checks only, `tests/run_igkb.sh v2` for iGKBv2's
-(typing, Caps Lock, repeat, modifiers, wheel, chatpad, extended codes, touchpad, pen, gamepad, the mouse UI on DMG and SGB).
+(typing, Caps Lock, repeat, modifiers, wheel, chatpad, extended codes, touchpad, pen, gamepad, players, lost bytes, the mouse UI on DMG and SGB).
 Gearboy's `make -C tests igkb` checks queue behavior and both firmwares' encoding.
 
 ## SNES mouse (Super Game Boy)

@@ -3,22 +3,20 @@ SNESMouseRead:
   call SGBInputBegin; protect P1 without missing the LCD's raster interrupts
   push af
   call SNESMouseSelectOne
-  call .next
-  call .read
+  call .nextRead
   ld b, a
-  call .next
-  call .read
+  call .nextRead
   ld c, a
-  call .next
-  call .read
+  call .nextRead
   ld d, a
   call .next
-  call .next
-  call .read
+  call .nextRead
   ld e, a
+  ld l, 3
+.last
   call .next
-  call .next
-  call .next
+  dec l
+  jr nz, .last
   pop af
   jp SGBInputEnd
 .next
@@ -27,7 +25,9 @@ SNESMouseRead:
   ld a, $30
   ldh [rP1], a
   ret
-.read
+.nextRead
+  call .next
+.read;(H its low nibble)
   ld a, $20
   ldh [rP1], a
 REPT 6

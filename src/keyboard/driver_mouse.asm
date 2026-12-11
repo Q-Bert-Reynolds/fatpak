@@ -91,8 +91,7 @@ IGKBMouseReport:
   ld a, b
   ld [_mouse_buttons], a
   push bc
-  ldh a, [sys_info]
-  and SYS_INFO_SGBFS
+  call IGKBFullscreen
   jr nz, .noPointer ; fullscreen: the SNES draws it, VRAM is the transport's
   ; Tile 122 is in the unused gap between the DMG text blocks. It is
   ; also free in GBC bank 0, and does not borrow either existing sprite tile.
@@ -124,6 +123,11 @@ IGKBMouseReport:
 
 
 ; Age visibility and the double-click window once per displayed frame.
+IGKBFullscreen:;nz in the SGB's fullscreen
+  ldh a, [sys_info]
+  and SYS_INFO_SGBFS
+  ret
+
 IGKBMouseFrame:
   di
   ld a, [_render_frames]

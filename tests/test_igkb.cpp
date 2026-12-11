@@ -763,6 +763,22 @@ static void V2UI(const char* image, const char* symbols, const char* data, bool 
     Check(s.memory->Read(hram)==PADF_A,"east is A, after the player's code");
     const u8 east_up[]={0xF0,0xA6}; s.core.QueueIGKBBytes(east_up,2); Frames(s.core,30);
     Check(!s.memory->Read(hram),"released");
+    // each player's buttons are its own: player 2 letting A go leaves player 1's held
+    const u8 two[]={0xFA,0xA6,0xFB,0xA6,0xF0,0xA6}, one[]={0xFA,0xF0,0xA6};
+    s.core.QueueIGKBBytes(two,sizeof(two)); Frames(s.core,12);
+    Check(s.memory->Read(hram)==PADF_A,"player 2's release leaves player 1's A held");
+    s.core.QueueIGKBBytes(one,sizeof(one)); Frames(s.core,12);
+    Check(!s.memory->Read(hram),"player 1's lets it go");
+    // a lost byte (FF where a code starts, or an unknown extended code) lets go of everything held
+    const u8 held[]={0x1B,0xE1,0xF2}, lost[]={0xFF}, unknown[]={0xE1,0xF2,0xFE,0x77};
+    s.core.QueueIGKBBytes(held,sizeof(held)); Frames(s.core,64);
+    Check((Byte(s,"kb_modifiers")&0x40) && s.memory->Read(hram)==PADF_DOWN,"x, Shift and Down held");
+    s.core.QueueIGKBBytes(lost,1); Frames(s.core,12);
+    at=s.word("_cursor"); Frames(s.core,40);
+    Check(!(Byte(s,"kb_modifiers")&0x40) && !s.memory->Read(hram) && s.word("_cursor")==at,"FF lets go: no Shift, no Down, x stops repeating");
+    s.core.QueueIGKBBytes(unknown,sizeof(unknown)); Frames(s.core,12);
+    Check(!(Byte(s,"kb_modifiers")&0x40) && !s.memory->Read(hram),"an unknown extended code too");
+    KeyV2(s,0x04,20); Check(s.word("_cursor")==at+1,"and keys type after it");
     // Super (the GUI key) is the menu, as PS/2's
     Frames(s.core,60); KeyV2(s,0xE3,40);
     Check(!s.lines().empty(),"the GUI key opens the menu");
@@ -772,7 +788,7 @@ static void V2UI(const char* image, const char* symbols, const char* data, bool 
         Check(cold.LoadROM(image,!color),"cold boot iGKBv2"); Frames(cold,1000);
         Check(cold.GetMemory()->Read(s.syms.at("_kb_type"))==7 && cold.GetMemory()->Read(s.syms.at("_kb_driver"))==7,"cold boot restores iGKBv2");
     }
-    printf("%s iGKBv2 typing, Shift, Caps Lock, repeat, modifiers, arrows, wheel, chatpad, mouse, extended codes, touchpad, pen, capture, gamepad and menu passed\n",model); fflush(stdout);
+    printf("%s iGKBv2 typing, Shift, Caps Lock, repeat, modifiers, arrows, wheel, chatpad, mouse, extended codes, touchpad, pen, capture, gamepad, players, lost bytes and menu passed\n",model); fflush(stdout);
 }
 int main(int argc,char** argv) {
     Check(argc==4 || (argc==5 && (!strcmp(argv[4],"mouse") || !strcmp(argv[4],"v2") || !strcmp(argv[4],"scroll") || !strcmp(argv[4],"find") || !strcmp(argv[4],"column") || !strcmp(argv[4],"carets"))),"usage: test ROM SYM DATA [mouse|v2|scroll|find|column|carets]");
