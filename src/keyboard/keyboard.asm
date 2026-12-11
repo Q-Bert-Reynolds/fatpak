@@ -91,7 +91,7 @@ _KBStopKey::;a = 1 if the next event is Escape, or C with Ctrl (popped); else 0,
   cp a, KEY_ESCAPE
   jr z, .pop
   or a, $20
-  cp a, "c"
+  cp a, 'c'
   jr nz, .none
   inc hl
   ld a, [hl];its modifiers
