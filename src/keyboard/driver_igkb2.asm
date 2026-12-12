@@ -7,14 +7,15 @@
 ; pressure and tilt. Payload bytes take every value, 00 and FF too: 00 is the link's idle byte only between
 ; events, and FF is never a code: one there (or an unknown extended code) means a byte was lost. The firmware
 ; repeats nothing, so held keys repeat here; it paces itself to about 4 bytes a frame, sending a few together
-; after a quiet spell. FA-FD name the player of the gamepad events after them: each player's buttons are its own.
+; after a quiet spell, and the bridge holds only a few: the timer interrupt reads the link (IGKB2Poll, in
+; src/keyboard/keyboard.asm) into kb_scan_code_buffer, decoded here each frame. FA-FD name the player of the gamepad events after them: each player's buttons are its own.
 ; IGKB2.DRV alone (KB_TYPE_IGKB2), SGBIGKB2.DRV with the SNES mouse (KB_TYPE_SNES_IGKB2, SNES_IGKB2_DRIVER).
+IF !DEF(SYS_INFO_GBC)
+DEF SYS_INFO_GBC EQU %00000010 ; (src/gbdk.asm's)
+ENDC
 IF !DEF(SYS_INFO_SGBFS)
 DEF SYS_INFO_SGBFS EQU %00000100 ; (src/gbdk.asm's: fullscreen terminal active)
 ENDC
-DEF IGKB2_BUDGET EQU 8;bytes a frame (each about 1 ms, waited for only while bytes come: an idle 00 ends it);
-  ;an event begun is finished past it. The firmware's largest burst: its saved allowance (LINK_BURST_BYTES, 4)
-  ;is overdrawn by an event sent whole, so 3 one-byte events then a player code + FE 01 x y is 8 back to back
 DEF IGKB2_CAPS EQU 1;IGKB2Keys: Caps Lock (the GB keeps it: the firmware sends the key)
 
 IGKB2Process::
@@ -51,57 +52,62 @@ ELSE
   call IGKBMouseFrame
 ENDC
   call IGKB2Repeat
-  ld a, IGKB2_BUDGET
-  ld [igkb_budget], a
-.read
-  ldh a, [rSC]
-  bit 7, a
-  ret nz
-  ldh a, [rSB]
-  ld b, a
-  xor a
-  ldh [rSB], a
-  ld a, SCF_START | SCF_SOURCE
-  ldh [rSC], a
-  ld a, [igkb2_prefix]
-  or b
-  ret z;idle: 00 between events
-  ld a, [kb_buffer_write];every byte of an event for TEST, 00 and FF too
+  ldh a, [rIE];the link's poll (a section that masks it may have restored an IE without it)
+  or IEF_TIMER
+  ldh [rIE], a
+.read;every byte the poll has taken (src/keyboard/keyboard.asm, IGKB2Poll)
+  ld a, [kb_buffer_read]
   ld e, a
+  ld a, [kb_buffer_write]
+  cp e
+  jr z, .drained
   ld d, 0
   ld hl, kb_scan_code_buffer
   add hl, de
-  ld [hl], b
-  ld hl, kb_error_buffer
-  add hl, de
-  ld [hl], d
+  ld b, [hl]
+  ld a, e
   inc a
   and KB_SCAN_CODE_COUNT-1
-  ld [kb_buffer_write], a
-  ld hl, kb_interrupt_count
-  inc [hl]
+  ld [kb_buffer_read], a
+  ld a, [igkb2_prefix]
+  or b
+  jr z, .read;idle: 00 between events (the poll keeps a few after a code)
   ld a, b
   call IGKB2Byte
-  ld hl, igkb_budget
-  dec [hl]
-  jr nz, .next
-  inc [hl]
-  ld a, [igkb2_prefix]
+  jr .read
+.drained
+  ldh a, [igkb_lost]
   and a
   ret z
-.next
-  ldh a, [rSC]
-  bit 7, a
-  jr nz, .next;internal clock: one byte time
-  jr .read
+  xor a
+  ldh [igkb_lost], a
+  jr IGKB2Lost
 
-; the first frame: the link's first transfer begun, so .read takes no byte before one has come
+; the first frame: the ring emptied and the timer started for IGKB2Poll, every 8 ticks of 4096 Hz (16 on a CGB,
+; always in double speed here: src/main.asm): about 2 ms, like linktest.gb's 3 ms, faster than the firmware's
+; 235 bytes a second with time between transfers (each 1 ms) for the bridge to load a byte. The first poll takes
+; the byte of the transfer KeyboardDriverInit began (or 00, any time sooner) and begins the next.
 IGKB2Reset:
   xor a
-  ldh [rSB], a
-  ld a, SCF_START | SCF_SOURCE
-  ldh [rSC], a
-IGKB2Clear:;A = 0
+  ldh [rTAC], a
+  ldh [igkb_keep], a
+  ldh [igkb_lost], a
+  ld a, [kb_buffer_write]
+  ld [kb_buffer_read], a
+  ldh a, [sys_info]
+  and SYS_INFO_GBC
+  add a, a
+  add a, a;8 on a CGB
+  cpl
+  sub 8 - 1;-8 - that
+  ldh [rTMA], a
+  ldh [rTIMA], a
+  ld a, TACF_START | TACF_4KHZ
+  ldh [rTAC], a
+  ldh a, [rIE]
+  or IEF_TIMER
+  ldh [rIE], a
+IGKB2Clear:
   xor a
   ld hl, igkb2_prefix
   ld c, igkb2_end - igkb2_prefix
@@ -112,13 +118,11 @@ IGKB2Clear:;A = 0
   ld [igkb_flags], a
   ret
 
-; a byte was lost (FF where a code starts, or an unknown extended code: neither is ever sent), maybe a release:
-; nothing is held any more. The frame's reading stops (an unplugged link reads FF).
+; a byte was lost (FF where a code starts, an unknown extended code: neither is ever sent; or a full ring),
+; maybe a release: nothing is held any more
 IGKB2Lost:
   call IGKB2Clear
   ld c, a;no modifiers (IGKB2Key.locks)
-  inc a
-  ld [igkb_budget], a
   call IGKB2Key.locks
   call IGKB2Pad
   jp IGKB2Extended.report

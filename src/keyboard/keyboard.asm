@@ -261,3 +261,83 @@ igkb_target:: DB
 igkb_action:: DB
 igkb_box:: DB
 _render_box_first:: DB;shared menu hit-test limit (WRAMX)
+
+; iGKBv2's link poll: the timer interrupt (src/interrupts.asm), about every 2 ms while IGKB2.DRV or SGBIGKB2.DRV
+; runs (IGKB2Start, src/keyboard/driver_igkb2.asm starts it). The adapter's firmware sends 235 bytes a second and
+; its AVR bridge holds only a few for the GB: read once a pass of the main loop, any pass longer than a frame or
+; two (TEST's redraws, the editor's) lost bytes. Takes the byte the last transfer brought, clocks the next and
+; puts the byte in kb_scan_code_buffer, which the driver decodes from kb_buffer_read. 00 is the link's idle byte
+; between events, data in a payload: it's kept within 3 bytes after any byte of E8 and up (every code with a
+; payload is; a payload byte there only keeps a few more 00s, which the decoder skips). A full ring sets
+; igkb_lost. Only ROM0/bank 1/WRAM0/HRAM here: sections with other banks mapped mask the timer. Under another
+; driver it stops the timer (a module's saved IE can bring the interrupt back after a driver change).
+SECTION "iGKBv2 link poll", ROMX, BANK[1]
+IGKB2Poll::;AF pushed, A = kb_type (src/interrupts.asm)
+  sub KB_TYPE_IGKB2
+  cp KB_TYPE_SNES_IGKB2 - KB_TYPE_IGKB2 + 1
+  jp nc, IGKB2PollOff
+  ldh a, [rSC];a transfer still going: this interrupt came soon after a late one (the timer keeps its pace
+  add a, a;through code with interrupts off), and SC written now would clock a new byte over it
+  jp c, IGKB2PollOff.busy
+  push bc
+  push hl
+  ldh a, [rSB]
+  ld b, a
+  xor a
+  ldh [rSB], a
+  ld a, SCF_START | SCF_SOURCE
+  ldh [rSC], a
+  ld a, b
+  cp $E8
+  jr c, .low
+  ld a, 3 + 1
+  ldh [igkb_keep], a
+.low
+  ldh a, [igkb_keep]
+  and a
+  jr z, .idle
+  dec a
+  ldh [igkb_keep], a
+  jr .store
+.idle
+  or b
+  jr z, .done
+.store
+  ld hl, kb_buffer_write
+  ld a, [hli];(kb_buffer_read, then kb_interrupt_count follow it)
+  ld c, a
+  inc a
+  and KB_SCAN_CODE_COUNT-1
+  cp [hl]
+  jr z, .full
+  inc hl
+  inc [hl];kb_interrupt_count (TEST's count)
+  dec hl
+  dec hl
+  ld [hl], a
+  ld a, b
+  ld b, 0
+  ld hl, kb_scan_code_buffer
+  add hl, bc
+  ld [hl], a
+.done
+  pop hl
+  pop bc
+  pop af
+  reti
+.full
+  ld a, h;(nonzero)
+  ldh [igkb_lost], a
+  jr .done
+
+SECTION "iGKBv2 link poll off", ROM0;(fills a gap between the vectors)
+IGKB2PollOff:;the timer stopped until IGKB2Reset starts it again
+  xor a
+  ldh [rTAC], a
+.busy
+  pop af
+  reti
+
+SECTION "iGKBv2 link poll state", HRAM
+igkb_keep:: DB;payload bytes still kept, 00s too
+igkb_lost:: DB;nonzero: the ring was full, bytes were lost

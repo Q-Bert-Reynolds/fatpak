@@ -790,9 +790,55 @@ static void V2UI(const char* image, const char* symbols, const char* data, bool 
     }
     printf("%s iGKBv2 typing, Shift, Caps Lock, repeat, modifiers, arrows, wheel, chatpad, mouse, extended codes, touchpad, pen, capture, gamepad, players, lost bytes and menu passed\n",model); fflush(stdout);
 }
+// iGKBv2 at the hardware's pace: GEARBOY_IGKB_BRIDGE models the CH559 sending at link.c's rate (235 bytes a
+// second, 4 at once) into an AVR bridge with room for 8 bytes (the least the firmware's bursts need: 4 plus
+// the rest of an event begun), which loses the rest; linktest.gb, which clocks
+// the link every 3 ms or so whatever it's doing, loses none. Fast typing (a key every 5 frames, 12 a second)
+// with the mouse moving all the while (the firmware's full rate), in the editor and on the TEST screen, whose
+// redraws take frames: every byte must arrive and every key type once.
+static void V2PaceUI(const char* image, const char* symbols, const char* data, bool color) {
+    setenv("GEARBOY_IGKB_BRIDGE","8",1);
+    Session s(image,symbols,data,color,"Pace.txt","\n");
+    s.core.SetIGKBMode(3); Select(s,7);
+    const char* model=color?"CGB":"DMG";
+    const u8 text[]={0x17,0x0B,0x08,0x2C,0x14,0x18,0x0C,0x06,0x0E,0x2C,0x05,0x15,0x12,0x1A,0x11,0x2C,0x09,0x12,0x1B}; // the quick brown fox
+    auto type=[&](bool mouse){
+        int dx=1;
+        for (u8 hid:text) {
+            Check(s.core.QueueIGKBKeyEvent(hid,true),"queue a press");
+            for (unsigned f=0;f<5;++f) { if (mouse) { s.core.QueueIGKBMouse(dx,0,0); dx=-dx; } Frames(s.core,1); }
+            Check(s.core.QueueIGKBKeyEvent(hid,false),"queue a release");
+        }
+        Frames(s.core,120);
+    };
+    type(true);
+    if(s.row(0)!="the quick brown fox" || s.core.GetIGKBDropped()) fprintf(stderr,"%s typed '%s', bridge dropped %u\n",model,s.row(0).c_str(),s.core.GetIGKBDropped());
+    Check(!s.core.GetIGKBDropped() && s.row(0)=="the quick brown fox","fast typing in the editor with the mouse moving: nothing lost");
+    s.pad(Start_Key); s.pad(Down_Key); s.pad(Down_Key); s.pad(A_Key);
+    for(unsigned n=0;n<5;++n) s.pad(Down_Key);
+    s.pad(A_Key); s.pad(Down_Key); s.pad(A_Key); Frames(s.core,100); // iGKBv2 is selected; TEST follows it
+    Check(s.row(0)=="KEYBOARD TEST" && s.row(1)=="iGKBv2","TEST names iGKBv2");
+    type(false);
+    // the screen's 44 bytes (11 rows of "nn: " and 4), less the 00s IGKB2Poll keeps after a code (they may be
+    // a payload), must be the stream's last: each key's press, then F0 and the usage
+    std::vector<unsigned> shown, sent;
+    for(unsigned row=5;row<16;++row) { std::string r=s.row(row); for(size_t at=4;at+1<r.size();at+=3) { unsigned v=std::stoul(r.substr(at,2),nullptr,16); if(v) shown.push_back(v); } }
+    for (u8 hid:text) { sent.push_back(hid); sent.push_back(0xF0); sent.push_back(hid); }
+    bool tail=shown.size()>=12 && std::equal(shown.begin(),shown.end(),sent.end()-shown.size());
+    if(!tail || s.core.GetIGKBDropped()) { fprintf(stderr,"%s TEST shows",model); for(unsigned v:shown) fprintf(stderr," %02X",v); fprintf(stderr,", bridge dropped %u\n",s.core.GetIGKBDropped()); }
+    Check(!s.core.GetIGKBDropped() && tail,"fast typing on the TEST screen: every byte, in order");
+    s.pad(B_Key);
+    unsetenv("GEARBOY_IGKB_BRIDGE");
+    printf("%s iGKBv2 at the firmware's pace through an 8-byte bridge: editor and TEST lose nothing\n",model); fflush(stdout);
+}
 int main(int argc,char** argv) {
-    Check(argc==4 || (argc==5 && (!strcmp(argv[4],"mouse") || !strcmp(argv[4],"v2") || !strcmp(argv[4],"scroll") || !strcmp(argv[4],"find") || !strcmp(argv[4],"column") || !strcmp(argv[4],"carets"))),"usage: test ROM SYM DATA [mouse|v2|scroll|find|column|carets]");
+    Check(argc==4 || (argc==5 && (!strcmp(argv[4],"mouse") || !strcmp(argv[4],"v2") || !strcmp(argv[4],"pace") || !strcmp(argv[4],"scroll") || !strcmp(argv[4],"find") || !strcmp(argv[4],"column") || !strcmp(argv[4],"carets"))),"usage: test ROM SYM DATA [mouse|v2|pace|scroll|find|column|carets]");
+    if (argc==5 && !strcmp(argv[4],"pace")) {
+        for(unsigned color=0;color<2;++color) V2PaceUI(argv[1],argv[2],argv[3],color);
+        return 0;
+    }
     if (argc==5 && !strcmp(argv[4],"v2")) {
+        for(unsigned color=0;color<2;++color) V2PaceUI(argv[1],argv[2],argv[3],color);
         for(unsigned color=0;color<2;++color) V2UI(argv[1],argv[2],argv[3],color);
         V2UI(argv[1],argv[2],argv[3],false,true);
         MouseUI(argv[1],argv[2],argv[3],false,false,true);
@@ -822,6 +868,7 @@ int main(int argc,char** argv) {
     for(unsigned color=0;color<2;++color) ColumnUI(argv[1],argv[2],argv[3],color);
     for(unsigned color=0;color<2;++color) CaretUI(argv[1],argv[2],argv[3],color);
     MouseUI(argv[1],argv[2],argv[3],false,true);
+    for(unsigned color=0;color<2;++color) V2PaceUI(argv[1],argv[2],argv[3],color);
     for(unsigned color=0;color<2;++color) V2UI(argv[1],argv[2],argv[3],color);
     V2UI(argv[1],argv[2],argv[3],false,true);
     MouseUI(argv[1],argv[2],argv[3],false,false,true);

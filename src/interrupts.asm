@@ -7,7 +7,9 @@ SECTION "VBlank", ROM0[$0040]
 SECTION "LCDC", ROM0[$0048]
   jp LCDInterrupt
 SECTION "TimerOverflow", ROM0[$0050]
-  reti
+  push af;iGKBv2's link poll (src/keyboard/keyboard.asm)
+  ld a, [kb_type]
+  jp IGKB2Poll
 SECTION "Serial", ROM0[$0058]
   jp SerialInterrupt
 SECTION "p1thru4", ROM0[$0060]

@@ -50,19 +50,30 @@ sticks, `F7`/`F8` triggers, `FA`–`FD` the player and `FE` an extended code (to
 state, pressure and tilt). `src/keyboard/driver_igkb2.asm` (IGKB2.DRV, type 7;
 SGBIGKB2.DRV, type 8, with the SNES mouse) decodes it:
 
+- **Reading the link** (`IGKB2Poll`, `src/keyboard/keyboard.asm`): the firmware sends up to 235 bytes a second
+  and the adapter's AVR bridge holds only a few for the GB, so the link is read from the timer interrupt, not the
+  main loop. Read once a pass of the main loop (as v1 is), any pass longer than a frame or two (TEST's redraws,
+  the editor's) lost bytes: dropped keys, and lost releases left keys repeating. The timer (started by
+  `IGKB2Reset`, every 8 ticks of 4096 Hz, 16 on a CGB in double speed) fires about every 2 ms, like
+  `linktest.gb`'s 3 ms, which loses nothing: the poll takes the last transfer's byte, clocks the next and puts the
+  byte in `kb_scan_code_buffer` (the 64-byte capture ring TEST shows), and the driver decodes from
+  `kb_buffer_read` each frame. Each transfer takes 1 ms, so the bridge has time to load its next byte (a
+  back-to-back read may not give it that). A poll that comes while a transfer still runs (soon after one held
+  back by code with interrupts off) does nothing. The handler is in ROM0 (the vector, `IGKB2PollOff`) and bank 1,
+  with its state in HRAM (`igkb_keep`, `igkb_lost`): sections that map other banks mask the timer. Under another
+  driver it stops the timer. The SGB's driver variant fills its slot exactly.
 - **Idle and payload bytes**: `00` is the link's idle byte only between events; inside one (after a prefix)
-  every byte is data, `00` and `FF` too. The firmware sends at 1 Mbaud, so an event is whole at the bridge
-  before the GB clocks its second byte. It paces itself to about 4 bytes a frame, merging motion and other
-  values while they wait. Its allowance saved while idle is 4 bytes (`LINK_BURST_BYTES`), but an event always
-  goes out whole, overdrawing it, so the largest burst is 8: three one-byte events, then a player code and
-  `FE 01 <x> <y>`, followed by a pause while the debt is paid. The driver reads up to 8 a frame
-  (`IGKB2_BUDGET`, about 1 ms each, waited for only while bytes come: an idle `00` ends it), and an event begun
-  is finished past that. Its first frame starts the first transfer (`IGKB2Reset`), so no byte is decoded
-  before one has come.
+  every byte is data, `00` and `FF` too. The poll keeps `00`s only within 3 bytes after any byte of `E8` and up
+  (every code with a payload is one; a payload byte there only keeps a few more `00`s, which the decoder skips).
+  The firmware paces itself to about 4 bytes a frame, merging motion and other values while they wait. Its
+  allowance saved while idle is 4 bytes (`LINK_BURST_BYTES`), but an event always goes out whole, overdrawing
+  it, so the largest burst is 8: three one-byte events, then a player code and `FE 01 <x> <y>`, followed by a
+  pause while the debt is paid; the bridge must hold that many.
 - **Lost bytes**: `FF` where a code starts, or an unknown extended code, is never sent, so either means a byte
-  was lost, maybe a release. `IGKB2Lost` lets go of everything held: the repeating key, the modifiers (not the
-  locks), the chatpad's layers, every player's buttons and stick, the mouse buttons, the pen and the touchpad
-  finger. It stops the frame's reading too: an unplugged link reads `FF`.
+  was lost, maybe a release. So does a full ring (`igkb_lost`: the main loop took more than about 190 ms to
+  come back while bytes streamed in). `IGKB2Lost` lets go of everything held: the repeating key, the modifiers
+  (not the locks), the chatpad's layers, every player's buttons and stick, the mouse buttons, the pen and the
+  touchpad finger. An unplugged link reads `FF`, a lost byte each poll.
 - **Keys**: a table from usage to character or `KEY_*` (`IGKB2Keys`, `IGKB2Shifted` for Shift's punctuation).
   The left and right modifiers are held separately (`igkb2_mods`), so letting go of one leaves the other's.
   Caps Lock is the GB's (the firmware sends the key): it toggles `KB_MOD_CAPS_LOCK`, which Shift reverses on
@@ -92,7 +103,7 @@ SGBIGKB2.DRV, type 8, with the SNES mouse) decodes it:
 - **Chatpad**: Green and Orange are held like modifiers; with one held a key types its symbol when it's ASCII
   (`IGKB2Chatpad`, from `protocol/chatpad_symbols.c`), else the plain key (Orange+E, é, types e).
 
-TEST shows v2's bytes as it does v1's, four a row, `00`s within an event included.
+TEST shows v2's bytes as it does v1's, four a row, with the `00`s the poll keeps.
 
 ## Wire formats
 
@@ -159,7 +170,10 @@ swaps, cold-boot persistence and corrupt/foreign driver rejection on DMG and
 CGB. It also retains the earlier mouse UI tests using explicit legacy type 3;
 those tests do not validate the hardware's mouse wire format. Use
 `tests/run_igkb.sh mouse` for the mouse UI and raw capture checks only, `tests/run_igkb.sh v2` for iGKBv2's
-(typing, Caps Lock, repeat, modifiers, wheel, chatpad, extended codes, touchpad, pen, gamepad, players, lost bytes, the mouse UI on DMG and SGB).
+(typing, Caps Lock, repeat, modifiers, wheel, chatpad, extended codes, touchpad, pen, gamepad, players, lost bytes, the mouse UI on DMG and SGB),
+`tests/run_igkb.sh pace` for v2 at the hardware's pace: `GEARBOY_IGKB_BRIDGE=8` makes Gearboy send at the
+firmware's rate into an 8-byte bridge that drops what doesn't fit (`GEARBOY_IGKB_TRACE=1` reports drops and
+gaps between transfers), and fast typing with the mouse moving must lose nothing in the editor or on TEST.
 Gearboy's `make -C tests igkb` checks queue behavior and both firmwares' encoding.
 
 ## SNES mouse (Super Game Boy)
