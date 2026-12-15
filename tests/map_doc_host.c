@@ -1,5 +1,8 @@
-// Runs MAPLOAD.MOD, MAPIMG.MOD and MAPSAVE.MOD (modules/mapload.c, mapimg.c, mapsave.c) on a PC:
-// tests/test_map_doc.py. usage: map_doc_host dir name [load|revert|rebuild|save|saveas NEWNAME]...
+// Runs MAPLOAD.MOD, MAPIMG.MOD, MAPSAVE.MOD and MAPEDIT.MOD (modules/mapload.c, mapimg.c, mapsave.c,
+// mapedit.c) on a PC: tests/test_map_doc.py. usage: map_doc_host dir name step..., a step one of load, revert,
+// rebuild, save, saveas NEWNAME; the editor's context: view C (the view's chunk), cursor X Y, anchor X Y, pick
+// K C (an object of chunk C), tool T (MAP_TOOL_*), tile N, pal N, stamp N; MAPEDIT.MOD's requests: apply,
+// undo, redo, delete, earlier, later; dump FILE (the image, 32 KiB).
 // Each step runs the module MAPVIEW.MOD would ask for, on the same context and PSRAM, then the ones each asks
 // for (MAP_RUN), as the browser's ViewMap would: load and revert read dir/name into the document, then its
 // image is built (written to $MAPDOC_IMAGE if set), rebuild builds it again, save and saveas write it. Prints
@@ -36,6 +39,7 @@ void ModMenu(const char* lines, unsigned char count, unsigned char selected) { /
   for (i = 0; i < count; ++i) snprintf(box + strlen(box), sizeof(box) - strlen(box), "%s%s", i ? "\n" : "", lines + i * 20);
 }
 void ModHideBox(void) {}
+void ModText(unsigned char row, unsigned char col, const char* text) { (void)row; (void)col; snprintf(box, sizeof(box), "footer %s", text); }
 unsigned char ModKey(void) { return 1; }
 void ModAbort(unsigned char result) { abort_result = result; longjmp(abort_to, 1); }
 unsigned long ModStat(unsigned char which) { (void)which; return 0; }
@@ -71,6 +75,21 @@ unsigned char ModLoad(const char* name, ModuleLoad* load) {
   fclose(f);
   return 0;
 }
+
+// the map's bytes (the host's open file)
+unsigned char ModRead(unsigned long offset, char* dest, unsigned char length) {
+  char full[2048];
+  FILE* f;
+  size_t n;
+  extern char* host_map_name;
+  snprintf(full, sizeof(full), "%s/%s", base, host_map_name);
+  if (!(f = fopen(full, "rb"))) return 0;
+  fseek(f, (long)offset, SEEK_SET);
+  n = fread(dest, 1, length, f);
+  fclose(f);
+  return (unsigned char)n;
+}
+char* host_map_name;
 
 // ModStream over the PC's files: the handle holds the FILE*
 static unsigned char scratch[512];
@@ -127,6 +146,7 @@ unsigned char ModStream(unsigned char op, void* stream) {
 unsigned char MapLoadMain(MapContext* c);
 unsigned char MapImgMain(MapContext* c);
 unsigned char MapSaveMain(MapContext* c);
+unsigned char MapEditMain(MapContext* c);
 
 int main(int argc, char** argv) {
   static MapContext c;
@@ -140,6 +160,7 @@ int main(int argc, char** argv) {
   snprintf(name, sizeof(name), "%s", argv[2]);
   c.dir = argv[1];
   c.name = name;
+  host_map_name = name;
   c.state = MAP_NEW;
   for (i = 3; i < argc; ++i) {
     unsigned char status;
@@ -153,14 +174,48 @@ int main(int argc, char** argv) {
     else if (!strcmp(step, "save")) c.state = MAP_SAVE;
     else if (!strcmp(step, "rebuild")) c.state = MAP_REBUILD;
     else if (!strcmp(step, "revert")) c.state = MAP_REVERT;
-    else c.state = MAP_NEW;
-    c.run = c.state == MAP_REBUILD ? MAP_IMAGE : c.state >= MAP_SAVE && c.state <= MAP_SAVE_AS ? MAP_SAVER : MAP_LOAD;
+    else if (!strcmp(step, "load")) c.state = MAP_NEW;
+    else { // the editor's
+      static const char* asks[] = {"", "", "apply", "undo", "redo", "delete", "", "earlier", "later"};
+      unsigned char a;
+      if (!strcmp(step, "view")) { c.view[0] = (unsigned char)atoi(argv[++i]); continue; }
+      if (!strcmp(step, "cursor") || !strcmp(step, "anchor") || !strcmp(step, "pick")) {
+        unsigned char* to = step[0] == 'c' ? c.cursor : step[0] == 'a' ? c.anchor : &c.pick;
+        to[0] = (unsigned char)atoi(argv[++i]);
+        if (step[0] == 'p') c.pick_chunk = (unsigned char)atoi(argv[++i]);
+        else to[1] = (unsigned char)atoi(argv[++i]);
+        continue;
+      }
+      if (!strcmp(step, "tool")) { c.tool = (unsigned char)atoi(argv[++i]); continue; }
+      if (!strcmp(step, "tile")) { c.tile = (unsigned char)atoi(argv[++i]); continue; }
+      if (!strcmp(step, "pal")) { c.pal = (unsigned char)atoi(argv[++i]); continue; }
+      if (!strcmp(step, "stamp")) { c.stamp = (unsigned char)atoi(argv[++i]); continue; }
+      if (!strcmp(step, "dump")) {
+        FILE* f = fopen(argv[++i], "wb");
+        fwrite(psram + (unsigned long)MAP_IMG * 512, 1, MAP_IMG_BLOCKS * 512, f);
+        fclose(f);
+        continue;
+      }
+      for (a = 0; a < sizeof(asks) / sizeof(*asks) && strcmp(step, asks[a]); ++a);
+      if (a == sizeof(asks) / sizeof(*asks) || !*asks[a]) { fprintf(stderr, "unknown step %s\n", step); return 2; }
+      c.request = a;
+      c.run = MAP_EDIT;
+    }
+    if (c.run != MAP_EDIT)
+      c.run = c.state == MAP_REBUILD ? MAP_IMAGE : c.state >= MAP_SAVE && c.state <= MAP_SAVE_AS ? MAP_SAVER : MAP_LOAD;
     do {
       unsigned char run = c.run;
       if (setjmp(abort_to)) status = abort_result;
-      else status = run == MAP_IMAGE ? MapImgMain(&c) : run == MAP_SAVER ? MapSaveMain(&c) : MapLoadMain(&c);
+      else status = run == MAP_IMAGE ? MapImgMain(&c) : run == MAP_SAVER ? MapSaveMain(&c) : run == MAP_EDIT ? MapEditMain(&c) : MapLoadMain(&c);
     } while (status == MAP_RUN && c.run);
+    c.run = 0;
     printf("%s status %u state %u box %s\n", step, status, c.state, box);
+    if (getenv("MAPDOC_PAUSE")) { // (the test changes the files between steps)
+      fflush(stdout);
+      getchar();
+    }
+    if (getenv("MAPDOC_CONTEXT")) printf("  pick %u chunk %u tool %u tile %u pal %u stamp %u dirty %u kept %u box %u,%u-%u,%u\n", c.pick, c.pick_chunk, c.tool,
+           c.tile, c.pal, c.stamp, c.dirty, c.kept, c.box[0], c.box[1], c.box[2], c.box[3]);
     if (status == MAP_RUN && c.state == MAP_PARSED && getenv("MAPDOC_IMAGE")) {
       FILE* f = fopen(getenv("MAPDOC_IMAGE"), "wb");
       fwrite(psram + (unsigned long)MAP_IMG * 512, 1, MAP_IMG_BLOCKS * 512, f);
@@ -175,8 +230,8 @@ int main(int argc, char** argv) {
       if (l[LINE_KIND] == K_UNKNOWN) printf("unknown line %u\n", n + 1);
       if (l[LINE_KIND] == K_CHUNK && (l[LINE_FLAGS] & LINE_READ_ONLY)) ++ro;
     }
-    printf("lines %u strings %u stamps %u chunks %u read-only chunks %u map read-only %u crlf %u eol %u\n",
-           d->lines, d->strings, d->stamps, d->chunks, ro, d->read_only, d->crlf, d->eol);
+    printf("lines %u strings %u stamps %u chunks %u read-only chunks %u map read-only %u crlf %u eol %u undos %u redos %u\n",
+           d->lines, d->strings, d->stamps, d->chunks, ro, d->read_only, d->crlf, d->eol, d->undos, d->redos);
   }
   return 0;
 }

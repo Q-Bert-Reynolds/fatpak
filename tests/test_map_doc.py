@@ -39,8 +39,8 @@ def run(cmd, **kw):
 def build():
   BUILD.mkdir(parents=True, exist_ok=True)
   objs = []
-  for name, entry in (('mapload.c', 'MapLoadMain'), ('mapimg.c', 'MapImgMain'), ('mapsave.c', 'MapSaveMain'), ('lib/mapdoc.c', None),
-                      ('lib/mapread.c', None), ('lib/mapnames.c', None), ('lib/text.c', None)):
+  for name, entry in (('mapload.c', 'MapLoadMain'), ('mapimg.c', 'MapImgMain'), ('mapsave.c', 'MapSaveMain'), ('mapedit.c', 'MapEditMain'),
+                      ('lib/mapdoc.c', None), ('lib/mapread.c', None), ('lib/mapnames.c', None), ('lib/mapobj.c', None), ('lib/text.c', None)):
     objs.append(str(BUILD / (Path(name).stem + '.o')))
     run(['gcc', '-O1', '-Wall', '-Werror', '-DHOST_TEST', '-Dint=short'] + ([f'-DModuleMain={entry}'] if entry else []) +
         ['-c', '-o', objs[-1], str(ROOT / 'modules' / name)])
@@ -208,10 +208,17 @@ def malformed():
   check(f'load status 0 state 0 box #{STRINGS["MAP_LINE_N"]}' in out and f'#{STRINGS["MAP_TOO_BIG"]}' in out, 'over 2,048 lines: MAP TOO BIG')
   out, _ = load(base.replace('  MAP_END\n', ''.join(f'  ; filler {i:0200d}\n' for i in range(170)) + '  MAP_END\n'))
   check(f'#{STRINGS["MAP_TOO_BIG"]}' in out, 'over 32 KiB of strings: MAP TOO BIG')
-  with tempfile.TemporaryDirectory() as tmp:
-    root = card(tmp, {'map_stamps.gbstamp': STAMPS})
-    out = host(root, 'Missing.gbmap', 'load')
-    check(f'load status 0 state 0 box #{STRINGS["MAP_UNREADABLE"]}' in out, 'a map that isn\'t there: CAN\'T READ IT')
+  with tempfile.TemporaryDirectory() as tmp: # (the host opens it first: REVERT after it's gone)
+    root = card(tmp, {'Gone.gbmap': base, 'map_stamps.gbstamp': STAMPS})
+    r = subprocess.Popen([str(HOST), '/maps', 'Gone.gbmap', 'load', 'revert'], stdout=subprocess.PIPE, stdin=subprocess.PIPE,
+                         text=True, env={**os.environ, 'MAPDOC_ROOT': str(root), 'MAPDOC_PAUSE': '1'})
+    r.stdout.readline()
+    (root / 'maps' / 'Gone.gbmap').unlink()
+    r.stdin.write('\n')
+    r.stdin.close()
+    out = r.stdout.read()
+    r.wait()
+    check(f'revert status 0 state 16 box #{STRINGS["MAP_UNREADABLE"]}' in out, 'a map that isn\'t there: CAN\'T READ IT')
 
 
 def saving():
@@ -259,6 +266,105 @@ def saving():
           'REBUILD and REVERT: the image again, the map read again')
 
 
+def chunk_bytes(img):
+  """each chunk's bytes in an image (32 KiB from address 0): its head, background list and sprite list, a stamp's
+  address as its stamp's first bytes (the stamps are after the map: an image built again has them elsewhere)"""
+  word = lambda a: img[a] | img[a + 1] << 8
+  table = word(0x4007)
+  out = []
+  for c in range(img[14] - 1): # (MAPIMG.MOD's chunk count in the key)
+    a = word(table + 2 * c)
+    head = img[a:a + 7]
+    a += 7
+    objs = []
+    while img[a]:
+      t, coll = img[a] & 15, img[a] >> 4
+      n = {0: 3, 1: 5, 2: 5, 3: 7, 4: 5, 5: 7}.get(t, 5) + (coll in (3, 4, 5, 7))
+      o = bytearray(img[a:a + n])
+      if t in (4, 5):
+        s = word(a + 3)
+        o[3:5] = img[s:s + 6]
+      objs.append(bytes(o))
+      a += n
+    s = a + 1
+    while img[s]:
+      s += [3, 5, 5, 7, 5, 7, 6, 5][img[s] & 7] + (img[s] >> 4 >= 2)
+    out.append((head, objs, img[a + 1:s]))
+  return out
+
+
+def editing():
+  """MAPEDIT.MOD's edits: what each writes to the file, the image it patches against one built again from the
+  document, undo and redo"""
+  name = 'Test.gbmap'
+  lines = FIXTURE.split('\n')
+  def after(line, new):
+    i = lines.index(line)
+    return '\n'.join(lines[:i + 1] + [new] + lines[i + 1:])
+  def edit(*steps, want=None, what=''):
+    with tempfile.TemporaryDirectory() as tmp:
+      root = card(tmp, {name: FIXTURE, 'map_stamps.gbstamp': STAMPS})
+      out = host(root, name, 'load', *steps, 'dump', str(root / 'a.img'), 'rebuild', 'dump', str(root / 'b.img'), 'save',
+                 env={'MAPDOC_CONTEXT': '1'})
+      saved = (root / 'maps' / name).read_text()
+      a, b = (root / 'a.img').read_bytes(), (root / 'b.img').read_bytes()
+      ok = want is None or saved == bumped(want)
+      check(ok, f'{what}: the file' + ('' if ok else f'\n{saved}\n{out}'))
+      ok = chunk_bytes(a) == chunk_bytes(b)
+      check(ok, f'{what}: the image as edited is the one the document builds' + ('' if ok else f'\n{chunk_bytes(a)}\n{chunk_bytes(b)}'))
+      return out
+  sprites_a = '  COLLISION_FILL WATER, 0, 0, 1, 1 ;'
+  edit('cursor', '12', '3', 'tool', '1', 'tile', '130', 'pal', '2', 'apply',
+       want=after(sprites_a, '  TILE       NONE, 12, 3, 130, 2'), what='a tile placed')
+  edit('anchor', '4', '5', 'cursor', '2', '2', 'tool', '2', 'tile', '131', 'pal', '3', 'apply',
+       want=after(sprites_a, '  TILE_FILL  NONE, 2, 2, 5, 6, 131, 3'), what='a rectangle of tiles')
+  edit('cursor', '20', '20', 'tool', '3', 'stamp', '1', 'apply',
+       want=after(sprites_a, '  STAMP      NONE, 20, 20, GBStampBox'), what='a stamp placed')
+  edit('cursor', '31', '20', 'tool', '3', 'stamp', '1', 'apply', what='a stamp past the chunk\'s side: refused', want=FIXTURE)
+  edit('anchor', '20', '20', 'cursor', '25', '23', 'tool', '4', 'stamp', '1', 'apply',
+       want=after(sprites_a, '  STAMP_FILL NONE, 20, 20, 26, 24, GBStampBox'), what='a stamp over a rectangle')
+  moved = FIXTURE.replace('  TILE       NONE, 8, 1, 129, 1\n', '  TILE       NONE, 3, 7, 129, 1\n')
+  edit('pick', '1', '0', 'tool', '6', 'cursor', '3', '7', 'apply', want=moved, what='the selection moved')
+  edit('pick', '0', '0', 'tool', '7', 'cursor', '10', '12', 'apply',
+       want=after(sprites_a, '  TILE_FILL  SOLID, 10, 12, 14, 14, 128, 1 ;Wall, with a comma'), what='the selection copied')
+  edit('pick', '2', '0', 'delete', want=FIXTURE.replace('  STAMP      TEXT, 10, 5, GBStampBox, MAP_TEST_TEXT_HELLO ;Sign\n', ''),
+       what='the selection deleted')
+  swapped = FIXTURE.replace('  TILE       NONE, 8, 1, 129, 1\n  STAMP      TEXT, 10, 5, GBStampBox, MAP_TEST_TEXT_HELLO ;Sign\n',
+                            '  STAMP      TEXT, 10, 5, GBStampBox, MAP_TEST_TEXT_HELLO ;Sign\n  TILE       NONE, 8, 1, 129, 1\n')
+  out = edit('pick', '1', '0', 'later', want=swapped, what='the selection drawn later')
+  check('pick 2 chunk 0' in out.split('later status')[1], 'drawn later: the selection still it')
+  edit('pick', '2', '0', 'earlier', want=swapped, what='the selection drawn earlier')
+  edit('pick', '0', '0', 'earlier', want=FIXTURE, what='the first drawn earlier: nothing')
+  out = edit('cursor', '8', '1', 'tool', '5', 'apply', want=FIXTURE, what='PICK')
+  check('pick 255 chunk 0 tool 1 tile 129 pal 1' in out.split('apply status')[1], 'PICK takes the tile and palette on top: the tile tool')
+  out = edit('cursor', '11', '6', 'tool', '5', 'apply', want=FIXTURE, what='PICK a stamp')
+  check(' tool 3 tile 128 pal 0 stamp 1 ' in out.split('apply status')[1], 'PICK takes the stamp: the stamp tool')
+  # undo and redo
+  edit('cursor', '12', '3', 'tool', '1', 'tile', '130', 'apply', 'pick', '2', '0', 'delete', 'undo', 'undo', want=FIXTURE,
+       what='two edits undone')
+  edit('cursor', '12', '3', 'tool', '1', 'tile', '130', 'apply', 'pick', '2', '0', 'delete', 'undo', 'undo', 'redo', 'redo',
+       want=after(sprites_a, '  TILE       NONE, 12, 3, 130, 0').replace('  STAMP      TEXT, 10, 5, GBStampBox, MAP_TEST_TEXT_HELLO ;Sign\n', ''),
+       what='two edits undone and done again')
+  edit('pick', '1', '0', 'later', 'undo', want=FIXTURE, what='a swap undone')
+  edit('pick', '1', '0', 'tool', '6', 'cursor', '3', '7', 'apply', 'undo', want=FIXTURE, what='a move undone')
+  out = edit('undo', want=FIXTURE, what='nothing to undo')
+  check(f'footer #{STRINGS["MAP_NOTHING"]}' in out, 'nothing to undo: said')
+  # a chunk that isn't understood isn't edited
+  with tempfile.TemporaryDirectory() as tmp:
+    text = FIXTURE.replace('  TILE       NONE, 8, 1, 129, 1\n', '  TILE       NONE, 8, 1, 129, 1\n  SPLINE 1\n')
+    root = card(tmp, {name: text, 'map_stamps.gbstamp': STAMPS})
+    out = host(root, name, 'load', 'cursor', '12', '3', 'tool', '1', 'apply', 'save')
+    check((root / 'maps' / name).read_text() == bumped(text) and f'#{STRINGS["MAP_READ_ONLY_CHUNK"]}' in out,
+          'a read only chunk: not edited, said')
+  # dirty: an edit, then undone; a save clears undo
+  with tempfile.TemporaryDirectory() as tmp:
+    root = card(tmp, {name: FIXTURE, 'map_stamps.gbstamp': STAMPS})
+    out = host(root, name, 'load', 'cursor', '12', '3', 'tool', '1', 'apply', 'undo', 'redo', 'save', 'undo', env={'MAPDOC_CONTEXT': '1'})
+    ctx = [l for l in out.splitlines() if l.startswith('  pick')]
+    check([' dirty 1 ' in ctx[1], ' dirty 0 ' in ctx[2], ' dirty 1 ' in ctx[3], ' dirty 0 ' in ctx[4]] == [True] * 4 and
+          f'undo status 2 state 3 box footer #{STRINGS["MAP_NOTHING"]}' in out, 'dirty after an edit, not once it\'s undone; SAVE clears undo')
+
+
 def main():
   build()
   round_trip('Test.gbmap', FIXTURE)
@@ -276,6 +382,7 @@ def main():
     print(f'skip: Beisbol\'s maps ({BEISBOL}/maps isn\'t there)')
   malformed()
   saving()
+  editing()
   print(f'test_map_doc: {"FAILED " + str(failed) if failed else "passed"}')
   return 1 if failed else 0
 

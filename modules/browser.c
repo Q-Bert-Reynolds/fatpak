@@ -24,14 +24,14 @@ static unsigned char result; // FRESULT of listing the folder or reading an entr
 static unsigned char kinds[MAX_SCREEN_ROWS];
 static char line[MAX_ROW_STRIDE + 1];
 static unsigned long range[2]; // the scroll bar's
-static char lines[BOX_STRIDE * 5]; // the menu's
+static char lines[BOX_STRIDE * 6]; // the menu's (the map's FILE has 6), and Sort's record (never at once)
+#define sort_key ((unsigned char*)lines)
 static unsigned int entries, folders; // listed (no ..), and how many are folders, which come first
 static unsigned int total; // the folder's entries (no ..)
 static unsigned char order; // the SORT_* key the list is in, 0 the folder's own
 static unsigned char listed; // the list is SORT_ORDER's (sorted or filtered), else the folder's
 static char filter[FILTER_MAX + 1]; // EDIT > FIND's text (SEARCH.MOD's, at SORT_META + FILTER_TEXT), "" none
 static unsigned char filter_length, search; // search: EDIT > FIND chose it (Menu)
-static unsigned char key[32]; // a record (Sort)
 static const unsigned int gaps[] = {701, 301, 132, 57, 23, 10, 4, 1}; // Shellsort's (Ciura's)
 
 // code page 850's $80-$FF in Latin-1 (src/browser/charset.c's, ? where it has none)
@@ -79,16 +79,16 @@ static void Copy(unsigned int n, unsigned char load) {
   unsigned char* r = Record(n);
   unsigned char i = 0;
   do {
-    if (load) key[i] = r[i];
-    else r[i] = key[i];
+    if (load) sort_key[i] = r[i];
+    else r[i] = sort_key[i];
   } while (++i != 32);
 }
 // 1 if record n sorts after key (never the same: the indexes differ)
 static unsigned char After(unsigned int n) {
   const unsigned char* r = Record(n);
   unsigned char i = 0;
-  while (r[i] == key[i]) ++i;
-  return r[i] > key[i];
+  while (r[i] == sort_key[i]) ++i;
+  return r[i] > sort_key[i];
 }
 
 // text in capitals and a 0 at d, at most n characters, returns the end
@@ -104,14 +104,14 @@ static unsigned int si, sj, gap, sn, sm; // Sort's (statics: smaller code than l
 static const unsigned char dates[] = {0, 0, 0, 73, 77, 69}; // each key's FAT date's offset in FileEntry (the time
 // after it): cdate, adate, date after the 65-byte name and the size (src/fatfs/file_api.h)
 static void Key(void) {
-  unsigned char k, dot = 0, *d = key;
+  unsigned char k, dot = 0, *d = sort_key;
   const unsigned char* s = (const unsigned char*)c->entry;
   *d++ = !c->entry->dir;
   if (order == SORT_TYPE) { // a file's extension (after its last dot, not a dotfile's first): none sorts first
     if (!c->entry->dir) for (k = 1; s[k]; ++k) if (s[k] == '.') dot = k;
     d = dot ? Caps(d, s + dot + 1, 8) : (*d = 0, d + 1);
   }
-  if (order <= SORT_TYPE) d = Caps(d, s, (unsigned char)(key + 29 - d)); // the name: at most 28 characters
+  if (order <= SORT_TYPE) d = Caps(d, s, (unsigned char)(sort_key + 29 - d)); // the name: at most 28 characters
   else {
     s += dates[order];
     *d++ = s[1]; *d++ = s[0];
@@ -377,10 +377,10 @@ static unsigned char Menu(void) {
       off = 1;
       first = menu ? S_BEDIT_COPY : S_VFILE_OPEN_AS;
       count = menu ? 1 : 2 + (c->mode == MENU_EDITOR); // (the tile editor's SAVE after INFO)
-      if (!menu && c->mode == MENU_MAP) {
-        off = 0;
-        first = S_VFILE_REBUILD;
-        count = 6;
+      if (c->mode == MENU_MAP) { // (its EDIT: UNDO, REDO, DELETE, the strings after REVERT: FILE's 6-8)
+        off = menu ? 6 : 0;
+        first = S_VFILE_REBUILD + off;
+        count = 6 - (off >> 1);
       }
     }
     item = 0;
@@ -389,6 +389,10 @@ static unsigned char Menu(void) {
     if (item == PICK_BACK) continue;
     if (item == PICK_CANCEL || view == PICK_CANCEL) return 0;
     break;
+  }
+  if (c->mode == MENU_MAP) {
+    if (!item) return ACTION_REBUILD;
+    if (item > 3) return item + ACTION_SAVE_AS - 4; // SAVE AS, REVERT; EDIT's UNDO, REDO, DELETE
   }
   if (menu && item == 3) { // FIND: SEARCH.MOD's (ModuleMain)
     search = 1;
@@ -409,10 +413,6 @@ static unsigned char Menu(void) {
     return 0;
   }
   if (!menu) {
-    if (c->mode == MENU_MAP) {
-      if (!item) return ACTION_REBUILD;
-      if (item > 3) return item + ACTION_SAVE_AS - 4; // SAVE AS, REVERT
-    }
     if (item < 2) return ACTION_OPEN + (item ? view + 1 : VIEW_AUTO);
     if (item == 3) return c->mode >= MENU_MAP ? ACTION_SAVE : ACTION_RENAME;
     if (c->mode == MENU_INFO) return 0; // (its own page)

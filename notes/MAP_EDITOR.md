@@ -1,7 +1,7 @@
 # Map editor
 
-Status: milestones 1, 3 and 4 done (2026-12-11): the v2 format, the document and its
-save; see [Progress](#progress). Milestone 2 (Unity) is separate. MAPVIEW becomes a map
+Status: milestones 1, 3 and 4 done (2026-12-11), 5 and 6 built and tested on the PC and in
+Gearboy (DMG, CGB, SGB fullscreen; 2026-12-15), not yet on hardware or through Unity; see [Progress](#progress). Milestone 2 (Unity) is separate. MAPVIEW becomes a map
 editor for building Beisbol maps on a Game Boy with the joypad alone, using the existing
 tiles and stamps. Unity stays: most of the game is still made there, so maps must move
 freely between Unity and the device. Drawing tiles and writing game scripts are separate
@@ -259,6 +259,70 @@ one cursor/outline style on every display mode before building the tools around 
   `MapContext.run`; `ViewMap` and `ViewerPath` in `src/browser/viewer.c`). Opening,
   format detection and cache/wrapper work are in MAPLOAD; the editor shell still needs
   to fit alongside drawing or in a companion module.
+
+**2026-12-15: milestones 5 and 6.**
+
+- **Modules.** MAPVIEW.MOD is now only the renderer and canvas: a v1 map's cache, wrapper and
+  build report and the tile loading moved to MAPLOAD.MOD, which every state but `MAP_RESUME` and
+  `MAP_PARSED` goes to first. Two new modules: MAPEDIT.MOD (35: the edits and undo) and
+  MAPTOOL.MOD (36: the tool panel and the unsaved-edits question). One module couldn't hold both:
+  SDCC's code for them was 13 KB against a 7.4 KB page.
+- **Canvas.** A cursor sprite; the d-pad moves it a tile (two with B held), and the view follows
+  a tile a frame, keeping it two tiles from the edges. The view stops at a chunk side that links to
+  the chunk itself, and so does the cursor. A with SELECT picks the object on top; A again cycles
+  down through the ones under it. The selection's corners are four sprites. A B tap (not a B let
+  go after running) drops a rectangle's first corner, then goes back to the panel from a tool, then
+  drops the selection. The header shows `*` while there are unsaved edits; the footer has the
+  chunk, the cursor's tile and the tool. SGB fullscreen still only scrolls. Picking is a "hit"
+  mode of `DrawChunk`, so it walks objects exactly as they're drawn.
+- **Panel** (Select). Row 1: tile, previous, next, tile rectangle | stamp, previous, next, stamp
+  rectangle | palette. Row 2: select, pick, move, duplicate | delete, draw earlier, draw later |
+  undo, redo. The tile button is the tile at twice its size, the stamp button its top-left 2x2
+  tiles, the palette button its four colours (the panel's cells take that palette on GBC). Four new
+  icons in `lib/tool_icons.png`: select, rectangle, move, delete.
+- **Edits.** Each edit changes the document's line(s) and that chunk's bytes in the image together.
+  The chunk is written again after the image's end, and its table entry is repointed; the image key
+  now holds the chunk count (byte 14), since a moved chunk breaks "the table ends at the first
+  chunk". When the image has no room, MAPIMG.MOD builds it again from the document. Undo steps
+  (124, 128 bytes each, in the image's unused blocks 1-31) hold the op, chunk, index, the record and
+  bytes before and after, and the selection either way. A full undo refuses the edit and says so;
+  SAVE clears undo (dirty = there are undo steps). New objects go at the end of the background
+  list, with collision NONE and no name; moves and copies keep the rest of the record (its name
+  too). Objects that would cross the chunk's right or bottom side are refused. Read-only chunks
+  aren't edited.
+- **Menus.** The map's EDIT menu is UNDO, REDO, DELETE (BROWSER.MOD). Its action goes through
+  ShowFileView as a state (`MAP_UNDO_STATE` on), so the host needed no new code for it. CLOSE,
+  OPEN AS or INFO with edits asks SAVE / DISCARD EDITS / KEEP EDITING (MAPTOOL.MOD; SAVE goes
+  through MAPSAVE.MOD and then leaves).
+- **Tests.** `tests/test_map_doc.py`'s `editing()` covers each tool, delete, draw order, pick,
+  undo/redo, read-only chunks and dirty. Each case checks the saved file and that the patched
+  image equals one MAPIMG.MOD builds again from the document. `MapEdit` in
+  `tests/test_browser_menu.cpp` (`FATPAK_ONLY=mapedit`, DMG and CGB) covers it on the device:
+  the cursor, picking, EDIT > DELETE and UNDO, the panel, a tile placed and saved (the file
+  checked), and CLOSE's question. `FATPAK_ONLY=map` (a v1 map) now checks the cursor and the view
+  following it instead of pixel scrolling; `tests/run_sgb_map.sh` still passes.
+- **Device-only bugs found by those runs.** (1) While MAPEDIT.MOD or MAPTOOL.MOD runs, the
+  host's text takes the GB's $8800 tiles, so after an edit MAPVIEW loads its tiles again (a full
+  `Show`; only SGB fullscreen just redraws the cells). (2) The canvas loop called `Follow`, whose
+  column writes switch VBK, before `ModBackground`, which waits for the host's footer to finish
+  going by HBlank DMA: the footer's glyphs landed in the map's tiles on CGB. `ModBackground` now
+  comes first. (3) MAPLOAD.MOD found the tileset's path only on a map's first open, so REVERT
+  showed no tiles; it reads it on every load now, and a map that can't be read fails there.
+  (4) The editor's state in MapContext (18 bytes) overflowed the host's stack under
+  ShowFileView; it now shares a v1 map's `build` (a union, after SAVE AS's name), and MAPLOAD.MOD
+  sets it again after a build (MAP_BUILT).
+- **Space.** The OS's page 7 had no room for two more names in `ViewerPath`, so MAPEDIT.MOD and
+  MAPTOOL.MOD are run by their paths in strings.csv (`MAPEDIT_PATH`, `MAPTOOL_PATH`) from
+  `MapModule` (page 15). On a v1 map EDIT's UNDO, REDO and DELETE do nothing (BROWSER.MOD has 16
+  bytes left, not enough to tell the two apart).
+- **Fixed on the way.** On the GB, MAPVIEW passed the SNES's map-offset bits to ModBackground
+  too. Once the view crossed into a neighbouring chunk, the mode was 8 or more, which the host
+  takes as an SGB palette command, and the scroll stopped updating.
+- **Not done yet.** Moving objects to another chunk, collision editing (milestone 7), and a cheaper
+  redraw after an edit on the GB (MAPVIEW draws the visible chunks and loads the tiles again).
+  Milestone 6's last step, a map edited here, round-tripped through Unity and built into
+  Beisbol, waits on milestone 2; the PC test of beisbolgb's Overworld.gbmap fails because the
+  working tree's copy pads ENCOUNTER fields (`NUM_PIDGE,    3`) that the emitter writes unpadded.
 
 ## Milestones
 

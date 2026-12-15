@@ -28,7 +28,7 @@ the build report for sizes and `modules/abi.json` for service versions.
 | `SGBBOOT.MOD` | 9 | 1 | Fullscreen bootstrap and overlay installation |
 | `LINK.MOD` | 10 | 3 | Placement, relocation and ROM finalization |
 | `PREP.MOD` | 11 | 1 | Incremental build preparation |
-| `MAPVIEW.MOD` | 12 | 1 | Map display and host requests |
+| `MAPVIEW.MOD` | 12 | 1 | Map display and the map editor's canvas (cursor, picking) |
 | `CCA.MOD` | 13 | 4 | C preprocessing |
 | `CCB.MOD` | 14 | 5 | C parsing |
 | `CCC.MOD` | 15 | 4 | C code generation |
@@ -48,9 +48,11 @@ the build report for sizes and `modules/abi.json` for service versions.
 | `GIT.MOD` | 29 | 5 | Local Git subset (see [GIT.md](GIT.md)) |
 | `TILETOOL.MOD` | 30 | 1 | Tile tools and saving |
 | `TMAPTOOL.MOD` | 31 | 1 | Tilemap tools and saving |
-| `MAPLOAD.MOD` | 32 | 1 | v2 map parsing |
+| `MAPLOAD.MOD` | 32 | 1 | Map opening: v2 parsing, a v1 map's cache, tiles |
 | `MAPSAVE.MOD` | 33 | 1 | v2 map saving |
 | `MAPIMG.MOD` | 34 | 1 | v2 map image generation |
+| `MAPEDIT.MOD` | 35 | 1 | Map editor edits and undo |
+| `MAPTOOL.MOD` | 36 | 1 | Map editor tool panel, unsaved-edits question |
 
 ## Rules
 

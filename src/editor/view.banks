@@ -4,4 +4,4 @@
 9: ToggleBars BeginFullScreen EndFullScreen
 10: Uncount
 12: BeginView
-12: Render
+11: Render # (page 12 is full: ShowFileView)

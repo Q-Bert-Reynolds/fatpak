@@ -210,7 +210,7 @@ static void Say(unsigned int id, unsigned int two) {
 }
 
 unsigned char ModuleMain(MapContext* context) {
-  unsigned char i, *d, as;
+  unsigned char i, *d, as, leave;
   const char* a;
   const char* b;
 #ifndef HOST_TEST
@@ -221,6 +221,8 @@ unsigned char ModuleMain(MapContext* context) {
   m->run = 0;
   m->kept = 0; // (its boxes cover the map)
   m->state = MAP_RESUME;
+  leave = m->leave; // (MAPTOOL.MOD's SAVE when leaving with edits: gone if it saved, else kept on)
+  m->leave = 0;
   Window(MAP_DOC);
   for (i = 0, d = (unsigned char*)&doc; i < sizeof(MapDoc); ++i) d[i] = WINDOW[i];
   if (doc.magic[0] != 'M' || doc.magic[1] != '2') return MAP_RUN;
@@ -246,8 +248,13 @@ unsigned char ModuleMain(MapContext* context) {
     if (!(d[-LINE_FIELDS + LINE_STRINGS] & 1) && !++d[0]) ++d[1];
   }
   if (as) for (a = target, d = (unsigned char*)m->name; (*d++ = *a++) != 0;); // from now on the map is that file
+  doc.undos = doc.redos = m->dirty = 0; // (the edits are the file's now)
   Window(MAP_DOC);
   for (i = 0, d = (unsigned char*)&doc; i < sizeof(MapDoc); ++i) WINDOW[i] = d[i];
   Say(S_SAVED, 0);
+  if (leave) {
+    m->leave = leave;
+    return 0; // (the host carries the menu's choice out)
+  }
   return MAP_RUN;
 }

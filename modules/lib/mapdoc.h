@@ -95,7 +95,12 @@ typedef struct {
   unsigned int revision;    // the MAP_REVISION line's index, or 0xFFFF
   unsigned char stamps;     // in the stamps' table (MAP_DOC_STAMPS)
   unsigned char chunks;     // CHUNK lines
+  unsigned int image_end;   // MAPIMG.MOD's image's end: MAPEDIT.MOD puts a chunk it changed there (till $8000)
+  unsigned char undos, redos; // MAPEDIT.MOD's edits to undo and redo (MAP_UNDO), since it was read or saved
 } MapDoc;
+#define MAP_UNDO (MAP_IMG + 1) // the edits, MAP_UNDO_SIZE bytes each: the image's blocks below the map (a v2 map's)
+#define MAP_UNDO_SIZE 128
+#define MAP_UNDO_MAX 124
 #define MAP_DOC_STAMPS 64 // the stamps' table in MAP_DOC: each the stamp's name ref, its image address
 #define MAP_STAMPS_MAX 112
 

@@ -195,10 +195,26 @@ static void CacheFolders(void) {
 // FILEINFO and viewers use this scratch row only while drawing/loading (their paths): off the browser's deep stack
 extern char file_info_line[FS_NAME_SIZE];
 
-// a map's module: run's (MAP_LOAD, MAP_SAVER, MAP_IMAGE), MAPVIEW.MOD if 0 (page 15, as ViewModules: ROM0 is full)
+// a map's module: run's (MAP_LOAD, MAP_SAVER, MAP_IMAGE; MAP_EDIT, MAP_TOOL by their strings: page 7 is
+// full), MAPVIEW.MOD if 0 (page 15, as ViewModules: ROM0 is full)
 static unsigned char MapModule(unsigned char run) __naked {
   run;
   __asm
+	cp	a, MAP_EDIT
+	jr	c, .kind
+	push	af
+	add	a, LOW(S_MAPEDIT_PATH - MAP_EDIT) ;// (its string, S_MAPTOOL_PATH next)
+	ld	e, a
+	ld	a, 0
+	adc	a, HIGH(S_MAPEDIT_PATH - MAP_EDIT)
+	ld	d, a
+	call	_Str
+	ld	d, b
+	ld	e, c
+	pop	af
+	add	a, MODULE_MAPEDIT - MAP_EDIT
+	jp	_RunModule
+.kind:
 	or	a, a
 	jr	nz, .run
 	ld	a, KIND_MAP
@@ -243,6 +259,7 @@ static unsigned char ViewMap(MapContext* m) {
 // (TMAPTOOL.MOD) for what it hands over (VIEW_TOOLS: its panel, undo) and the menu's choices that need it (FILE >
 // SAVE, leaving with edits: request, leave), until either returns another result (modules/tiles.h, lib/tmap.h)
 // (asm: SDCC's C for this loop didn't fit any page; it reads request and leave at these offsets)
+typedef char map_editor_in_build[offsetof(MapContext, leave) < offsetof(MapContext, full) ? 1 : -1]; // (mapview.h's union)
 typedef char view_request_at[offsetof(ViewContext, request) == 0x23 && offsetof(ViewContext, leave) == 0x24 ? 1 : -1];
 static unsigned char ViewModules(ViewContext* v, unsigned char kind) __naked {
   v; kind;
@@ -305,8 +322,7 @@ unsigned char ShowFileView(char* path, const FileEntry* entry, unsigned char mod
     v.records = 0;
     v.dirty = v.request = v.leave = v.redraw = 0;
     v.hires = resolution == RESOLUTION_512;
-    m.state = MAP_NEW;
-    m.kept = m.run = 0;
+    m.state = m.kept = m.run = m.dirty = 0; // (MAP_NEW; dirty read at every viewer's CLOSE)
     for (n = 0; path[n]; ++n) if (path[n] == '/') slash = path + n;
     while (1) {
       if (!m.kept) {
@@ -325,6 +341,7 @@ unsigned char ShowFileView(char* path, const FileEntry* entry, unsigned char mod
         m.dir = path;
         m.name = slash + 1;
         result = ViewMap(&m);
+        v.leave = m.leave; // (MAPTOOL.MOD's: the menu's choice to carry out, after its edits were saved or let go)
         *slash = '/';
       }
       else if (kind) { // its folder for ModLoad, which reads the file whole (TILEVIEW's, and to save it)
@@ -354,8 +371,8 @@ unsigned char ShowFileView(char* path, const FileEntry* entry, unsigned char mod
         if (action == ACTION_SAVE_AS && !AskName(MAP_SAVE_NAME(&m), S_SAVE_AS)) m.state = MAP_RESUME;
         action = 0;
       }
-      else if (action && v.dirty) { // the editor asks about its edits first
-        v.leave = action;
+      else if (action && (v.dirty | m.dirty)) { // the editor asks about its edits first
+        v.leave = m.leave = action;
         action = 0;
       }
       if (action) break;

@@ -16,6 +16,7 @@
 #define MAP 0x4000 // where the image has the map
 #define KEY_VERSION 1 // the image's key (mapview.c's)
 #define KEY_ENTRY 5
+#define KEY_CHUNKS 14 // the chunk table's entries + 1 (a v1 map's cache: 0)
 #define KEY_TILES 16
 #define MAX_CHUNKS 128
 #define MAX_TEXTS 64
@@ -413,6 +414,7 @@ static void Image(void) {
   Pass(1);
   if (pc >= MAP + 0x4000) Fail(S_MAP_TOO_BIG);
   Stamps();
+  doc.image_end = pc;
   Pass(0);
   Window(MAP_IMG);
   for (i = 0; i < 512; ++i) WINDOW[i] = 0;
@@ -422,6 +424,7 @@ static void Image(void) {
   WINDOW[3] = 'C';
   WINDOW[4] = KEY_VERSION;
   for (k = 0; k < 8; ++k) WINDOW[KEY_ENTRY + k] = doc.entry[k];
+  WINDOW[KEY_CHUNKS] = chunks + 1; // (the image's chunk count: MAPEDIT.MOD moves a chunk it edits past the rest)
   for (i = 0; i < doc.lines; ++i) {
     if (MapLine(i)[LINE_KIND] != K_MAP_BEGIN) continue;
     for (k = 0; k < MAP_LINE_SIZE; ++k) rec[k] = WINDOW[((i & 15) << 5) + k];

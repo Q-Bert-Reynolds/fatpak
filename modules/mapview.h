@@ -22,6 +22,8 @@
 #define MAP_LOAD 10  // run: MAPLOAD.MOD, MAPSAVE.MOD, MAPIMG.MOD (ViewerPath's kinds in src/browser/viewer.c)
 #define MAP_SAVER 11
 #define MAP_IMAGE 12
+#define MAP_EDIT 14  // MAPEDIT.MOD: the edits and undo (request says which); from here, MapModule's strings
+#define MAP_TOOL 15  // MAPTOOL.MOD: the tool panel, and the question when leaving with edits
 
 #define MAP_NEW   0 // state: the first run
 #define MAP_BUILT 1 // the host built it: result and status say how that went
@@ -33,7 +35,8 @@
 #define MAP_SAVE 14    // SAVE (a v2 map)
 #define MAP_SAVE_AS 15 // SAVE AS: the name AskName gave in MAP_SAVE_NAME (MAPVIEW.MOD leaves the map's there)
 #define MAP_REVERT 16  // REVERT: read it again, edits let go
-#define MAP_SAVE_NAME(m) ((char*)&(m)->build) // SAVE AS's name (FS_NAME_SIZE): build is a v1 map's only
+#define MAP_UNDO_STATE 17 // EDIT > UNDO, REDO, DELETE (17-19: MAP_ASK_UNDO, REDO, DELETE for MAPEDIT.MOD)
+#define MAP_SAVE_NAME(m) ((m)->save_name) // SAVE AS's name: build is a v1 map's only
 
 typedef struct {
   const char* dir;      // in: the map's folder from the root ("/beisbolgb/maps", "" at the root)
@@ -41,7 +44,23 @@ typedef struct {
   unsigned char state;  // in: MAP_NEW, MAP_BUILT or MAP_LARGE
   unsigned char result; // in with MAP_BUILT: RunModule's for ASM.MOD or LINK.MOD, else FileWriteImage's (FRESULT)
   unsigned char status; // in with MAP_BUILT and result 0: their module_status (an ASM_ERR_*), 0 if it built
-  AsmContext build;     // out with MAP_BUILD: ASM.MOD's, ASM_TEXT | ASM_LOOSE, the wrapper in PSRAM
+  union { // (the host's stack is nearly full under RunModule: a v1 map's build and the editor's state share)
+    AsmContext build;     // out with MAP_BUILD: ASM.MOD's, ASM_TEXT | ASM_LOOSE, the wrapper in PSRAM
+    struct {
+    char save_name[65]; // SAVE AS's name (FS_NAME_SIZE; MAPVIEW.MOD leaves the map's there each run)
+    // the editor's (a v2 map; MAPVIEW.MOD's canvas, MAPEDIT.MOD's panel and edits), kept across the menu
+    unsigned char cursor[2]; // the cursor's tile from the view's chunk's top left (view[0]: 0-63, its 2x2 chunks)
+    unsigned char anchor[2]; // a rectangle tool's first corner, the same way (anchor[0] MAP_NONE: none)
+    unsigned char box[4];    // the selection's top left and bottom right tiles, the same way (with pick)
+    unsigned char pick;      // the selected object: its index in pick_chunk's background list, MAP_NONE: none
+    unsigned char pick_chunk;
+    unsigned char tool;      // A's: MAP_TOOL_*
+    unsigned char tile, pal, stamp; // the tile tools' tile and palette, the stamp tools' stamp (MapDoc's table)
+    unsigned char request;   // MAPVIEW.MOD's for MAPEDIT.MOD (MAP_RUN with MAP_EDIT): MAP_ASK_*
+    unsigned char dirty;     // edits not saved
+    unsigned char leave;     // the menu's choice that leaves (ACTION_*) while dirty: MAPEDIT.MOD asks first
+    }; // (MAPLOAD.MOD sets them again after a build: MAP_BUILT)
+  };
   unsigned char full;   // in: SETTINGS > FULL SCREEN: no bars
   unsigned char hires;  // in: SETTINGS > RESOLUTION is 512x448 (SGB fullscreen)
   unsigned char kept;   // in with MAP_RESUME: the map is still on screen (GBC, SGB fullscreen), only a box covered it
@@ -49,4 +68,25 @@ typedef struct {
   unsigned char run;    // out with MAP_RUN: the module the host runs next (MAP_LOAD, MAP_SAVER, MAP_IMAGE), 0 for MAPVIEW.MOD
   unsigned char v2;     // the map is v2: MAPLOAD.MOD's document (modules/lib/mapdoc.h) has it
 } MapContext;
+#define MAP_NONE 0xFF
+
+// MapContext.tool, A's on the canvas (the panel's buttons in that order: MAPEDIT.MOD's layout)
+#define MAP_TOOL_SELECT 0 // picks the object under the cursor, again for the one under it
+#define MAP_TOOL_TILE 1   // a tile, then a rectangle of tiles (two corners)
+#define MAP_TOOL_TILES 2
+#define MAP_TOOL_STAMP 3  // a stamp, then repeated over a rectangle
+#define MAP_TOOL_STAMPS 4
+#define MAP_TOOL_PICK 5   // takes the tile and palette, or the stamp, under the cursor
+#define MAP_TOOL_MOVE 6   // the selection's top left to the cursor
+#define MAP_TOOL_COPY 7   // a copy of the selection there
+#define MAP_RECT_TOOL(t) ((t) == MAP_TOOL_TILES || (t) == MAP_TOOL_STAMPS)
+// MapContext.request
+#define MAP_ASK_PANEL 1 // Select: the tool panel
+#define MAP_ASK_APPLY 2 // A with a tool other than SELECT, at the cursor (from anchor if it's a rectangle's)
+#define MAP_ASK_UNDO 3  // Ctrl+Z, Ctrl+Y, EDIT > UNDO, REDO
+#define MAP_ASK_REDO 4
+#define MAP_ASK_DELETE 5 // Delete, EDIT > DELETE: the selection
+#define MAP_SAID 6      // MAPEDIT.MOD's for MAPVIEW.MOD: the footer has its message (kept till the cursor moves)
+#define MAP_ASK_EARLIER 7 // the panel's: the selection drawn one earlier, one later (MAPEDIT.MOD's)
+#define MAP_ASK_LATER 8
 #endif

@@ -26,6 +26,9 @@ unsigned char ShowFileView(char* path, const FileEntry* entry, unsigned char mod
 #define ACTION_SAVE    14 // an editor's FILE > SAVE (MENU_EDITOR, MENU_MAP)
 #define ACTION_SAVE_AS 15 // the map's FILE > SAVE AS, REVERT (= MAP_SAVE_AS, MAP_REVERT)
 #define ACTION_REVERT  16
+#define ACTION_UNDO    17 // the map's EDIT > UNDO, REDO, DELETE (= MAP_UNDO_STATE on: MAPEDIT.MOD's)
+#define ACTION_REDO    18
+#define ACTION_DELETE  19
 #define MENU_BROWSER 0 // BrowserMenu's modes: the browser's Start menu
 #define MENU_VIEWER 2 // a viewer's Start: FILE (OPEN AS, INFO), EDIT (COPY), SETTINGS, HELP, CLOSE
 #define MENU_INFO 3 // the info page's (its INFO goes on)

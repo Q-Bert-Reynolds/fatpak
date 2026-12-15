@@ -2681,7 +2681,7 @@ static void MapView(const char* image,const char* symbols,const char* data,bool 
         fclose(f);}
     auto inked=[&](unsigned y0){unsigned n=0;for(unsigned y=y0;y<y0+8;++y)for(unsigned x=8;x<80;++x)n+=frame[y*160+x]!=frame[y0*160+159];return n;}; // text in a bar
     auto barsShown=[&](){return byte("render_event_count")==2 && inked(0)>20 && inked(136)>20;};
-    Check(barsShown() && row(18)==" Test.gbmap" && row(19).find(" chunk 0  0,0")==0,"the bars over the map: its name, where the view is");
+Check(barsShown() && row(18)==" Test.gbmap" && row(19).find(" chunk 0  10,9 ")==0 && row(19).find("Select")==std::string::npos,"the bars over the map: its name, the cursor's tile (a v1 map: no tool)");
     struct stat built;Check(!stat(cache.c_str(),&built) && built.st_size==32768,"the image is cached in /GBCSYS/CACHE");
     u16 base=cell(0,1),fill=cell(2,2),sign=cell(8,1),stamp1=cell(10,5),stamp2=cell(11,5);
     auto drawn=[&](unsigned dx){ // chunk A's objects dx tiles left of where they are
@@ -2696,14 +2696,12 @@ static void MapView(const char* image,const char* symbols,const char* data,bool 
     else Check(stamp1==fill && stamp2==sign,"DMG: colours 1 and 2 are the same greys everywhere");
     auto scx=[&](){return unsigned(memory->Read(0xFF43));};
     auto mapcell=[&](unsigned x,unsigned y){return frame[(y*8+3)*160+x*8+3-scx()];}; // map tile x (0-63: 32 on are chunk B), y; SCY 0
-    hold(Right_Key,8); // a pixel a frame (the view counts frames, so its loop's rate doesn't matter)
-    Check(scx()>=7 && scx()<=9,"a pixel a frame");
-    Check(row(19).find(" chunk 0  "+std::to_string(scx()>>3)+",0")==0,"the footer says where once the d-pad is let go");
-    Check(mapcell(2,2)==fill && mapcell(6,2)==base && mapcell(1,2)==base,"right scrolls the map");
-    unsigned from=scx();
-    core.KeyPressed(B_Key);hold(Right_Key,26);core.KeyReleased(B_Key);Frames(core,10); // B runs, 4 pixels a frame
-    Check(scx()>=from+96 && scx()<=from+112,"B held runs: 4 pixels a frame");
-    Check(mapcell(32,1)==stamp2 && mapcell(32,16)==stamp2 && mapcell(31,1)==base,"the east chunk from column 32: its tile, 129, in its palette, 2");
+    for(unsigned i=0;i<9;++i)pad(Right_Key); // the cursor a tile a press (milestone 5's canvas), the view following
+    Check(row(19).find(" chunk 0  19,9 ")==0,"right moves the cursor a tile a press: the footer says where");
+    Check(scx()==16 && mapcell(2,2)==fill && mapcell(6,2)==base && mapcell(1,2)==base,"the view follows, the cursor two tiles from its side");
+    core.KeyPressed(B_Key);Frames(core,4);for(unsigned i=0;i<8;++i)pad(Right_Key);core.KeyReleased(B_Key);Frames(core,10);
+    Check(row(19).find(" chunk 1  3,9 ")==0,"B held runs: two tiles a press, into the east chunk");
+    Check(scx()==144 && mapcell(32,1)==stamp2 && mapcell(32,16)==stamp2 && mapcell(31,1)==base,"the east chunk from column 32: its tile, 129, in its palette, 2");
     unsigned ran=scx();
     std::vector<u16> seen(frame.begin(),frame.end());
     auto same=[&](unsigned y0,unsigned y1){for(unsigned i=y0*160;i<y1*160;++i)if(frame[i]!=seen[i])return false;return true;};
@@ -2719,10 +2717,10 @@ static void MapView(const char* image,const char* symbols,const char* data,bool 
     auto boxText=[&](){std::string box;for(unsigned l=0;l<8;++l)box+=Text(memory,syms.at("tile_buffer")+20*40+l*20)+"|";return box;};
     pad(Start_Key);
     Check(menuShown(),color?"Start: the host's menu over the map":"Start: the host's menu over its text");
-    Check(byte("_bars")==1 && row(18)==" Test.gbmap" && row(19).find(" chunk 0  "+std::to_string(ran>>3)+",0")==0,"with the bars: the name in the header, where the view is in the footer");
+    Check(byte("_bars")==1 && row(18)==" Test.gbmap" && row(19).find(" chunk 1  3,9 ")==0,"with the bars: the name in the header, the cursor's tile in the footer");
     Check(boxText().find(" FILE| EDIT| SETTINGS| HELP| CLOSE|")==0,"the menu: FILE, EDIT, SETTINGS, HELP, CLOSE");
     pad(A_Key);Check(boxText().find(" REBUILD| OPEN AS| INFO|")==0 && (!color || byte("_render_background")),"FILE: REBUILD, OPEN AS, INFO, over the map");
-    pad(B_Key);pad(Down_Key);pad(A_Key);Check(boxText().find(" COPY|")==0,"EDIT: COPY");
+    pad(B_Key);pad(Down_Key);pad(A_Key);Check(boxText().find(" UNDO| REDO| DELETE|")==0,"EDIT: UNDO, REDO, DELETE (a v1 map: they do nothing)");
     pad(B_Key);pad(B_Key);viewing(3000); // B back to the menu, B again closes it
     Check(byte("_render_background") && scx()==ran && same(8,136),"and back to the map where it was, as it was");
     pad(Start_Key);pad(Start_Key);viewing(3000);
@@ -2912,6 +2910,11 @@ static void MapEdit(const char* image,const char* symbols,const char* data,bool 
             bool ok=base!=fill && base!=sign && fill!=sign && stamp1!=stamp2 && cell(6,2)==base && cell(5,3)==fill &&
                 cell(10,6)==stamp2 && cell(11,6)==stamp1 && cell(12,5)==base && cell(2,8)==stamp1 && cell(3,8)==stamp2 && cell(6,8)==base;
             return ok && (!color || stamp1!=fill);};
+        auto shot=[&](const char* name){if(const char* dir=getenv("FATPAK_SCREENSHOT")){
+            std::string path=std::string(dir)+"/edit_"+name+(color?"_cgb.ppm":"_dmg.ppm");
+            FILE* f=fopen(path.c_str(),"wb");fprintf(f,"P6 160 144 255\n");
+            for(unsigned i=0;i<160*144;++i){u16 p=frame[i];u8 rgb[3]={u8((p>>11)<<3),u8(((p>>5)&63)<<2),u8((p&31)<<3)};fwrite(rgb,1,3,f);}
+            fclose(f);}};
         auto file=[&](unsigned item){pad(Start_Key);pad(A_Key);for(unsigned i=0;i<item;++i)pad(Down_Key);pad(A_Key);};
         Frames(core,600);
         for(unsigned i=0;i<3;++i)pad(Down_Key); // GBCSYS, img, map_stamps.gbstamp, Test.gbmap
@@ -2921,7 +2924,7 @@ static void MapEdit(const char* image,const char* symbols,const char* data,bool 
             for(unsigned r=0;r<20;++r)fprintf(stderr,"row %u: %s\n",r,row(r).c_str());}
         Check(byte("_render_background") && drawn(),"a v2 map: read, its image built from the records, shown as a v1 map's");
         fprintf(stderr,"%s v2 map: viewed after %u frames\n",color?"CGB":"DMG",took);
-        Check(row(18)==" Test.gbmap" && row(19).find(" chunk 0  0,0")==0,"the bars: its name, where the view is");
+        Check(row(18)==" Test.gbmap" && row(19).find(" chunk 0  10,9  Select")==0,"the bars: its name, the cursor's tile, the tool");
         pad(Start_Key);pad(A_Key);
         Check(boxText().find(" REBUILD| OPEN AS| INFO| SAVE| SAVE AS| REVERT|")==0,"FILE: REBUILD, OPEN AS, INFO, SAVE, SAVE AS, REVERT");
         pad(B_Key);pad(B_Key);viewing(3000);
@@ -2931,7 +2934,9 @@ static void MapEdit(const char* image,const char* symbols,const char* data,bool 
         pad(A_Key);viewing(3000);Check(drawn(),"and the map again");
         file(3);Check(boxSays("SAVED",3000)<3000,"SAVE again: the card's entry is the one it saved");
         pad(A_Key);viewing(3000);
-        file(5);viewing(3000);Check(drawn(),"REVERT: read again and shown");
+        file(5);took=viewing(3000);
+        if(!drawn())shot("revert");
+        Check(drawn(),"REVERT: read again and shown");
         file(4);Frames(core,120);
         for(unsigned i=0;i<6;++i)key(0x66); // NAME.MOD: Test.gbmap less .gbmap
         for(u8 code:{0x1E,0x49,0x34,0x32,0x3A,0x1C,0x4D})key(code); // 2.gbmap
@@ -2940,16 +2945,46 @@ static void MapEdit(const char* image,const char* symbols,const char* data,bool 
         pad(A_Key);viewing(3000);Check(drawn(),"the map again");
         file(3);Check(boxSays("SAVED",3000)<3000,"SAVE: now Test2.gbmap");
         pad(A_Key);viewing(3000);
+        // the editor (milestones 5 and 6): the cursor sprite, picking, EDIT's DELETE and UNDO, the panel, a tile placed
+        auto sprite=[&](unsigned n,unsigned what){return memory->Read(0xC100+n*4+what);}; // OAM_BUFFER: y, x, tile
+        Check(sprite(39,0)==9*8+16 && sprite(39,1)==10*8+8 && sprite(39,2)==127,"the cursor mid view");
+        pad(Left_Key);pad(Left_Key);for(unsigned i=0;i<8;++i)pad(Up_Key);
+        Check(row(19).find(" chunk 0  8,1")==0 && row(19).find("Select")!=std::string::npos,"the d-pad moves it: the footer says where, and the tool");
+        Check(sprite(39,0)==1*8+16 && sprite(39,1)==8*8+8,"the view stays: chunk A links north to itself");
+        pad(A_Key);Frames(core,30);
+        Check(sprite(34,0)==1*8+16 && sprite(34,1)==8*8+8 && sprite(34,2)==125,"A picks the sign: its corners");
+        auto edit=[&](unsigned item){pad(Start_Key);pad(Down_Key);pad(A_Key);
+            Check(boxText().find(" UNDO| REDO| DELETE|")==0,"EDIT: UNDO, REDO, DELETE");
+            for(unsigned i=0;i<item;++i)pad(Down_Key);pad(A_Key);viewing(3000);};
+        u16 sign=cell(8,1);
+        edit(2);
+        Check(cell(8,1)==cell(0,1) && cell(2,2)!=cell(0,1) && row(18)==" *Test2.gbmap","EDIT > DELETE: the sign's gone, the rest drawn, edits not saved (*)");
+        edit(0);
+        Check(cell(8,1)==sign && row(18)==" Test2.gbmap","EDIT > UNDO: it's back, nothing to save");
+        pad(Select_Key);Frames(core,60);
+        Check(row(19).find(" Select ")==0,"Select: the panel, its highlight on A's tool");
+        pad(Up_Key);Check(row(19).find(" Tile 128 ")==0,"the tile tool's button: its tile");
+        pad(A_Key);viewing(600);
+        for(unsigned i=0;i<4;++i)pad(Right_Key);
+        Check(row(19).find(" chunk 0  12,1  Tile")==0,"the tile tool, the cursor moved");
+        pad(A_Key);viewing(3000);
+        Check(cell(12,1)!=cell(0,1) && row(18)==" *Test2.gbmap","A: a tile placed");
+        file(3);Check(boxSays("SAVED",3000)<3000,"SAVE the edit");
+        pad(A_Key);viewing(3000);Check(row(18)==" Test2.gbmap","saved: no *");
+        pad(Right_Key);pad(A_Key);viewing(3000);Check(cell(13,1)!=cell(0,1),"another tile");
         pad(Start_Key);pad(Up_Key);pad(A_Key); // CLOSE
+        Check(boxSays("DISCARD",600)<600 && boxText().find("SAVE|DISCARD EDITS|KEEP EDITING|")==0,"CLOSE with edits: SAVE, DISCARD EDITS, KEEP EDITING");
+        pad(Down_Key);pad(A_Key);
         for(unsigned waited=0;(byte("_module_busy") || byte("_render_box_top")!=255) && waited<300;++waited)Frames(core,1);
         Frames(core,90);
-        Check(row(18)==" /","CLOSE: the browser");
+        Check(row(18)==" /","DISCARD EDITS: the browser");
     }
     unsetenv("GEARBOY_SD_IMAGE");
     mkdir(out.c_str(),0700);shell("mcopy -s -n -i '"+img+"' ::/ '"+out+"/'");
     auto read=[&](const std::string& name){std::vector<u8> v=Read(out+"/"+name);return std::string(v.begin(),v.end());};
     Check(read("Test.gbmap")==revision(3) && read("Test.gbmap.bak")==revision(2),"Test.gbmap: two saves, MAP_REVISION 3, the first's its .bak");
-    Check(read("Test2.gbmap")==revision(5) && read("Test2.gbmap.bak")==revision(4),"Test2.gbmap: SAVE AS (4), then SAVE (5)");
+    std::string edited=revision(6);edited.insert(edited.find("  SPRITES\n"),"  TILE       NONE, 12, 1, 128, 0\n");
+    Check(read("Test2.gbmap")==edited && read("Test2.gbmap.bak")==revision(5),"Test2.gbmap: SAVE AS (4), SAVE (5), the tile placed and saved (6)");
     struct stat st;Check(stat((out+"/Test.gbmap.tmp").c_str(),&st) && stat((out+"/Test2.gbmap.tmp").c_str(),&st),"no .tmp left");
     printf("%s map editor passed\n",color?"CGB":"DMG");
 }
