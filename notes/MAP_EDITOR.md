@@ -1,7 +1,8 @@
 # Map editor
 
-Status: milestones 1, 3 and 4 done (2026-12-11), 5 and 6 built and tested on the PC and in
-Gearboy (DMG, CGB, SGB fullscreen; 2026-12-15), not yet on hardware or through Unity; see [Progress](#progress). Milestone 2 (Unity) is separate. MAPVIEW becomes a map
+Status: milestones 1, 3 and 4 done (2026-12-11); 2 (Unity imports a .gbmap and saves the v2 format)
+done 2026-12-15; 5 and 6 built and tested on the PC and in Gearboy (DMG, CGB, SGB fullscreen;
+2026-12-15), not yet on hardware or round-tripped through Unity; see [Progress](#progress). MAPVIEW becomes a map
 editor for building Beisbol maps on a Game Boy with the joypad alone, using the existing
 tiles and stamps. Unity stays: most of the game is still made there, so maps must move
 freely between Unity and the device. Drawing tiles and writing game scripts are separate
@@ -320,9 +321,10 @@ one cursor/outline style on every display mode before building the tools around 
   takes as an SGB palette command, and the scroll stopped updating.
 - **Not done yet.** Moving objects to another chunk, collision editing (milestone 7), and a cheaper
   redraw after an edit on the GB (MAPVIEW draws the visible chunks and loads the tiles again).
-  Milestone 6's last step, a map edited here, round-tripped through Unity and built into
-  Beisbol, waits on milestone 2; the PC test of beisbolgb's Overworld.gbmap fails because the
-  working tree's copy pads ENCOUNTER fields (`NUM_PIDGE,    3`) that the emitter writes unpadded.
+  Milestone 6's last step: a map edited here, round-tripped through Unity and built into Beisbol.
+- **Unity's layout.** Unity's export lines up an area's ENCOUNTER levels after the longest
+  species (`NUM_PIDGE,    3` above `NUM_RAT_TAIL, 3`); MAPSAVE.MOD now pads them the same way
+  (per run of ENCOUNTER lines), so Unity's Overworld.gbmap round-trips byte for byte.
 
 ## Milestones
 

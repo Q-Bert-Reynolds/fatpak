@@ -4,7 +4,8 @@
 // state MAP_RESUME, after a box saying how it went.
 //
 // Each line is written as MAPLOAD.MOD read it: lines it kept as they were, records in map_format.inc's
-// layout (two spaces, the macro, padded for objects and palettes, its fields joined by ", ", a palette's
+// layout (two spaces, the macro, padded for objects and palettes, its fields joined by ", ", an area's
+// ENCOUNTER levels lined up after the longest species (Unity's export pads them the same), a palette's
 // colours by "," in threes, " ;" and the comment), the file's line ends (LF or CR LF, the last line's too).
 // A map nothing changed in comes out as it was read, but MAP_REVISION, which every save raises.
 //
@@ -67,6 +68,28 @@ static void EmitNumber(unsigned int n) {
   EmitText(digits);
 }
 
+static unsigned char StrLength(unsigned int ref) {
+  unsigned char n = 0;
+  while (MapStrByte(ref++)) ++n;
+  return n;
+}
+
+// the longest species name in line i's run of ENCOUNTER lines (its area's), which each one's level lines up after
+static unsigned char Widest(unsigned int i) {
+  unsigned char w = 0, l, *p;
+  unsigned int ref;
+  while (i && MapLine(i - 1)[LINE_KIND] == K_ENCOUNTER) --i;
+  for (; i < doc.lines; ++i) {
+    p = MapLine(i);
+    if (p[LINE_KIND] != K_ENCOUNTER) break;
+    if (!(p[LINE_STRINGS] & 1)) continue; // (a number: not padded)
+    ref = p[LINE_FIELDS] | (unsigned int)p[LINE_FIELDS + 1] << 8; // (before StrLength moves the window)
+    l = StrLength(ref);
+    if (l > w) w = l;
+  }
+  return w;
+}
+
 // the NUL separated list's nth name
 static const char* Nth(const char* list, unsigned char n) {
   while (n--) while (*list++);
@@ -93,6 +116,8 @@ static void EmitLine(unsigned int i) {
     for (k = 0; k < n; ++k) {
       if (k) {
         Emit(',');
+        if (k == 1 && kind == K_ENCOUNTER && IsString(0)) // NUM_PIDGE,    3 under NUM_RAT_TAIL, 3
+          for (pad = Widest(i) - StrLength(Field(0)); pad; --pad) Emit(' ');
         if (kind != K_BG_PALETTE && kind != K_SPRITE_PALETTE) Emit(' ');
         else if (++group == 3) {
           Emit(' ');

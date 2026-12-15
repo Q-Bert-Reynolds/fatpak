@@ -368,6 +368,8 @@ def editing():
 def main():
   build()
   round_trip('Test.gbmap', FIXTURE)
+  round_trip('Areas.gbmap', FIXTURE.replace('  ENCOUNTER NUM_PIDGE, 3, THROW_RIGHT | BAT_RIGHT, 108\n', # (Unity's padding)
+             '  ENCOUNTER NUM_PIDGE,    3, THROW_RIGHT | BAT_RIGHT, 108\n  ENCOUNTER NUM_RAT_TAIL, 3, THROW_LEFT, 216\n'))
   image('Test.gbmap', FIXTURE, STAMPS)
   if (BEISBOL / 'maps').exists():
     stamps = (BEISBOL / 'maps/map_stamps.gbstamp').read_text()
