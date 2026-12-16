@@ -281,7 +281,7 @@ MAP_READ_ONLY2,box,,can't save it,no se puede guardar
 MAP_CHANGED,box,"map editor: SAVE when the file changed on the card since it was read; a box's 2 lines, in order",Changed on card:,Cambió en tarjeta:
 MAP_CHANGED2,box,,Revert or Save As,Revierte o Guarda
 MAP_SAVING,box,map editor: busy box,Saving map...,Guardando mapa...
-MAP_TOOL_SELECT,bar,"map editor: A's tool (the footer, after the cursor's place) and the tool panel's highlighted button; these 26 in order (MAP_TOOL_* in modules/mapview.h, then MAPTOOL.MOD's buttons)",Select,Seleccionar
+MAP_TOOL_SELECT,bar,"map editor: A's tool (the footer, after the cursor's place) and the tool panel's highlighted button; these 27 in order (MAP_TOOL_* in modules/mapview.h, then MAPTOOL.MOD's buttons)",Select,Seleccionar
 MAP_TOOL_TILE,bar,places the panel's tile (its number follows on the panel),Tile,Tile
 MAP_TOOL_TILES,bar,"a rectangle of that tile, from two corners A marks",Tile rectangle,Rectángulo de tiles
 MAP_TOOL_STAMP,bar,places the panel's stamp (its name follows on the panel),Stamp,Sello
@@ -307,6 +307,7 @@ MAP_BTN_EXTRA_PREV,bar,"a door, text, ledge or script collision's number (it fol
 MAP_BTN_EXTRA_NEXT,bar,,Number ,Número 
 MAP_BTN_OVERLAY,bar,shows each cell's collision as a letter over the map,Collision overlay,Ver colisiones
 MAP_BTN_PAGE,bar,the panel's other top row,More tools,Más herramientas
+MAP_BTN_CHUNK,bar,"the chunk under the cursor: its tile, palette and links, or a new chunk (MAPCHUNK.MOD)",Chunk,Bloque
 MAP_COLL_NONE,bar,"map collision types: these 10 in order (map_loader.inc's MAP_COLLISION_*), after the panel's collision buttons",none,ninguna
 MAP_COLL_SOLID,bar,,solid,sólido
 MAP_COLL_WATER,bar,,water,agua
@@ -324,6 +325,16 @@ MAP_UNDO_FULL,bar,"map editor footer: no room to undo another edit (saving clear
 MAP_NOTHING,bar,map editor footer: undo or redo with nothing to,Nothing to do,Nada que hacer
 MAP_NO_ROOM,bar,map editor footer: the object would go past its chunk's right or bottom side,Past the chunk's side,Sale del bloque
 MAP_TOO_MANY,bar,map editor footer: the map's lines or a chunk's objects are at their most,Map is full,Mapa lleno
+MAP_CHUNK_TILE,item,"MAPCHUNK.MOD's box (a chunk's default tile, palette and links north, east, south, west): these 7 in order",Tile,Tesela
+MAP_CHUNK_PALETTE,item,,Palette,Paleta
+MAP_CHUNK_NORTH,item,,N,N
+MAP_CHUNK_EAST,item,,E,E
+MAP_CHUNK_SOUTH,item,,S,S
+MAP_CHUNK_WEST,item,,W,O
+MAP_CHUNK_NEW,item,"a chunk added (linked to itself), its name after it once A picked it",New chunk,Nuevo bloque
+MAP_CHUNK_BACK_Q,bar,"a link just set to another chunk: link that one back here too? (its name follows)",Link back: ,Enlazar: 
+MAP_CHUNK_BACK,item,"these 2 in order: the other chunk's opposite side linked here too, or not",LINK BACK,ENLAZAR AMBOS
+MAP_CHUNK_ONE_WAY,item,,ONE WAY,SOLO IDA
 CC_PASS,box,"compile progress: CC's pass, 1 to 3, above the file and line",Compiling {}/3,Compilando {}/3
 MODULE_CRASHED,bar,"a module crashed before the last restart (operation:block, FE: an RST $38); /GBCSYS/CRASH.LOG has the details",CRASH LOGGED {}:{},FALLO ANOTADO {}:{}
 HIDDEN_HIDE,item,"HIDDEN FILES: these 2 in order",HIDE,OCULTAR
@@ -397,6 +408,7 @@ NAME_PATH,row,"NAME.MOD's path (src/editor/name.c: Str's buffer is resident), th
 TERMINAL_PATH,row,TERMINAL.MOD path,/GBCSYS/MODULES/TERMINAL.MOD,/GBCSYS/MODULES/TERMINAL.MOD
 MAPEDIT_PATH,row,"MAPEDIT.MOD's path (src/browser/viewer.c: MapModule, MAPTOOL_PATH next), the same in every language",/GBCSYS/MODULES/MAPEDIT.MOD,/GBCSYS/MODULES/MAPEDIT.MOD
 MAPTOOL_PATH,row,MAPTOOL.MOD's path,/GBCSYS/MODULES/MAPTOOL.MOD,/GBCSYS/MODULES/MAPTOOL.MOD
+MAPCHUNK_PATH,row,MAPCHUNK.MOD's path,/GBCSYS/MODULES/MAPCHUNK.MOD,/GBCSYS/MODULES/MAPCHUNK.MOD
 TERMINAL_FOOTER,bar,Terminal pad shortcuts,<SELECT>Keyboard <START>Menu,<SELECT>Teclado <START>Menú
 TERMINAL_KEYS_FOOTER,bar,Terminal keyboard shortcuts,↵Run ≡Menu,↵Ejecutar ≡Menú
 TERMINAL_HELP_COMMANDS,row,Terminal help 12 consecutive lines,help pwd cd ls [-al] stat echo,help pwd cd ls [-al] stat echo

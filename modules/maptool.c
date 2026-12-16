@@ -8,7 +8,7 @@
 //   script by its record, named in the footer: MAPSAVE.MOD writes a TEXT's as its constant), and what
 //   MAPEDIT.MOD does at once (MAP_RUN with MAP_EDIT): the selection deleted, drawn earlier or later, given the
 //   panel's collision; undo, redo (Ctrl+Z, Ctrl+Y too). The collision overlay's toggle; a second page for
-//   the top row (MapContext.page: the drawing tools, or collision and draw order). The footer
+//   the top row (MapContext.page: the drawing tools, or collision, draw order and the chunk's box, MAPCHUNK.MOD). The footer
 //   names the highlighted button. B or Select closes it; Start closes it and opens the menu (VIEW_MENU).
 // It returns MAP_RUN with run 0, MAPVIEW.MOD again (state MAP_RESUME, kept 1: the screen as it was).
 #include "../build/modules/sdk.h"
@@ -49,17 +49,18 @@ extern unsigned char host_vbk;
 #define B_EXTRA_NEXT 23
 #define B_OVERLAY 24
 #define B_PAGE 25
+#define B_CHUNK 26 // MAPCHUNK.MOD
 #define G TOOL_GAP
 // the pages (MapContext.page): their top rows differ, the bottom one's the same
 static const unsigned char layouts[2][2 * TOOLS_ENTRIES] = {
   {MAP_TOOL_TILE, B_TILE_PREV, B_TILE_NEXT, MAP_TOOL_TILES, G, MAP_TOOL_STAMP, B_STAMP_PREV, B_STAMP_NEXT, MAP_TOOL_STAMPS, G, B_PALETTE,
    MAP_TOOL_SELECT, MAP_TOOL_PICK, MAP_TOOL_MOVE, MAP_TOOL_COPY, G, B_DELETE, B_UNDO, B_REDO, G, B_OVERLAY, B_PAGE},
-  {MAP_TOOL_COLLIDE, B_COLL_PREV, B_COLL_NEXT, B_SET_COLL, G, B_EXTRA_PREV, B_EXTRA_NEXT, G, B_EARLIER, B_LATER, G,
+  {MAP_TOOL_COLLIDE, B_COLL_PREV, B_COLL_NEXT, B_SET_COLL, G, B_EXTRA_PREV, B_EXTRA_NEXT, G, B_EARLIER, B_LATER, B_CHUNK,
    MAP_TOOL_SELECT, MAP_TOOL_PICK, MAP_TOOL_MOVE, MAP_TOOL_COPY, G, B_DELETE, B_UNDO, B_REDO, G, B_OVERLAY, B_PAGE}};
 static const unsigned char icons[] = { // by button, from MAP_TOOL_SELECT (0: drawn here)
   ICON_SELECT, 0, ICON_RECT, 0, ICON_RECT, ICON_PICKER, ICON_MOVE, ICON_COPY, 0,
   ICON_SHIFT_L, ICON_SHIFT_R, ICON_SHIFT_L, ICON_SHIFT_R, 0, ICON_DELETE, ICON_SHIFT_D, ICON_SHIFT_U, ICON_UNDO, ICON_REDO,
-  ICON_SHIFT_L, ICON_SHIFT_R, ICON_FILL, ICON_SHIFT_L, ICON_SHIFT_R, ICON_OVERLAY, ICON_PAGE};
+  ICON_SHIFT_L, ICON_SHIFT_R, ICON_FILL, ICON_SHIFT_L, ICON_SHIFT_R, ICON_OVERLAY, ICON_PAGE, ICON_CHUNK};
 static const char glyphs[] = COLLISION_GLYPHS;
 // the records a collision's number counts (door, text, script: the panel steps through them, named); 0: a number
 static const unsigned char extra_kinds[COLLISIONS] = {0, 0, 0, K_DOOR, K_TEXT, 0, 0, K_SCRIPT, 0, 0};
@@ -286,6 +287,10 @@ static unsigned char Pick(unsigned char id) {
   }
   if (id == B_SET_COLL) {
     m->request = MAP_ASK_COLLIDE;
+    return 1;
+  }
+  if (id == B_CHUNK) {
+    m->run = MAP_CHUNK;
     return 1;
   }
   if (id == B_OVERLAY) {

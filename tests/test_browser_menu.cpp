@@ -2979,8 +2979,8 @@ static void MapEdit(const char* image,const char* symbols,const char* data,bool 
         pad(Select_Key);Frames(core,60);pad(Down_Key);
         for(unsigned i=0;i<8;++i)pad(Right_Key);
         Check(row(19).find(" More tools ")==0,"the panel's PAGE button");
-        pad(A_Key);Frames(core,30);pad(Up_Key);
-        for(unsigned i=0;i<7;++i)pad(Left_Key);
+        pad(A_Key);Frames(core,30);pad(Up_Key); // (Chunk, above PAGE)
+        for(unsigned i=0;i<8;++i)pad(Left_Key);
         Check(row(19).find(" Collision solid ")==0,"page 2: the collision tool, its collision");
         pad(Right_Key);pad(Right_Key);
         for(unsigned i=0;i<3;++i){pad(A_Key);Frames(core,10);} // solid, water, door, text
@@ -3001,6 +3001,21 @@ static void MapEdit(const char* image,const char* symbols,const char* data,bool 
         if(cell(8,1)==sign || cell(13,1)==placed || getenv("FATPAK_SHOT_ALL"))shot("overlay");
         Check(cell(8,1)!=sign && cell(2,2)==floor && cell(12,1)==placed && cell(13,1)!=placed,
             "the overlay: the sign's SCRIPT and the new TEXT cell lettered, the rest as drawn"); // (13,1: the selection's corners over it)
+        // the chunk box (MAPCHUNK.MOD): a new chunk north of A, linked back
+        auto chunkBox=[&](){pad(Select_Key);Frames(core,60);for(unsigned i=0;i<8;++i)pad(Right_Key); // (from the collision tool)
+            Check(row(19).find(" Chunk")==0,"the panel's chunk button");pad(A_Key);return boxSays("New chunk",600)<600;};
+        Check(chunkBox() && boxText().find(" A| Tile 0| Palette 0| N A| E B| S A| W B| New chunk|")==0,"the chunk box: chunk A's values");
+        for(unsigned i=0;i<6;++i)pad(Down_Key);
+        pad(A_Key);
+        Check(boxText().find("| New chunk: CHUNK_2|")!=std::string::npos,"New chunk: its name");
+        for(unsigned i=0;i<4;++i)pad(Up_Key);
+        pad(Left_Key);
+        Check(boxText().find("| N CHUNK_2|")!=std::string::npos,"north: the new chunk");
+        pad(A_Key);
+        Check(boxSays("LINK BACK",600)<600 && boxText().find("LINK BACK|ONE WAY|")==0,"link back offered");
+        pad(A_Key);viewing(3000);
+        Check(chunkBox() && boxText().find("| N CHUNK_2|")!=std::string::npos,"the box again: the link set");
+        pad(B_Key);viewing(3000);
         pad(Start_Key);pad(Up_Key);pad(A_Key); // CLOSE
         Check(boxSays("KEEP EDITING",600)<600 && boxText().find("SAVE|DISCARD EDITS|KEEP EDITING|")==0,"CLOSE with edits: SAVE, DISCARD EDITS, KEEP EDITING"); // (its last line: drawn)
         pad(Down_Key);pad(A_Key);

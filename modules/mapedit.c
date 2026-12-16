@@ -518,7 +518,7 @@ unsigned char ModuleMain(MapContext* context) {
   if (edited == 1) room = Do(1);
   if (edited) {
     m->kept = 2;
-    m->dirty = doc.undos != 0;
+    m->dirty = doc.undos || doc.changed; // (MAPCHUNK.MOD's aren't undone)
   }
   Box();
   if (said) m->request = MAP_SAID;

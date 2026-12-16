@@ -298,7 +298,7 @@ unsigned char ModuleMain(MapContext* context) {
     if (!(d[-LINE_FIELDS + LINE_STRINGS] & 1) && !++d[0]) ++d[1];
   }
   if (as) for (a = target, d = (unsigned char*)m->name; (*d++ = *a++) != 0;); // from now on the map is that file
-  doc.undos = doc.redos = m->dirty = 0; // (the edits are the file's now)
+  doc.undos = doc.redos = doc.changed = m->dirty = 0; // (the edits are the file's now)
   Window(MAP_DOC);
   for (i = 0, d = (unsigned char*)&doc; i < sizeof(MapDoc); ++i) WINDOW[i] = d[i];
   Say(S_SAVED, 0);

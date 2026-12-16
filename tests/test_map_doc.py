@@ -39,7 +39,7 @@ def run(cmd, **kw):
 def build():
   BUILD.mkdir(parents=True, exist_ok=True)
   objs = []
-  for name, entry in (('mapload.c', 'MapLoadMain'), ('mapimg.c', 'MapImgMain'), ('mapsave.c', 'MapSaveMain'), ('mapedit.c', 'MapEditMain'),
+  for name, entry in (('mapload.c', 'MapLoadMain'), ('mapimg.c', 'MapImgMain'), ('mapsave.c', 'MapSaveMain'), ('mapedit.c', 'MapEditMain'), ('mapchunk.c', 'MapChunkMain'),
                       ('lib/mapdoc.c', None), ('lib/mapread.c', None), ('lib/mapnames.c', None), ('lib/mapobj.c', None), ('lib/mapsym.c', None), ('lib/text.c', None)):
     objs.append(str(BUILD / (Path(name).stem + '.o')))
     run(['gcc', '-O1', '-Wall', '-Werror', '-DHOST_TEST', '-Dint=short'] + ([f'-DModuleMain={entry}'] if entry else []) +
@@ -357,6 +357,22 @@ def editing():
   more = FIXTURE.replace('  ; a comment line, kept\n', '  TEXT BYE, "Bye"\n  ; a comment line, kept\n')
   edit('pick', '1', '0', 'coll', '4', 'extra', '1', 'collide', text=more,
        want=more.replace('  TILE       NONE, 8, 1, 129, 1\n', '  TILE       TEXT, 8, 1, 129, 1, MAP_TEST_TEXT_BYE\n'), what='Set: the second TEXT\'s constant')
+  # the chunk box (MAPCHUNK.MOD), at the cursor's chunk (A): keys u d l r a b
+  chunk_a = '  CHUNK A, 0, 0, 0, A, B, A, A ;First\n'
+  chunk_b = '  CHUNK B, 129, 2, MAP_TEST_AREA_FIELD, B, B, B, A\n'
+  out = edit('chunk', 'rdra', want=FIXTURE.replace(chunk_a, '  CHUNK A, 1, 1, 0, A, B, A, A ;First\n'), what='the chunk\'s tile and palette')
+  check(' dirty 1 ' in out.split('chunk status')[1], 'a chunk edited: dirty')
+  edit('chunk', 'dddddraa', want=FIXTURE.replace(chunk_a, '  CHUNK A, 0, 0, 0, A, B, A, B ;First\n')
+       .replace(chunk_b, '  CHUNK B, 129, 2, MAP_TEST_AREA_FIELD, B, A, B, A\n'), what='a link west, linked back')
+  edit('chunk', 'dddddrada', want=FIXTURE.replace(chunk_a, '  CHUNK A, 0, 0, 0, A, B, A, B ;First\n'), what='a link west, one way')
+  edit('chunk', 'ddddddauuuulaa', want=FIXTURE.replace(chunk_a, '  CHUNK A, 0, 0, 0, CHUNK_2, B, A, A ;First\n')
+       .replace('  CHUNKS 2\n', '  CHUNKS 3\n')
+       .replace('  CHUNK_END\n\n  SCRIPTS', '  CHUNK_END\n\n  CHUNK CHUNK_2, 0, 0, 0, CHUNK_2, CHUNK_2, A, CHUNK_2\n  SPRITES\n  CHUNK_END\n\n  SCRIPTS'),
+       what='a new chunk north, linked back')
+  edit('chunk', 'rdrddrb', want=FIXTURE, what='the chunk box let go')
+  out = edit('chunk', 'rdra', 'cursor', '12', '3', 'tool', '1', 'apply', 'undo',
+             want=FIXTURE.replace(chunk_a, '  CHUNK A, 1, 1, 0, A, B, A, A ;First\n'), what='a chunk edit, then an edit undone')
+  check(' dirty 1 ' in out.split('undo status')[1], 'a chunk edit isn\'t undone: still dirty')
   # undo and redo
   edit('cursor', '12', '3', 'tool', '1', 'tile', '130', 'apply', 'pick', '2', '0', 'delete', 'undo', 'undo', want=FIXTURE,
        what='two edits undone')

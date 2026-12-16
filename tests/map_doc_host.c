@@ -40,7 +40,18 @@ void ModMenu(const char* lines, unsigned char count, unsigned char selected) { /
 }
 void ModHideBox(void) {}
 void ModText(unsigned char row, unsigned char col, const char* text) { (void)row; (void)col; snprintf(box, sizeof(box), "footer %s", text); }
-unsigned char ModKey(void) { return 1; }
+// keys from a step's script (u d l r a b s: up, down, left, right, A, B, Start), then B; none: any key
+static const char* keys;
+unsigned char ModKey(void) {
+  static const char names[] = "udlrabs";
+  static const unsigned char codes[] = {0x82, 0x83, 0x80, 0x81, 10, 8, 0x89};
+  const char* k;
+  if (!keys) return 1;
+  if (!*keys) return 8;
+  k = strchr(names, *keys++);
+  return k ? codes[k - names] : 1;
+}
+unsigned char ModBackground(unsigned char mode, unsigned short scroll) { (void)mode; (void)scroll; return 0; }
 void ModAbort(unsigned char result) { abort_result = result; longjmp(abort_to, 1); }
 unsigned long ModStat(unsigned char which) { (void)which; return 0; }
 unsigned char ModSector(unsigned long sector, unsigned short block) { (void)sector; (void)block; return 1; }
@@ -147,6 +158,7 @@ unsigned char MapLoadMain(MapContext* c);
 unsigned char MapImgMain(MapContext* c);
 unsigned char MapSaveMain(MapContext* c);
 unsigned char MapEditMain(MapContext* c);
+unsigned char MapChunkMain(MapContext* c);
 
 int main(int argc, char** argv) {
   static MapContext c;
@@ -190,7 +202,11 @@ int main(int argc, char** argv) {
       if (!strcmp(step, "tile")) { c.tile = (unsigned char)atoi(argv[++i]); continue; }
       if (!strcmp(step, "pal")) { c.pal = (unsigned char)atoi(argv[++i]); continue; }
       if (!strcmp(step, "stamp")) { c.stamp = (unsigned char)atoi(argv[++i]); continue; }
-      if (!strcmp(step, "coll")) { c.coll = (unsigned char)atoi(argv[++i]); continue; }
+      if (!strcmp(step, "chunk")) { // MAPCHUNK.MOD's box at the cursor's chunk, the keys given
+        keys = argv[++i];
+        c.run = MAP_CHUNK;
+      }
+      else if (!strcmp(step, "coll")) { c.coll = (unsigned char)atoi(argv[++i]); continue; }
       if (!strcmp(step, "extra")) { c.extra = (unsigned char)atoi(argv[++i]); continue; }
       if (!strcmp(step, "dump")) {
         FILE* f = fopen(argv[++i], "wb");
@@ -198,17 +214,20 @@ int main(int argc, char** argv) {
         fclose(f);
         continue;
       }
-      for (a = 0; a < sizeof(asks) / sizeof(*asks) && strcmp(step, asks[a]); ++a);
-      if (a == sizeof(asks) / sizeof(*asks) || !*asks[a]) { fprintf(stderr, "unknown step %s\n", step); return 2; }
-      c.request = a;
-      c.run = MAP_EDIT;
+      if (c.run != MAP_CHUNK) {
+        for (a = 0; a < sizeof(asks) / sizeof(*asks) && strcmp(step, asks[a]); ++a);
+        if (a == sizeof(asks) / sizeof(*asks) || !*asks[a]) { fprintf(stderr, "unknown step %s\n", step); return 2; }
+        c.request = a;
+        c.run = MAP_EDIT;
+      }
     }
-    if (c.run != MAP_EDIT)
+    if (c.run != MAP_EDIT && c.run != MAP_CHUNK)
       c.run = c.state == MAP_REBUILD ? MAP_IMAGE : c.state >= MAP_SAVE && c.state <= MAP_SAVE_AS ? MAP_SAVER : MAP_LOAD;
     do {
       unsigned char run = c.run;
       if (setjmp(abort_to)) status = abort_result;
-      else status = run == MAP_IMAGE ? MapImgMain(&c) : run == MAP_SAVER ? MapSaveMain(&c) : run == MAP_EDIT ? MapEditMain(&c) : MapLoadMain(&c);
+      else status = run == MAP_IMAGE ? MapImgMain(&c) : run == MAP_SAVER ? MapSaveMain(&c) : run == MAP_EDIT ? MapEditMain(&c) :
+               run == MAP_CHUNK ? MapChunkMain(&c) : MapLoadMain(&c);
     } while (status == MAP_RUN && c.run);
     c.run = 0;
     printf("%s status %u state %u box %s\n", step, status, c.state, box);

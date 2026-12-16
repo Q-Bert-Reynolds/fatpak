@@ -97,6 +97,7 @@ typedef struct {
   unsigned char chunks;     // CHUNK lines
   unsigned int image_end;   // MAPIMG.MOD's image's end: MAPEDIT.MOD puts a chunk it changed there (till $8000)
   unsigned char undos, redos; // MAPEDIT.MOD's edits to undo and redo (MAP_UNDO), since it was read or saved
+  unsigned char changed;    // MAPCHUNK.MOD's edits (not undone) since it was read or saved
 } MapDoc;
 #define MAP_UNDO (MAP_IMG + 1) // the edits, MAP_UNDO_SIZE bytes each: the image's blocks below the map (a v2 map's)
 #define MAP_UNDO_SIZE 128

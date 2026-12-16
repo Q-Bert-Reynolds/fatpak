@@ -371,6 +371,31 @@ then new maps: opening an empty .gbmap writes the template (one chunk linked to 
   has a TEXT: the panel goes to text collision, and its number shows `Number 0 HI` and goes round the one
   TEXT. The CLOSE box check now waits for its last line (the box is drawn over a few frames).
 
+**2026-12-15: milestone 7, the chunk box (MAPCHUNK.MOD, id 37).**
+
+- **Opening it.** Page 2's Chunk button (its last slot) opens a box for the cursor's chunk: its name, then
+  Tile, Palette, N, E, S, W and New chunk. Left/Right change the line's value; a link goes round every
+  chunk's name. A applies all of it, and B or Start cancels it (the footer is the clock's hint).
+- **New chunk.** A on New chunk adds a pending chunk named `CHUNK_<n>` (the first n from the chunk count
+  that no chunk has), which the link lines can then choose. Applying writes it after the last CHUNK_END in
+  Unity's layout (a blank line, CHUNK, SPRITES, CHUNK_END) and raises CHUNKS' count. It has this chunk's
+  tile, palette and area, and links only to itself. Its name is appended to the string table.
+- **Link back.** Each link changed to another chunk asks LINK BACK or ONE WAY (the footer:
+  `Link back: <name>`). It doesn't ask when that chunk's opposite side already points back.
+- **Rebuilding.** MAPCHUNK.MOD edits only the document and returns run MAP_IMAGE, so MAPIMG.MOD builds
+  the image again. New chunks go after all others, so the undo log's chunk numbers stay valid.
+- **Not undone.** These edits aren't in MAPEDIT.MOD's undo. MapDoc.changed keeps the map dirty (MAPEDIT
+  sets `dirty = undos || changed`) until a save clears it.
+- **Host.** No change: MapModule runs MAP_CHUNK (16) from the string after MAPTOOL_PATH
+  (`MAPCHUNK_PATH`) and module id MODULE_MAPEDIT + 2.
+- **Not yet.** Renaming a chunk, its area, its comment. A new chunk is reached only by a link (doors to it
+  are still written by hand).
+- **Space.** MAPCHUNK.MOD 2,154 bytes free, MAPTOOL.MOD 127, MAPEDIT.MOD 199.
+- **Tests.** The harness's `chunk KEYS` step (u d l r a b s) drives the box. The tests cover tile and
+  palette, a link west with and without its link back, a new chunk north linked back, a cancelled box, and
+  a chunk edit still dirty after an object edit is undone. The device test opens the box from the panel,
+  adds CHUNK_2 north with its link back, and finds the link set when it opens the box again.
+
 ## Milestones
 
 1. **Format.** `map_format.inc` and the v1 to v2 converter. All five maps assemble to
