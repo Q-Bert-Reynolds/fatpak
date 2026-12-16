@@ -407,6 +407,11 @@ then new maps: opening an empty .gbmap writes the template (one chunk linked to 
   that can't be in a label made `_`). MAP_REVISION 0, so the first save writes 1. Grey palettes: BG
   `31,31,31, 21,21,21, 10,10,10`, sprite `31,31,31, 21,21,21, 0,0,0`. Empty TEXTS, DOORS, SCRIPTS, ITEMS,
   AREAS 0 and TILE_ANIMS. One chunk, `CHUNK CHUNK_0, 128, 0, 0` linked to itself.
+- **File names with spaces (not handled).** Beisbol's maps.py takes `MAP_<FILE NAME>` and `Map<file name>`
+  from the file name, so a map's file name must be its MAP_BEGIN name and a label. PascalCase names
+  (`VeteranPark.gbmap`) are the convention. For `New Room.gbmap` the template writes `MAP_BEGIN New_Room`
+  and the door box `MAP_NEW_ROOM`, but maps.py would write `MAP_NEW ROOM`, so Beisbol won't assemble.
+  The editor neither refuses nor warns about such a name for now.
 - **Tileset.** `img/maps/<name>.tiles` usually doesn't exist yet, so the map draws blank until it does. To
   use another tileset, change MAP_BEGIN's label in the text editor, then REVERT.
 - **Not saved till SAVE.** CLOSE asks as with any edit, and DISCARD leaves the file empty. REVERT on a map
