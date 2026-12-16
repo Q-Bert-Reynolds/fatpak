@@ -2885,9 +2885,10 @@ static void MapEdit(const char* image,const char* symbols,const char* data,bool 
         ;
     auto revision=[&](unsigned n){std::string s=map;size_t at=s.find("MAP_REVISION 1");return s.replace(at,14,"MAP_REVISION "+std::to_string(n));};
     Write(card+"/Test.gbmap",text(map));
+    Write(card+"/New.gbmap",{}); // (empty: a new map's template)
     auto shell=[&](const std::string& command){Check(!system(command.c_str()),command.c_str());};
     shell("mkfs.vfat -F 32 -s 1 -C '"+img+"' 131072 >/dev/null"); // (the list in directory order: copied in this one)
-    for(const char* name:{"GBCSYS","img","map_stamps.gbstamp","Test.gbmap"})shell("mcopy -s -i '"+img+"' '"+card+"/"+name+"' ::/");
+    for(const char* name:{"GBCSYS","img","map_stamps.gbstamp","Test.gbmap","New.gbmap"})shell("mcopy -s -i '"+img+"' '"+card+"/"+name+"' ::/");
     setenv("GEARBOY_SD_IMAGE",img.c_str(),1);
     {
         GearboyCore core;core.Init();core.SetPS2KeyboardEnabled(true);
@@ -3022,6 +3023,18 @@ static void MapEdit(const char* image,const char* symbols,const char* data,bool 
         for(unsigned waited=0;(byte("_module_busy") || byte("_render_box_top")!=255) && waited<300;++waited)Frames(core,1);
         Frames(core,90);
         Check(row(18)==" /","DISCARD EDITS: the browser");
+        // an empty map: the template (MAPCHUNK.MOD's), not saved till SAVE
+        for(unsigned i=0;i<8;++i)pad(Up_Key);
+        for(unsigned i=0;i<4;++i)pad(Down_Key); // (the fifth in directory order)
+        core.KeyPressed(A_Key);Frames(core,4);core.KeyReleased(A_Key);
+        took=viewing(6000);
+        if(!(took<6000 && row(18)==" *New.gbmap"))fprintf(stderr,"template: took %u [%s] [%s] box %s\n",took,row(18).c_str(),row(19).c_str(),boxText().c_str());
+        Check(took<6000 && row(18)==" *New.gbmap" && row(19).find(" chunk 0  10,9  Select")==0,"an empty map: the template, unsaved");
+        pad(Start_Key);pad(Up_Key);pad(A_Key); // CLOSE
+        Check(boxSays("KEEP EDITING",600)<600,"the template: CLOSE asks");
+        pad(Down_Key);pad(A_Key);
+        for(unsigned waited=0;(byte("_module_busy") || byte("_render_box_top")!=255) && waited<300;++waited)Frames(core,1);
+        Frames(core,90);
     }
     unsetenv("GEARBOY_SD_IMAGE");
     mkdir(out.c_str(),0700);shell("mcopy -s -n -i '"+img+"' ::/ '"+out+"/'");
@@ -3029,6 +3042,7 @@ static void MapEdit(const char* image,const char* symbols,const char* data,bool 
     Check(read("Test.gbmap")==revision(3) && read("Test.gbmap.bak")==revision(2),"Test.gbmap: two saves, MAP_REVISION 3, the first's its .bak");
     std::string edited=revision(6);edited.insert(edited.find("  SPRITES\n"),"  TILE       NONE, 12, 1, 128, 0\n");
     Check(read("Test2.gbmap")==edited && read("Test2.gbmap.bak")==revision(5),"Test2.gbmap: SAVE AS (4), SAVE (5), the tile placed and saved (6)");
+    Check(read("New.gbmap").empty(),"New.gbmap: discarded, still empty");
     struct stat st;Check(stat((out+"/Test.gbmap.tmp").c_str(),&st) && stat((out+"/Test2.gbmap.tmp").c_str(),&st),"no .tmp left");
     printf("%s map editor passed\n",color?"CGB":"DMG");
 }

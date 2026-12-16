@@ -309,7 +309,7 @@ unsigned char ShowFileView(char* path, const FileEntry* entry, unsigned char mod
   unsigned int n;
   char* slash = path;
   if (mode == VIEW_TEXT || FileViewOpen(path)) return 0; // opening it as text reports the error
-  shown = view_size != 0; // an empty one opens as text
+  shown = view_size != 0 || kind == KIND_MAP; // an empty one opens as text, but a map (its template: MAPCHUNK.MOD's)
   if (!kind && !mode) {
     shown = 0;
     view_pos = 0;

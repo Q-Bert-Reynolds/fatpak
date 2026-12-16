@@ -399,6 +399,26 @@ def editing():
           f'undo status 2 state 3 box footer #{STRINGS["MAP_NOTHING"]}' in out, 'dirty after an edit, not once it\'s undone; SAVE clears undo')
 
 
+def template():
+  """an empty .gbmap opened: MAPCHUNK.MOD's template read as the map (dirty), written by the first SAVE"""
+  want = ('INCLUDE "src/map_format.inc"\n\n  MAP_BEGIN New_Room, _New_RoomTiles, _WorldSpritesTiles\n  MAP_REVISION 1\n\n' +
+          '  BG_PALETTE     31,31,31, 21,21,21, 10,10,10\n' * 8 + '  SPRITE_PALETTE 31,31,31, 21,21,21, 0,0,0\n' * 8 +
+          '\n  TEXTS\n\n  DOORS\n\n  CHUNKS 1\n\n  CHUNK CHUNK_0, 128, 0, 0, CHUNK_0, CHUNK_0, CHUNK_0, CHUNK_0\n'
+          '  SPRITES\n  CHUNK_END\n\n  SCRIPTS\n\n  ITEMS\n\n  AREAS 0\n\n  TILE_ANIMS\n\n  MAP_END\n')
+  with tempfile.TemporaryDirectory() as tmp:
+    root = card(tmp, {'New Room.gbmap': '', 'map_stamps.gbstamp': STAMPS})
+    out = host(root, 'New Room.gbmap', 'load', 'save', env={'MAPDOC_CONTEXT': '1'})
+    ctx = [l for l in out.splitlines() if l.startswith('  pick')]
+    check(out.startswith('load status 2 state 4') and ' dirty 1 ' in ctx[0] and ' dirty 0 ' in ctx[1], 'an empty map: the template, dirty till saved' + ('' if ' dirty 1 ' in ctx[0] else out))
+    saved = (root / 'maps' / 'New Room.gbmap').read_text()
+    check(saved == want, 'the template saved' + ('' if saved == want else f'\n{saved}'))
+    out = host(root, 'New Room.gbmap', 'load', 'chunk', 'ddddddauuuulaa', 'save')
+    saved = (root / 'maps' / 'New Room.gbmap').read_text()
+    check('  CHUNK CHUNK_0, 128, 0, 0, CHUNK_1, CHUNK_0, CHUNK_0, CHUNK_0\n' in saved and
+          '  CHUNK CHUNK_1, 128, 0, 0, CHUNK_1, CHUNK_1, CHUNK_0, CHUNK_1\n' in saved and '  CHUNKS 2\n' in saved,
+          'the new map: a room added north of its chunk, linked back' + ('' if 'CHUNK_1, CHUNK_1, CHUNK_0' in saved else f'\n{saved}{out}'))
+
+
 def main():
   build()
   round_trip('Test.gbmap', FIXTURE)
@@ -419,6 +439,7 @@ def main():
   malformed()
   saving()
   editing()
+  template()
   print(f'test_map_doc: {"FAILED " + str(failed) if failed else "passed"}')
   return 1 if failed else 0
 

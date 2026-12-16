@@ -15,8 +15,9 @@ extern unsigned char ended; // it ended in LF
 extern unsigned int crs;    // lines that ended CR LF
 extern unsigned int number; // the line's (from 1), 0 when not reading
 
-// a file from the map's folder (or above it) into MAP_CHK, from its start (up to MAP_READ_TABLES); 0 if it was read
-unsigned char MapLoad(const char* name);
+// a file from the map's folder (or above it) into MAP_CHK, from its start (up to MAP_READ_TABLES); 0 if it was read.
+// No name: the size bytes already there (MAPCHUNK.MOD's template)
+unsigned char MapLoad(const char* name, unsigned int size);
 // the next line into line (len, ended); 0 at the end. A line over 255 characters fails
 unsigned char MapReadLine(void);
 // n characters from s as a string, its ref: the one there is if it's there (MAP_HASH cleared first: MapHashClear)

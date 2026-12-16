@@ -10,6 +10,11 @@
 // name in the strings, CHUNKS' count) and returns MAP_RUN with run MAP_IMAGE: MAPIMG.MOD builds the image again
 // for MAPVIEW.MOD. These edits aren't undone (MAPEDIT.MOD's undo is objects'): MapDoc.changed keeps the map
 // dirty till it's saved. Let go, it returns run 0 (MAPVIEW.MOD, the box gone: kept 0).
+//
+// MAPLOAD.MOD runs it too (state MAP_NEW) for an empty .gbmap: it writes a new map's template into MAPLOAD.MOD's
+// buffer (MAP_CHK) for it to read (MAP_TEMPLATE) as if it were the file: MAP_BEGIN with the file's name (its
+// tileset _<Name>Tiles, img/maps/<name>.tiles: blank till there's one), grey palettes, one chunk (CHUNK_0)
+// linked to itself, the empty tables. The first SAVE writes it.
 #include "../build/modules/sdk.h"
 #include "lib/mapobj.h"
 #include "lib/text.h"
@@ -223,10 +228,46 @@ static void NewName(void) {
   } while (k < doc.chunks);
 }
 
+// --- A new map ------------------------------------------------------------------------------------------------
+
+static unsigned int put_at;
+static void Put(const char* s) {
+  while (*s) {
+    Window(MAP_CHK + (put_at >> 9));
+    WINDOW[put_at & 511] = *s++;
+    ++put_at;
+  }
+}
+static void Template(void) {
+  char name[24], ch;
+  unsigned char i;
+  for (i = 0; i < sizeof(name) - 1 && (ch = m->name[i]) != 0 && ch != '.'; ++i) // the file's name, a label's
+    name[i] = (unsigned char)((ch | 0x20) - 'a') < 26 || (unsigned char)(ch - '0') < 10 ? ch : '_';
+  name[i] = 0;
+  put_at = 0;
+  Put("INCLUDE \"src/map_format.inc\"\n\n  MAP_BEGIN ");
+  Put(name);
+  Put(", _");
+  Put(name);
+  Put("Tiles, _WorldSpritesTiles\n  MAP_REVISION 0\n\n");
+  for (i = 0; i < 16; ++i)
+    Put(i < 8 ? "  BG_PALETTE     31,31,31, 21,21,21, 10,10,10\n" : "  SPRITE_PALETTE 31,31,31, 21,21,21, 0,0,0\n");
+  Put("\n  TEXTS\n\n  DOORS\n\n  CHUNKS 1\n\n  CHUNK CHUNK_0, 128, 0, 0, CHUNK_0, CHUNK_0, CHUNK_0, CHUNK_0\n"
+      "  SPRITES\n  CHUNK_END\n\n  SCRIPTS\n\n  ITEMS\n\n  AREAS 0\n\n  TILE_ANIMS\n\n  MAP_END\n");
+  m->result = (unsigned char)put_at;
+  m->status = put_at >> 8;
+  m->state = MAP_TEMPLATE;
+  m->run = MAP_LOAD;
+}
+
 unsigned char ModuleMain(MapContext* context) {
   unsigned char i, *d, key, sel = R_TILE, k, n, total;
   unsigned int a;
   m = context;
+  if (m->state == MAP_NEW) {
+    Template();
+    return MAP_RUN;
+  }
   m->run = 0;
   m->state = MAP_RESUME;
   m->kept = 0;

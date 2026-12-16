@@ -49,6 +49,19 @@ static unsigned char Load(const char* name, unsigned int block, unsigned char bl
 
 // --- Opening ---------------------------------------------------------------------------------------------
 
+// MAPCHUNK.MOD's template's length (MAP_TEMPLATE)
+static unsigned int TemplateSize(void) { return m->result | (unsigned int)m->status << 8; }
+// the map's text at pos into line, its bytes: the file's, or the template's (in MAP_CHK, MapLoad's)
+static unsigned char Read(unsigned int pos) {
+  unsigned char i;
+  if (m->state != MAP_TEMPLATE) return ModRead(pos, line, MODULE_SOURCE_CHUNK);
+  for (i = 0; i < MODULE_SOURCE_CHUNK && pos < TemplateSize(); ++i, ++pos) {
+    Window(MAP_CHK + (pos >> 9));
+    line[i] = WINDOW[pos & 511];
+  }
+  return i;
+}
+
 static unsigned char Same(const char* a, const char* b) { // a starts with b
   while (*b) if (*a++ != *b++) return 0;
   return 1;
@@ -61,7 +74,7 @@ static void TilesPath(void) {
   unsigned char n = 0, got, i;
   unsigned int pos = 0;
   tiles[0] = m->v2 = 0;
-  while (pos < 4096 && (got = ModRead(pos, line, MODULE_SOURCE_CHUNK))) {
+  while (pos < 4096 && (got = Read(pos))) {
     for (i = 0; i < got; ++i) {
       c = line[i];
       if (IsName(c)) { // a name's
@@ -87,7 +100,9 @@ static void TilesPath(void) {
     }
     pos += got;
   }
-  if (!pos) Fail(S_MAP_UNREADABLE); // (REVERT's when it's gone)
+  if (pos) return;
+  if (m->state != MAP_NEW) Fail(S_MAP_UNREADABLE); // (REVERT's when it's gone)
+  m->run = MAP_CHUNK; // an empty file: a new map's template (MAPCHUNK.MOD's), then this again (MAP_TEMPLATE)
 }
 
 // the map's directory entry (time, date and size) into key, from the host's file (the map until a
@@ -319,7 +334,7 @@ static void Parse(void) {
 static void ReadMap(void) {
   unsigned char i;
   for (i = 0; i < 8; ++i) doc.entry[i] = key[KEY_ENTRY + i];
-  if (MapLoad(m->name)) Fail(S_MAP_UNREADABLE);
+  if (MapLoad(m->state == MAP_TEMPLATE ? 0 : m->name, TemplateSize())) Fail(S_MAP_UNREADABLE);
   doc.magic[0] = 'M';
   doc.magic[1] = '2';
   doc.revision = chunk_line = NO_STRING;
@@ -373,6 +388,7 @@ unsigned char ModuleMain(MapContext* context) {
     m->coll = 1; // (SOLID)
   }
   if (m->state != MAP_BUILT) TilesPath(); // (REVERT's too: statics don't last between runs)
+  if (m->run) return MAP_RUN;
   m->anchor[0] = m->pick = MAP_NONE; // (REVERT: edits let go)
   m->request = m->dirty = m->leave = 0;
   if (m->state != MAP_BUILT) Entry();
@@ -391,6 +407,7 @@ unsigned char ModuleMain(MapContext* context) {
   }
   for (i = 0, d = (unsigned char*)&doc; i < sizeof(MapDoc); ++i) d[i] = 0;
   ReadMap();
+  if (m->state == MAP_TEMPLATE) doc.changed = m->dirty = 1; // (not the file's till it's saved)
   Window(MAP_DOC);
   for (i = 0, d = (unsigned char*)&doc; i < sizeof(MapDoc); ++i) WINDOW[i] = d[i];
   Tiles(); // (MapLoad's file read into MAP_CHK: past the tiles)

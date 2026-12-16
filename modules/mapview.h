@@ -31,6 +31,8 @@
 #define MAP_LARGE 2 // it didn't: a large file is open (the assembler works in its add buffer)
 #define MAP_RESUME 3 // after Start's menu (VIEW_MENU, modules/view.h): the view where it was
 #define MAP_PARSED 4 // MAPIMG.MOD built the v2 map's image: view it, where view says
+#define MAP_TEMPLATE 5 // MAPCHUNK.MOD wrote a new map's template into MAPLOAD.MOD's buffer (an empty file's), result
+                       // and status its length: MAPLOAD.MOD reads that instead
 // the map's FILE menu (src/browser/viewer.h's ACTION_* of the same numbers, which the host passes on as states)
 #define MAP_REBUILD 7  // REBUILD: build it again (a v2 map: its image again, the stamps read again)
 #define MAP_SAVE 14    // SAVE (a v2 map)

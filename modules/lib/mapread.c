@@ -24,11 +24,12 @@ void Fail(unsigned int id) { // (ModMenu's lines, BOX_STRIDE apart: ModBox keeps
   ModAbort(0);
 }
 
-unsigned char MapLoad(const char* name) {
+unsigned char MapLoad(const char* name, unsigned int size) {
   ModuleLoad load;
   load.block = SRC;
   load.blocks = SRC_BLOCKS;
-  if (ModLoad(name, &load)) return 1;
+  load.size = size;
+  if (name && ModLoad(name, &load)) return 1;
   read_eblock = (unsigned int)(load.size >> 9);
   read_eoff = (unsigned int)load.size & 511;
   read_block = read_off = 0;

@@ -368,7 +368,7 @@ static void Stamps(void) {
   unsigned int ref;
   char* p;
   doc.stamps = 0;
-  if (MapLoad("map_stamps.gbstamp")) return;
+  if (MapLoad("map_stamps.gbstamp", 0)) return;
   counting = 0;
   while (MapReadLine()) {
     for (p = line; *p == ' ' || *p == '\t'; ++p);

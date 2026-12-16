@@ -396,6 +396,30 @@ then new maps: opening an empty .gbmap writes the template (one chunk linked to 
   a chunk edit still dirty after an object edit is undone. The device test opens the box from the panel,
   adds CHUNK_2 north with its link back, and finds the link set when it opens the box again.
 
+**2026-12-15: milestone 7, new maps.**
+
+- **Opening an empty .gbmap.** The host now opens an empty .gbmap in MAPVIEW.MOD; any other empty file
+  still opens as text (`ShowFileView`, page 12, which still fit). MAPLOAD.MOD's TilesPath finds no text and,
+  at an open (MAP_NEW, not REVERT), runs MAPCHUNK.MOD. That module writes the template into MAPLOAD's buffer
+  (MAP_CHK) and returns MAP_TEMPLATE (state 5) with its length in result and status. MAPLOAD then reads the
+  template as if it were the file (TilesPath and `MapLoad(0, size)`) and marks the map unsaved
+  (MapDoc.changed).
+- **The template.** `MAP_BEGIN <Name>, _<Name>Tiles, _WorldSpritesTiles` (the file's name, with characters
+  that can't be in a label made `_`). MAP_REVISION 0, so the first save writes 1. Grey palettes: BG
+  `31,31,31, 21,21,21, 10,10,10`, sprite `31,31,31, 21,21,21, 0,0,0`. Empty TEXTS, DOORS, SCRIPTS, ITEMS,
+  AREAS 0 and TILE_ANIMS. One chunk, `CHUNK CHUNK_0, 128, 0, 0` linked to itself.
+- **Tileset.** `img/maps/<name>.tiles` usually doesn't exist yet, so the map draws blank until it does. To
+  use another tileset, change MAP_BEGIN's label in the text editor, then REVERT.
+- **Not saved till SAVE.** CLOSE asks as with any edit, and DISCARD leaves the file empty. REVERT on a map
+  never saved says it's unreadable, as for a deleted map: an empty file and a missing one can't be told apart
+  there.
+- **Space.** MAPCHUNK.MOD 1,316 bytes free, MAPLOAD.MOD 158, MAPIMG.MOD 277 (MapLoad's size argument).
+- **Tests.** `template()`: an empty `New Room.gbmap` opened is the template and unsaved; SAVE writes it
+  (MAP_BEGIN New_Room); then a chunk added north and linked back. The device test opens an empty New.gbmap
+  from the browser, finds the template unsaved, discards it, and the file is still empty.
+- **Still to do for milestone 7.** Doors to a new room (a DOOR record made on the device), then the end
+  check: a new connected room made on the device and walked into in Beisbol.
+
 ## Milestones
 
 1. **Format.** `map_format.inc` and the v1 to v2 converter. All five maps assemble to
