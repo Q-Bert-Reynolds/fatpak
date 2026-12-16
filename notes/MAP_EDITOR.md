@@ -388,8 +388,7 @@ then new maps: opening an empty .gbmap writes the template (one chunk linked to 
   sets `dirty = undos || changed`) until a save clears it.
 - **Host.** No change: MapModule runs MAP_CHUNK (16) from the string after MAPTOOL_PATH
   (`MAPCHUNK_PATH`) and module id MODULE_MAPEDIT + 2.
-- **Not yet.** Renaming a chunk, its area, its comment. A new chunk is reached only by a link (doors to it
-  are still written by hand).
+- **Not yet.** Renaming a chunk, its area, its comment. (Doors to it: the door box, below.)
 - **Space.** MAPCHUNK.MOD 2,154 bytes free, MAPTOOL.MOD 127, MAPEDIT.MOD 199.
 - **Tests.** The harness's `chunk KEYS` step (u d l r a b s) drives the box. The tests cover tile and
   palette, a link west with and without its link back, a new chunk north linked back, a cancelled box, and
@@ -417,8 +416,40 @@ then new maps: opening an empty .gbmap writes the template (one chunk linked to 
 - **Tests.** `template()`: an empty `New Room.gbmap` opened is the template and unsaved; SAVE writes it
   (MAP_BEGIN New_Room); then a chunk added north and linked back. The device test opens an empty New.gbmap
   from the browser, finds the template unsaved, discards it, and the file is still empty.
-- **Still to do for milestone 7.** Doors to a new room (a DOOR record made on the device), then the end
-  check: a new connected room made on the device and walked into in Beisbol.
+
+**2026-12-16: milestone 7, the door box (MAPDOOR.MOD, id 38) and going to a chunk.**
+
+- **Opening it.** The chunk box's new last line, Doors, opens the door box. Its lines are Door, Map, Chunk,
+  X, Y and Facing. Door goes round the map's DOOR lines and New door. A door is shown by its number and
+  comment. It starts at the collision tool's door if a DOOR collision is set, else at New door. A sets the
+  door and makes it the collision tool's door (`coll` DOOR, `extra` its number), so painting a DOOR cell
+  leads there. B or Start lets it go.
+- **Map.** The first map is this one. Its constant comes from MAP_BEGIN's name, because SAVE AS doesn't
+  change that name. The others are the other `.gbmap` files in its folder, each `MAP_<NAME>` from the file
+  name, as the template and Beisbol's maps have it. The open file is left out, and so is a file named like
+  this map's MAP_BEGIN (the copy SAVE AS leaves, with the same constant).
+- **Chunk.** For this map, the chunks come from the document, so new chunks are included. For another map,
+  they come from the CHUNK lines in its file, which is read whole into MAP_CHK. Names go in MAP_CHK too,
+  64 bytes each, at most 128. The field is written `MAP_<MAP>_CHUNK_<NAME>`. A door whose fields aren't
+  constants like these shows them as written, and Map and Chunk can then set them.
+- **New door.** A new door starts at this map's first chunk, at 16,16, facing down. It is added after the
+  last DOOR line (or after DOORS if there are none), with the chunk's name as its comment (Unity's object
+  name). Like the chunk box's edits it isn't undone (MapDoc.changed), and the image is built again.
+- **Going to a chunk.** A on the chunk box's name line goes to the chosen chunk. Left/Right on that line
+  choose which chunk the box edits. The view moves to that chunk alone, with the cursor at its middle, so
+  a chunk that is reached only through a door can be edited.
+- **The harness's window.** tests/map_doc_host.c now has one 512-byte window, as the device has, and copies
+  it in and out on each Window. A pointer into WINDOW kept across another Window now fails on the PC too.
+  MAPDOOR did that: it passed a name in NAMES to AddString, which moved the window, so the comment got
+  string-table bytes. PutText writes no NUL, so the end must be written after it. Two missing ones made
+  chunk names unmatchable after leftovers in `sym`.
+- **Space.** MAPDOOR.MOD 1,420 bytes free, MAPCHUNK.MOD 1,075.
+- **Tests.** The harness's `door KEYS` step covers several cases: door 0's chunk and x changed; a new door
+  to Other.gbmap's ROOM facing left, then opened again with its map and chunk shown by name; a box let go;
+  and a door to the template's new chunk. The device test makes a new door to CHUNK_2 from the chunk box and
+  finds it as the panel's door when the box opens again. Then it goes to CHUNK_2 from the name line.
+- **Still to do for milestone 7.** The end check: a new connected room made on the device and walked into
+  in Beisbol.
 
 ## Milestones
 

@@ -4,7 +4,9 @@
 // east, south and west (any chunk's name, itself where it isn't linked), and New chunk. Left and Right change
 // the line's value, A sets them all (A on New chunk adds one first: linked to itself, this one's tile, palette
 // and area, named CHUNK_<n>, which the links can then name), B or Start lets them go. Each link set to another
-// chunk offers to link that one back (its opposite side to this chunk), or not: one way.
+// chunk offers to link that one back (its opposite side to this chunk), or not: one way. The name's line goes
+// round the map's chunks (Left, Right) and A on it moves the view there (a chunk only a door leads to is reached
+// this way); A on Doors opens MAPDOOR.MOD's box (run MAP_DOOR). Both let this box's edits go.
 //
 // It changes the document's lines (the CHUNK line, a new chunk's four lines after the last CHUNK_END and its
 // name in the strings, CHUNKS' count) and returns MAP_RUN with run MAP_IMAGE: MAPIMG.MOD builds the image again
@@ -20,11 +22,12 @@
 #include "lib/text.h"
 #include "mapview.h"
 
-#define ROWS 8      // the box's lines: the name, tile, palette, the four links, New chunk
+#define ROWS 9      // the box's lines: the name, tile, palette, the four links, New chunk, Doors
 #define R_TILE 1
 #define R_PAL 2
 #define R_LINK 3    // north, east, south, west (the CHUNK line's fields 4-7, the image's SIDE_* - 3)
 #define R_NEW 7
+#define R_DOORS 8   // MAPDOOR.MOD's box
 #define F_LINK 4
 #define MAX_CHUNKS 128 // (MAPIMG.MOD's)
 #define WIDTH (BOX_STRIDE - 1)
@@ -32,7 +35,7 @@
 static MapContext* m;
 static MapDoc doc;
 static unsigned int chunk_at[MAX_CHUNKS]; // each chunk's CHUNK line
-static unsigned char c;                   // the chunk in the box
+static unsigned char c, count;            // the chunk in the box; the map's chunks
 static unsigned char rec[MAP_LINE_SIZE];  // its CHUNK line's record, as it'll be
 static unsigned char line_buf[MAP_LINE_SIZE];
 static unsigned char link[4], was[4];     // its links as chunk numbers (MAP_NONE: not a chunk's name)
@@ -100,6 +103,7 @@ static void Draw(unsigned char sel) {
     lim = end + WIDTH;
     *end++ = ' ';
     if (!r) end = PutChunk(end, c, 0, lim);
+    else if (r == R_DOORS) end = ModString(end, S_MAP_CHUNK_DOORS);
     else if (r == R_NEW) {
       end = ModString(end, S_MAP_CHUNK_NEW);
       if (added) end = PutLimited(PutText(end, ": "), new_name, lim);
@@ -260,6 +264,20 @@ static void Template(void) {
   m->run = MAP_LOAD;
 }
 
+// chunk c's values into the box
+static void Values(void) {
+  unsigned char i, k;
+  unsigned int a;
+  LineGet(chunk_at[c], rec);
+  tile = (unsigned char)Field(rec, R_TILE);
+  pal = (unsigned char)Field(rec, R_PAL);
+  for (i = 0; i < 4; ++i) {
+    a = Field(rec, F_LINK + i);
+    for (k = 0; k < count && !(IsString(rec, F_LINK + i) && Name(k) == a); ++k);
+    link[i] = was[i] = k < count ? k : MAP_NONE;
+  }
+}
+
 unsigned char ModuleMain(MapContext* context) {
   unsigned char i, *d, key, sel = R_TILE, k, n, total;
   unsigned int a;
@@ -280,14 +298,8 @@ unsigned char ModuleMain(MapContext* context) {
   if (m->cursor[1] >= 32) c = ObjNeighbour(c, SIDE_SOUTH);
   if (m->cursor[0] >= 32) c = ObjNeighbour(c, SIDE_EAST);
   if (c >= n) return MAP_RUN;
-  LineGet(chunk_at[c], rec);
-  tile = (unsigned char)Field(rec, R_TILE);
-  pal = (unsigned char)Field(rec, R_PAL);
-  for (i = 0; i < 4; ++i) {
-    a = Field(rec, F_LINK + i);
-    for (k = 0; k < n && !(IsString(rec, F_LINK + i) && Name(k) == a); ++k);
-    link[i] = was[i] = k < n ? k : MAP_NONE;
-  }
+  count = n;
+  Values();
   NewName();
   added = 0;
   ModBackground(0, 0); // (the text back for the box)
@@ -296,11 +308,15 @@ unsigned char ModuleMain(MapContext* context) {
     Draw(sel);
     key = Key();
     total = doc.chunks + added;
-    if (key == KEY_UP) sel = sel > R_TILE ? sel - 1 : R_NEW;
-    else if (key == KEY_DOWN) sel = sel < R_NEW ? sel + 1 : R_TILE;
+    if (key == KEY_UP) sel = sel ? sel - 1 : R_DOORS;
+    else if (key == KEY_DOWN) sel = sel < R_DOORS ? sel + 1 : 0;
     else if (key == KEY_LEFT || key == KEY_RIGHT) {
       i = key == KEY_LEFT;
-      if (sel == R_TILE) tile = i ? tile - 1 : tile + 1;
+      if (!sel) { // another chunk (its edits let go)
+        c = i ? (c ? c - 1 : count - 1) : (c + 1 >= count ? 0 : c + 1);
+        Values();
+      }
+      else if (sel == R_TILE) tile = i ? tile - 1 : tile + 1;
       else if (sel == R_PAL) pal = (pal + (i ? 7 : 1)) & 7;
       else if (sel >= R_LINK && sel < R_NEW) {
         k = link[sel - R_LINK];
@@ -310,6 +326,18 @@ unsigned char ModuleMain(MapContext* context) {
       }
     }
     else if (key == KEY_ENTER) {
+      if (!sel) { // the view to that chunk, the cursor mid view (its edits let go)
+        for (i = 0; i < 7; ++i) m->view[i] = 0;
+        m->view[0] = c;
+        m->cursor[0] = TB_COLS / 2;
+        m->cursor[1] = TB_ROWS / 2;
+        m->pick = m->anchor[0] = MAP_NONE;
+        break;
+      }
+      if (sel == R_DOORS) {
+        m->run = MAP_DOOR;
+        break;
+      }
       if (sel == R_NEW && !added) {
         if (doc.chunks < MAX_CHUNKS && doc.lines + 4 <= MAP_LINES_MAX) added = 1;
         else ModText(MOD_STATUS, 1, Str(S_MAP_TOO_MANY));

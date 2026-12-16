@@ -39,7 +39,7 @@ def run(cmd, **kw):
 def build():
   BUILD.mkdir(parents=True, exist_ok=True)
   objs = []
-  for name, entry in (('mapload.c', 'MapLoadMain'), ('mapimg.c', 'MapImgMain'), ('mapsave.c', 'MapSaveMain'), ('mapedit.c', 'MapEditMain'), ('mapchunk.c', 'MapChunkMain'),
+  for name, entry in (('mapload.c', 'MapLoadMain'), ('mapimg.c', 'MapImgMain'), ('mapsave.c', 'MapSaveMain'), ('mapedit.c', 'MapEditMain'), ('mapchunk.c', 'MapChunkMain'), ('mapdoor.c', 'MapDoorMain'),
                       ('lib/mapdoc.c', None), ('lib/mapread.c', None), ('lib/mapnames.c', None), ('lib/mapobj.c', None), ('lib/mapsym.c', None), ('lib/text.c', None)):
     objs.append(str(BUILD / (Path(name).stem + '.o')))
     run(['gcc', '-O1', '-Wall', '-Werror', '-DHOST_TEST', '-Dint=short'] + ([f'-DModuleMain={entry}'] if entry else []) +
@@ -301,9 +301,10 @@ def editing():
   def after(line, new):
     i = lines.index(line)
     return '\n'.join(lines[:i + 1] + [new] + lines[i + 1:])
+  other = '  MAP_BEGIN Other, _OtherTiles, _WorldSpritesTiles\n  CHUNK HALL, 0, 0, 0, HALL, HALL, HALL, HALL\n  CHUNK ROOM, 0, 0, 0, ROOM, ROOM, ROOM, ROOM ;Room\n'
   def edit(*steps, want=None, what='', text=FIXTURE):
     with tempfile.TemporaryDirectory() as tmp:
-      root = card(tmp, {name: text, 'map_stamps.gbstamp': STAMPS})
+      root = card(tmp, {name: text, 'map_stamps.gbstamp': STAMPS, 'Other.gbmap': other})
       out = host(root, name, 'load', *steps, 'dump', str(root / 'a.img'), 'rebuild', 'dump', str(root / 'b.img'), 'save',
                  env={'MAPDOC_CONTEXT': '1'})
       saved = (root / 'maps' / name).read_text()
@@ -373,6 +374,16 @@ def editing():
   out = edit('chunk', 'rdra', 'cursor', '12', '3', 'tool', '1', 'apply', 'undo',
              want=FIXTURE.replace(chunk_a, '  CHUNK A, 1, 1, 0, A, B, A, A ;First\n'), what='a chunk edit, then an edit undone')
   check(' dirty 1 ' in out.split('undo status')[1], 'a chunk edit isn\'t undone: still dirty')
+  # the door box (MAPDOOR.MOD): door 0 (the panel's) changed; a new one to another map's chunk; let go
+  door = '  DOOR MAP_TEST, MAP_TEST_CHUNK_B, 2, 3, 128 ;Way out\n'
+  edit('coll', '3', 'extra', '0', 'door', 'ddldra', want=FIXTURE.replace(door, '  DOOR MAP_TEST, MAP_TEST_CHUNK_A, 3, 3, 128 ;Way out\n'),
+       what='a door\'s chunk and x')
+  out = edit('door', 'drdrdddra', 'door', '', want=FIXTURE.replace(door, door + '  DOOR MAP_OTHER, MAP_OTHER_CHUNK_ROOM, 16, 16, 0 ;ROOM\n'),
+             what='a new door to another map\'s chunk, facing left')
+  shown = out.split('door status')[2].split('\n')[:3]
+  check(shown[0].endswith(' 1 ROOM') and shown[1].endswith(' Other') and shown[2].endswith(' ROOM'),
+        f'the new door opened again (the panel\'s): named, its map and chunk by name {shown}')
+  edit('door', 'drdrb', want=FIXTURE, what='the door box let go')
   # undo and redo
   edit('cursor', '12', '3', 'tool', '1', 'tile', '130', 'apply', 'pick', '2', '0', 'delete', 'undo', 'undo', want=FIXTURE,
        what='two edits undone')
@@ -417,6 +428,10 @@ def template():
     check('  CHUNK CHUNK_0, 128, 0, 0, CHUNK_1, CHUNK_0, CHUNK_0, CHUNK_0\n' in saved and
           '  CHUNK CHUNK_1, 128, 0, 0, CHUNK_1, CHUNK_1, CHUNK_0, CHUNK_1\n' in saved and '  CHUNKS 2\n' in saved,
           'the new map: a room added north of its chunk, linked back' + ('' if 'CHUNK_1, CHUNK_1, CHUNK_0' in saved else f'\n{saved}{out}'))
+    out = host(root, 'New Room.gbmap', 'load', 'door', 'ddra', 'save')
+    saved = (root / 'maps' / 'New Room.gbmap').read_text()
+    ok = '  DOORS\n  DOOR MAP_NEW_ROOM, MAP_NEW_ROOM_CHUNK_CHUNK_1, 16, 16, 192 ;CHUNK_1\n\n  CHUNKS 2' in saved
+    check(ok, 'the new map\'s first door, to its new room' + ('' if ok else f'\n{saved}{out}'))
 
 
 def main():

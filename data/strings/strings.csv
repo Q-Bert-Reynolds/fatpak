@@ -335,6 +335,18 @@ MAP_CHUNK_NEW,item,"a chunk added (linked to itself), its name after it once A p
 MAP_CHUNK_BACK_Q,bar,"a link just set to another chunk: link that one back here too? (its name follows)",Link back: ,Enlazar: 
 MAP_CHUNK_BACK,item,"these 2 in order: the other chunk's opposite side linked here too, or not",LINK BACK,ENLAZAR AMBOS
 MAP_CHUNK_ONE_WAY,item,,ONE WAY,SOLO IDA
+MAP_CHUNK_DOORS,item,"the chunk box's last line: the map's doors' box (MAPDOOR.MOD)",Doors,Puertas
+MAP_DOOR_DOOR,item,"MAPDOOR.MOD's box (a DOOR record: where its collision leads): these 6 in order",Door,Puerta
+MAP_DOOR_MAP,item,,Map,Mapa
+MAP_DOOR_CHUNK,item,,Chunk,Bloque
+MAP_DOOR_X,item,,X,X
+MAP_DOOR_Y,item,,Y,Y
+MAP_DOOR_FACING,item,,Facing,Mira
+MAP_DOOR_NEW,item,the door line's last choice: a door added,New door,Nueva puerta
+MAP_DOOR_LEFT,item,"the player facing on arrival: these 4 in order (MAP_AVATAR_LEFT, RIGHT, UP, DOWN)",left,izquierda
+MAP_DOOR_RIGHT,item,,right,derecha
+MAP_DOOR_UP,item,,up,arriba
+MAP_DOOR_DOWN,item,,down,abajo
 CC_PASS,box,"compile progress: CC's pass, 1 to 3, above the file and line",Compiling {}/3,Compilando {}/3
 MODULE_CRASHED,bar,"a module crashed before the last restart (operation:block, FE: an RST $38); /GBCSYS/CRASH.LOG has the details",CRASH LOGGED {}:{},FALLO ANOTADO {}:{}
 HIDDEN_HIDE,item,"HIDDEN FILES: these 2 in order",HIDE,OCULTAR
@@ -409,6 +421,7 @@ TERMINAL_PATH,row,TERMINAL.MOD path,/GBCSYS/MODULES/TERMINAL.MOD,/GBCSYS/MODULES
 MAPEDIT_PATH,row,"MAPEDIT.MOD's path (src/browser/viewer.c: MapModule, MAPTOOL_PATH next), the same in every language",/GBCSYS/MODULES/MAPEDIT.MOD,/GBCSYS/MODULES/MAPEDIT.MOD
 MAPTOOL_PATH,row,MAPTOOL.MOD's path,/GBCSYS/MODULES/MAPTOOL.MOD,/GBCSYS/MODULES/MAPTOOL.MOD
 MAPCHUNK_PATH,row,MAPCHUNK.MOD's path,/GBCSYS/MODULES/MAPCHUNK.MOD,/GBCSYS/MODULES/MAPCHUNK.MOD
+MAPDOOR_PATH,row,MAPDOOR.MOD's path,/GBCSYS/MODULES/MAPDOOR.MOD,/GBCSYS/MODULES/MAPDOOR.MOD
 TERMINAL_FOOTER,bar,Terminal pad shortcuts,<SELECT>Keyboard <START>Menu,<SELECT>Teclado <START>Menú
 TERMINAL_KEYS_FOOTER,bar,Terminal keyboard shortcuts,↵Run ≡Menu,↵Ejecutar ≡Menú
 TERMINAL_HELP_COMMANDS,row,Terminal help 12 consecutive lines,help pwd cd ls [-al] stat echo,help pwd cd ls [-al] stat echo

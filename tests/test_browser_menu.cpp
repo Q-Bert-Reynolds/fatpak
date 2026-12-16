@@ -3016,7 +3016,22 @@ static void MapEdit(const char* image,const char* symbols,const char* data,bool 
         Check(boxSays("LINK BACK",600)<600 && boxText().find("LINK BACK|ONE WAY|")==0,"link back offered");
         pad(A_Key);viewing(3000);
         Check(chunkBox() && boxText().find("| N CHUNK_2|")!=std::string::npos,"the box again: the link set");
+        // its Doors line (MAPDOOR.MOD): a new door to CHUNK_2, the collision tool's door then
+        pad(Up_Key);pad(Up_Key);pad(A_Key);
+        Check(boxSays("Facing",600)<600 && boxText().find(" New door| Map Test| Chunk A| X 16| Y 16| Facing down|")==0,"Doors: a new door's box");
+        pad(Down_Key);pad(Down_Key);pad(Right_Key);pad(Right_Key);
+        Check(boxText().find("| Chunk CHUNK_2|")!=std::string::npos,"the door's chunk: CHUNK_2");
+        pad(A_Key);viewing(3000);
+        Check(chunkBox(),"the chunk box again");
+        pad(Up_Key);pad(Up_Key);pad(A_Key);
+        Check(boxSays("Facing",600)<600 && boxText().find(" Door 0 CHUNK_2| Map Test| Chunk CHUNK_2|")==0,"the door set, the panel's door");
         pad(B_Key);viewing(3000);
+        // the name's line: to CHUNK_2 (only a link or a door leads there)
+        Check(chunkBox(),"the chunk box: to go to another chunk");
+        pad(Up_Key);pad(Right_Key);pad(Right_Key);
+        Check(boxText().find(" CHUNK_2|")==0,"the name's line: CHUNK_2");
+        pad(A_Key);viewing(3000);
+        Check(row(19).find(" chunk 2  10,9")==0,"A on it: the view at CHUNK_2");
         pad(Start_Key);pad(Up_Key);pad(A_Key); // CLOSE
         Check(boxSays("KEEP EDITING",600)<600 && boxText().find("SAVE|DISCARD EDITS|KEEP EDITING|")==0,"CLOSE with edits: SAVE, DISCARD EDITS, KEEP EDITING"); // (its last line: drawn)
         pad(Down_Key);pad(A_Key);

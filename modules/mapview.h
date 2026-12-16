@@ -25,6 +25,7 @@
 #define MAP_EDIT 14  // MAPEDIT.MOD: the edits and undo (request says which); from here, MapModule's strings
 #define MAP_TOOL 15  // MAPTOOL.MOD: the tool panel, and the question when leaving with edits
 #define MAP_CHUNK 16 // MAPCHUNK.MOD: the cursor's chunk's box (tile, palette, links, a new chunk)
+#define MAP_DOOR 17  // MAPDOOR.MOD: the doors' box (from MAPCHUNK.MOD's)
 
 #define MAP_NEW   0 // state: the first run
 #define MAP_BUILT 1 // the host built it: result and status say how that went

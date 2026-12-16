@@ -195,7 +195,7 @@ static void CacheFolders(void) {
 // FILEINFO and viewers use this scratch row only while drawing/loading (their paths): off the browser's deep stack
 extern char file_info_line[FS_NAME_SIZE];
 
-// a map's module: run's (MAP_LOAD, MAP_SAVER, MAP_IMAGE; MAP_EDIT, MAP_TOOL, MAP_CHUNK by their strings: page 7 is
+// a map's module: run's (MAP_LOAD, MAP_SAVER, MAP_IMAGE; MAP_EDIT, MAP_TOOL, MAP_CHUNK, MAP_DOOR by their strings: page 7 is
 // full), MAPVIEW.MOD if 0 (page 15, as ViewModules: ROM0 is full)
 static unsigned char MapModule(unsigned char run) __naked {
   run;
@@ -203,7 +203,7 @@ static unsigned char MapModule(unsigned char run) __naked {
 	cp	a, MAP_EDIT
 	jr	c, .kind
 	push	af
-	add	a, LOW(S_MAPEDIT_PATH - MAP_EDIT) ;// (its string, S_MAPTOOL_PATH and S_MAPCHUNK_PATH next)
+	add	a, LOW(S_MAPEDIT_PATH - MAP_EDIT) ;// (its string, S_MAPTOOL_PATH, S_MAPCHUNK_PATH, S_MAPDOOR_PATH next)
 	ld	e, a
 	ld	a, 0
 	adc	a, HIGH(S_MAPEDIT_PATH - MAP_EDIT)

@@ -4,8 +4,8 @@
 // PutStr(dest, id) and Str(id) (src/strings.asm), ModString in modules; S_PART(id, n) is the
 // text after its nth {}, up to the next
 #define S_PART(id, n) ((id) | ((n) << 12))
-#define STR_COUNT 525
-#define STR_HASH 0x47A9u
+#define STR_COUNT 538
+#define STR_HASH 0x527Bu
 #define LANGUAGES 2
 #define LANG_CODES "ENES" // 2 characters each: /GBCSYS/LANG/<code>.DAT
 #define S_MENU_FILE 0 // FILE
@@ -344,193 +344,206 @@
 #define S_MAP_CHUNK_BACK_Q 333 // Link back:
 #define S_MAP_CHUNK_BACK 334 // LINK BACK
 #define S_MAP_CHUNK_ONE_WAY 335 // ONE WAY
-#define S_CC_PASS 336 // Compiling {}/3
-#define S_MODULE_CRASHED 337 // CRASH LOGGED {}:{}
-#define S_HIDDEN_HIDE 338 // HIDE
-#define S_HIDDEN_SHOW 339 // SHOW
-#define S_SORT_NONE 340 // NONE
-#define S_SORT_NAME 341 // NAME
-#define S_SORT_TYPE 342 // TYPE
-#define S_SORT_CREATED 343 // CREATED
-#define S_SORT_ACCESSED 344 // ACCESSED
-#define S_SORT_MODIFIED 345 // MODIFIED
-#define S_THEME_HEADER 346 // Theme: {}
-#define S_THEME_E_TEXT 347 // Text
-#define S_THEME_E_BOLD 348 // Bold
-#define S_THEME_E_ITALIC 349 // Italic
-#define S_THEME_E_BOLD_ITALIC 350 // Bold italic
-#define S_THEME_E_MARK 351 // # * _ ` markers
-#define S_THEME_E_CODE 352 // `code`
-#define S_THEME_E_HEAD 353 // # Headings
-#define S_THEME_E_HEAD_BOLD 354 // ##### Headings 5 and 6
-#define S_THEME_E_COMMENT 355 // // comments
-#define S_THEME_E_KEYWORD 356 // keywords
-#define S_THEME_E_TYPE 357 // types
-#define S_THEME_E_STRING 358 // "strings"
-#define S_THEME_E_NUMBER 359 // 123456789
-#define S_THEME_E_PREPROC 360 // #directives
-#define S_THEME_E_LABEL 361 // labels:
-#define S_THEME_E_BARS 362 // Header and footer
-#define S_THEME_E_THEME 363 // Theme
-#define S_THEME_E_PALETTE 364 // Palette {}
-#define S_THEME_P_PALETTE 365 // PALETTE {}
-#define S_THEME_P_INK 366 // INK: COLOR {}
-#define S_THEME_P_BOLD 367 // BOLD: {}
-#define S_THEME_P_ITALIC 368 // ITALIC: {}
-#define S_THEME_P_FONT 369 // FONT: {}
-#define S_THEME_V_TEXT 370 // TEXT
-#define S_THEME_V_CODE 371 // CODE
-#define S_THEME_P_COLOR 372 // {}  R{}  G{}  B{}
-#define S_THEME_BOX_HINT 373 // <LR>Change <B>Done
-#define S_THEME_COLOR_HINT 374 // <LR>Change <A>Next <B>Done
-#define S_THEME_KEEP 375 // KEEP EDITING
-#define S_THEME_DISCARD 376 // DISCARD EDITS
-#define S_THEME_HELP 377 // <UD>Pick <A>Edit
-#define S_THEME_HELP_CHANGE 378 // <LR>Change a value
-#define S_THEME_HELP_NEXT 379 // <A>Next colour
-#define S_THEME_HELP_DONE 380 // <B>Close the box
-#define S_THEME_UNREADABLE 381 // Can't read the theme
-#define S_THEME_NAME_LONG 382 // Up to 12 characters
-#define S_FIND_HINT 383 // Find...
-#define S_REPLACE_HINT 384 // Replace...
-#define S_REPLACE_ALL_HINT 385 // Replace All
-#define S_FIND_FOOTER 386 // <SELECT>Keyboard <START>Submit
-#define S_FIND_KEYS_FOOTER 387 // <ESC>Exit ↵Find ≡Menu
-#define S_MATCHES 388 // {} of {} matches
-#define S_NOT_FOUND 389 // No matches
-#define S_REPLACED_N 390 // {} replaced
-#define S_REPLACED_LEFT 391 // {} replaced, {} left
-#define S_FMENU_FIND 392 // FIND
-#define S_FMENU_REPLACE 393 // REPLACE
-#define S_REPLACE_ALL 394 // REPLACE ALL
-#define S_REPLACE_CANCEL 395 // CANCEL
-#define S_SEARCH_DIRECTORY 396 // DIRECTORY
-#define S_SEARCH_RECURSIVE 397 // RECURSIVE
-#define S_SEARCH_ALL_FILES 398 // ALL FILES
-#define S_SEARCH_CANCEL 399 // CANCEL
-#define S_SEARCHING 400 // Searching... {}
-#define S_SEARCH_FOUND 401 // {} found
-#define S_SEARCH_PATH 402 // /GBCSYS/MODULES/SEARCH.MOD
-#define S_FIND_PATH 403 // /GBCSYS/MODULES/FIND.MOD
-#define S_BROWSER_PATH 404 // /GBCSYS/MODULES/BROWSER.MOD
-#define S_NAME_PATH 405 // /GBCSYS/MODULES/NAME.MOD
-#define S_TERMINAL_PATH 406 // /GBCSYS/MODULES/TERMINAL.MOD
-#define S_MAPEDIT_PATH 407 // /GBCSYS/MODULES/MAPEDIT.MOD
-#define S_MAPTOOL_PATH 408 // /GBCSYS/MODULES/MAPTOOL.MOD
-#define S_MAPCHUNK_PATH 409 // /GBCSYS/MODULES/MAPCHUNK.MOD
-#define S_TERMINAL_FOOTER 410 // <SELECT>Keyboard <START>Menu
-#define S_TERMINAL_KEYS_FOOTER 411 // ↵Run ≡Menu
-#define S_TERMINAL_HELP_COMMANDS 412 // help pwd cd ls [-al] stat echo
-#define S_TERMINAL_HELP_MORE 413 // cat more head hexdump cp [-r] mv rm
-#define S_TERMINAL_HELP_WRITES 414 // touch mkdir rmdir clear history
-#define S_TERMINAL_HELP_SCRIPTS 415 // modules source; $? last result
-#define S_TERMINAL_HELP_MOVE 416 // Left/Right: move cursor
-#define S_TERMINAL_HELP_SELECT 417 // Shift+arrows: select
-#define S_TERMINAL_HELP_PAD 418 // Hold A + D-pad: select
-#define S_TERMINAL_HELP_ALL 419 // Ctrl+A: select all
-#define S_TERMINAL_HELP_COPY 420 // Ctrl+X/C/V: cut/copy/paste
-#define S_TERMINAL_HELP_HISTORY 421 // Up/Down: history
-#define S_TERMINAL_HELP_OSK 422 // Tab/Edit: complete; Select: OSK
-#define S_TERMINAL_HELP_MENU 423 // Start: menu; Close: browser
-#define S_TERMINAL_READ_PATH 424 // /GBCSYS/MODULES/TERMREAD.MOD
-#define S_TERMINAL_MORE 425 // -- more --
-#define S_TERMINAL_PAGE_HINT 426 // <A>More <B>Cancel <START>Menu
-#define S_TERMINAL_FILE_ERROR 427 // Cannot open path
-#define S_TERMINAL_READ_ERROR 428 // File read failed
-#define S_TERMINAL_DIRECTORY_ERROR 429 // Cannot read directory
-#define S_TERMINAL_ENTRY_ERROR 430 // Cannot read entry
-#define S_TERMINAL_EMPTY 431 // (empty)
-#define S_TERMINAL_FILE 432 // File
-#define S_TERMINAL_DIRECTORY 433 // Directory
-#define S_TERMINAL_SIZE 434 // Bytes:
-#define S_TERMINAL_MODIFIED 435 // Modified:
-#define S_TERMINAL_PATH_REQUIRED 436 // A path is required
-#define S_TERMINAL_EDIT_PATH 437 // /GBCSYS/MODULES/TERMEDIT.MOD
-#define S_TERMINAL_COMPLETE 438 // COMPLETE
-#define S_TERMINAL_NO_MATCH 439 // No matching completion
-#define S_TERMINAL_COMPLETE_LONG 440 // Completion exceeds line limit
-#define S_TERMINAL_COMPLETE_POSITION 441 // Complete at end without selection
-#define S_TERMINAL_COMPLETE_SYNTAX 442 // Cannot complete this syntax
-#define S_TERMINAL_NO_MODULES 443 // No registered modules found
-#define S_TERMINAL_SHELL_PATH 444 // /GBCSYS/MODULES/TERMCMD.MOD
-#define S_TERMINAL_WRITE_HOST 445 // Host lacks write support
-#define S_TERMINAL_DIRECTORY_BUSY 446 // Directory is in use
-#define S_TERMINAL_NOT_DIRECTORY 447 // Not a directory
-#define S_TERMINAL_WRITE_ERROR 448 // Directory operation failed
-#define S_TERMINAL_WRITE_PATH 449 // Use exact directory entry names
-#define S_TERMINAL_COPY_DIRECTORY 450 // Use cp -r for a folder
-#define S_TERMINAL_COPY_INSIDE 451 // Cannot copy into itself
-#define S_TERMINAL_COPY_ERROR 452 // File copy failed
-#define S_TERMINAL_REMOVE_DIRECTORY 453 // rm accepts files only
-#define S_TERMINAL_FILE_BUSY 454 // File or directory is in use
-#define S_TERMINAL_MOVE_INSIDE 455 // Cannot move into itself
-#define S_TERMINAL_MOVE_ERROR 456 // File move failed
-#define S_TERMINAL_REMOVE_ERROR 457 // File removal failed
-#define S_TERMINAL_REMOVE_HELP 458 // rm [--] file: permanent delete
-#define S_TERMINAL_TOUCH_DIRECTORY 459 // touch accepts files only
-#define S_TERMINAL_TOUCH_ERROR 460 // File touch failed
-#define S_TERMINAL_TOOL_PATH 461 // /GBCSYS/MODULES/TERMTOOL.MOD
-#define S_TERMINAL_TOOL_DIRECTORY 462 // A file is required
-#define S_TERMINAL_TOOL_APPLICATION 463 // Use a .gb or .gbc application
-#define S_TERMINAL_HELP_TOOLS 464 // edit open run find grep build asm cc
-#define S_TERMINAL_STORAGE_ERROR 465 // Terminal storage error
-#define S_TERMINAL_HELP_REDIRECT 466 // > file, >> append, 2> errors; && ||
-#define S_TERMINAL_REDIRECT_UNSUPPORTED 467 // This command can't redirect
-#define S_TERMINAL_SEQUENCE_SYNTAX 468 // Missing command near ; && ||
-#define S_TERMINAL_SCRIPT_NESTED 469 // A script can't run source
-#define S_TERMINAL_SCRIPT_LONG 470 // Script line {} is too long
-#define S_TERMINAL_STOPPED 471 // Stopped
-#define S_TERMINAL_SYNTAX 472 // Syntax: command [word]
-#define S_TERMINAL_UNKNOWN 473 // Unknown command. Try help.
-#define S_TERMINAL_UNEXPECTED 474 // Unexpected argument
-#define S_TERMINAL_BAD_PATH 475 // Invalid/long path
-#define S_TERMINAL_USE_PROJECT 476 // Use project.gbp
-#define S_TERMINAL_REDIRECT_IO 477 // Redirection I/O error
-#define S_TERMINAL_REDIRECT_PATH 478 // Invalid/busy output path
-#define S_TERMINAL_RECOVERY_KEPT 479 // Recovery files retained:
-#define S_TERMINAL_REDIRECT_FAILED 480 // Redirection failed
-#define S_TERMINAL_ASM_USAGE 481 // Usage: asm source.asm [-o file]
-#define S_TERMINAL_CC_USAGE 482 // Usage: cc [-S] source.c [-o file]
-#define S_TERMINAL_SOURCE_OPEN 483 // Cannot open source
-#define S_TERMINAL_SOURCE_C 484 // Use a .c source
-#define S_TERMINAL_SOURCE_ASM 485 // Use an .asm source
-#define S_TERMINAL_SOURCE_BIG 486 // Source exceeds 65535 bytes
-#define S_TERMINAL_OUTPUT_EXISTS 487 // Output exists/invalid
-#define S_TERMINAL_SOURCE_READ 488 // Cannot read source
-#define S_TERMINAL_OUTPUT_KEPT 489 // Incomplete output retained:
-#define S_TERMINAL_CLOSE_LARGE 490 // Close large document first
-#define S_TERMINAL_CLIP_LONG 491 // Clipboard exceeds line limit
-#define S_TERMINAL_PASTE_LINE 492 // Paste requires one text line
-#define S_TERMINAL_CLIP_UNAVAILABLE 493 // Clipboard unavailable
-#define S_TERMINAL_GIT_PATH 494 // /GBCSYS/MODULES/GIT.MOD
-#define S_GIT_USAGE 495 // git init|add|status|commit|config|...
-#define S_GIT_UNKNOWN 496 // git: unknown command
-#define S_GIT_INITIALIZED 497 // Initialized empty repository in
-#define S_GIT_REINITIALIZED 498 // Reinitialized repository in
-#define S_GIT_INIT_FAILED 499 // git init: can't write the folder
-#define S_GIT_NOT_REPOSITORY 500 // Not a git repository
-#define S_GIT_KEY 501 // Key must be section.name
-#define S_GIT_CONFIG_READ 502 // Can't read .git/config
-#define S_GIT_CONFIG_WRITE 503 // Can't write .git/config
-#define S_GIT_BAD_OBJECT 504 // Not a valid object name
-#define S_GIT_OBJECT_BAD 505 // Damaged object
-#define S_GIT_OBJECT_WRITE 506 // Can't write the object
-#define S_GIT_AMBIGUOUS 507 // Ambiguous object name
-#define S_GIT_COMMIT_USAGE 508 // git commit -m "message" | -F file
-#define S_GIT_INDEX_BAD 509 // Index damaged or unsupported
-#define S_GIT_INDEX_WRITE 510 // Can't write .git/index
-#define S_GIT_OUTSIDE 511 // Path is outside the repository
-#define S_GIT_NO_MATCH 512 // Path matches no files
-#define S_GIT_TOO_MANY 513 // Too many files or folders
-#define S_GIT_HEAD_BAD 514 // HEAD or a branch is damaged
-#define S_GIT_NO_BRANCH 515 // HEAD (no branch)
-#define S_GIT_NO_COMMITS 516 // No commits yet on
-#define S_GIT_IDENTITY 517 // Set user.name and user.email first
-#define S_GIT_CLOCK 518 // Set the clock first
-#define S_GIT_NOTHING 519 // Nothing to commit
-#define S_GIT_EMPTY_MESSAGE 520 // Empty commit message
-#define S_GIT_ROOT_COMMIT 521 //  (root-commit)
-#define S_GIT_DETACHED 522 // detached HEAD
-#define S_GIT_IGNORED 523 // Path is ignored (add -f adds it)
-#define S_GIT_MESSAGE_LONG 524 // Commit message too long
+#define S_MAP_CHUNK_DOORS 336 // Doors
+#define S_MAP_DOOR_DOOR 337 // Door
+#define S_MAP_DOOR_MAP 338 // Map
+#define S_MAP_DOOR_CHUNK 339 // Chunk
+#define S_MAP_DOOR_X 340 // X
+#define S_MAP_DOOR_Y 341 // Y
+#define S_MAP_DOOR_FACING 342 // Facing
+#define S_MAP_DOOR_NEW 343 // New door
+#define S_MAP_DOOR_LEFT 344 // left
+#define S_MAP_DOOR_RIGHT 345 // right
+#define S_MAP_DOOR_UP 346 // up
+#define S_MAP_DOOR_DOWN 347 // down
+#define S_CC_PASS 348 // Compiling {}/3
+#define S_MODULE_CRASHED 349 // CRASH LOGGED {}:{}
+#define S_HIDDEN_HIDE 350 // HIDE
+#define S_HIDDEN_SHOW 351 // SHOW
+#define S_SORT_NONE 352 // NONE
+#define S_SORT_NAME 353 // NAME
+#define S_SORT_TYPE 354 // TYPE
+#define S_SORT_CREATED 355 // CREATED
+#define S_SORT_ACCESSED 356 // ACCESSED
+#define S_SORT_MODIFIED 357 // MODIFIED
+#define S_THEME_HEADER 358 // Theme: {}
+#define S_THEME_E_TEXT 359 // Text
+#define S_THEME_E_BOLD 360 // Bold
+#define S_THEME_E_ITALIC 361 // Italic
+#define S_THEME_E_BOLD_ITALIC 362 // Bold italic
+#define S_THEME_E_MARK 363 // # * _ ` markers
+#define S_THEME_E_CODE 364 // `code`
+#define S_THEME_E_HEAD 365 // # Headings
+#define S_THEME_E_HEAD_BOLD 366 // ##### Headings 5 and 6
+#define S_THEME_E_COMMENT 367 // // comments
+#define S_THEME_E_KEYWORD 368 // keywords
+#define S_THEME_E_TYPE 369 // types
+#define S_THEME_E_STRING 370 // "strings"
+#define S_THEME_E_NUMBER 371 // 123456789
+#define S_THEME_E_PREPROC 372 // #directives
+#define S_THEME_E_LABEL 373 // labels:
+#define S_THEME_E_BARS 374 // Header and footer
+#define S_THEME_E_THEME 375 // Theme
+#define S_THEME_E_PALETTE 376 // Palette {}
+#define S_THEME_P_PALETTE 377 // PALETTE {}
+#define S_THEME_P_INK 378 // INK: COLOR {}
+#define S_THEME_P_BOLD 379 // BOLD: {}
+#define S_THEME_P_ITALIC 380 // ITALIC: {}
+#define S_THEME_P_FONT 381 // FONT: {}
+#define S_THEME_V_TEXT 382 // TEXT
+#define S_THEME_V_CODE 383 // CODE
+#define S_THEME_P_COLOR 384 // {}  R{}  G{}  B{}
+#define S_THEME_BOX_HINT 385 // <LR>Change <B>Done
+#define S_THEME_COLOR_HINT 386 // <LR>Change <A>Next <B>Done
+#define S_THEME_KEEP 387 // KEEP EDITING
+#define S_THEME_DISCARD 388 // DISCARD EDITS
+#define S_THEME_HELP 389 // <UD>Pick <A>Edit
+#define S_THEME_HELP_CHANGE 390 // <LR>Change a value
+#define S_THEME_HELP_NEXT 391 // <A>Next colour
+#define S_THEME_HELP_DONE 392 // <B>Close the box
+#define S_THEME_UNREADABLE 393 // Can't read the theme
+#define S_THEME_NAME_LONG 394 // Up to 12 characters
+#define S_FIND_HINT 395 // Find...
+#define S_REPLACE_HINT 396 // Replace...
+#define S_REPLACE_ALL_HINT 397 // Replace All
+#define S_FIND_FOOTER 398 // <SELECT>Keyboard <START>Submit
+#define S_FIND_KEYS_FOOTER 399 // <ESC>Exit ↵Find ≡Menu
+#define S_MATCHES 400 // {} of {} matches
+#define S_NOT_FOUND 401 // No matches
+#define S_REPLACED_N 402 // {} replaced
+#define S_REPLACED_LEFT 403 // {} replaced, {} left
+#define S_FMENU_FIND 404 // FIND
+#define S_FMENU_REPLACE 405 // REPLACE
+#define S_REPLACE_ALL 406 // REPLACE ALL
+#define S_REPLACE_CANCEL 407 // CANCEL
+#define S_SEARCH_DIRECTORY 408 // DIRECTORY
+#define S_SEARCH_RECURSIVE 409 // RECURSIVE
+#define S_SEARCH_ALL_FILES 410 // ALL FILES
+#define S_SEARCH_CANCEL 411 // CANCEL
+#define S_SEARCHING 412 // Searching... {}
+#define S_SEARCH_FOUND 413 // {} found
+#define S_SEARCH_PATH 414 // /GBCSYS/MODULES/SEARCH.MOD
+#define S_FIND_PATH 415 // /GBCSYS/MODULES/FIND.MOD
+#define S_BROWSER_PATH 416 // /GBCSYS/MODULES/BROWSER.MOD
+#define S_NAME_PATH 417 // /GBCSYS/MODULES/NAME.MOD
+#define S_TERMINAL_PATH 418 // /GBCSYS/MODULES/TERMINAL.MOD
+#define S_MAPEDIT_PATH 419 // /GBCSYS/MODULES/MAPEDIT.MOD
+#define S_MAPTOOL_PATH 420 // /GBCSYS/MODULES/MAPTOOL.MOD
+#define S_MAPCHUNK_PATH 421 // /GBCSYS/MODULES/MAPCHUNK.MOD
+#define S_MAPDOOR_PATH 422 // /GBCSYS/MODULES/MAPDOOR.MOD
+#define S_TERMINAL_FOOTER 423 // <SELECT>Keyboard <START>Menu
+#define S_TERMINAL_KEYS_FOOTER 424 // ↵Run ≡Menu
+#define S_TERMINAL_HELP_COMMANDS 425 // help pwd cd ls [-al] stat echo
+#define S_TERMINAL_HELP_MORE 426 // cat more head hexdump cp [-r] mv rm
+#define S_TERMINAL_HELP_WRITES 427 // touch mkdir rmdir clear history
+#define S_TERMINAL_HELP_SCRIPTS 428 // modules source; $? last result
+#define S_TERMINAL_HELP_MOVE 429 // Left/Right: move cursor
+#define S_TERMINAL_HELP_SELECT 430 // Shift+arrows: select
+#define S_TERMINAL_HELP_PAD 431 // Hold A + D-pad: select
+#define S_TERMINAL_HELP_ALL 432 // Ctrl+A: select all
+#define S_TERMINAL_HELP_COPY 433 // Ctrl+X/C/V: cut/copy/paste
+#define S_TERMINAL_HELP_HISTORY 434 // Up/Down: history
+#define S_TERMINAL_HELP_OSK 435 // Tab/Edit: complete; Select: OSK
+#define S_TERMINAL_HELP_MENU 436 // Start: menu; Close: browser
+#define S_TERMINAL_READ_PATH 437 // /GBCSYS/MODULES/TERMREAD.MOD
+#define S_TERMINAL_MORE 438 // -- more --
+#define S_TERMINAL_PAGE_HINT 439 // <A>More <B>Cancel <START>Menu
+#define S_TERMINAL_FILE_ERROR 440 // Cannot open path
+#define S_TERMINAL_READ_ERROR 441 // File read failed
+#define S_TERMINAL_DIRECTORY_ERROR 442 // Cannot read directory
+#define S_TERMINAL_ENTRY_ERROR 443 // Cannot read entry
+#define S_TERMINAL_EMPTY 444 // (empty)
+#define S_TERMINAL_FILE 445 // File
+#define S_TERMINAL_DIRECTORY 446 // Directory
+#define S_TERMINAL_SIZE 447 // Bytes:
+#define S_TERMINAL_MODIFIED 448 // Modified:
+#define S_TERMINAL_PATH_REQUIRED 449 // A path is required
+#define S_TERMINAL_EDIT_PATH 450 // /GBCSYS/MODULES/TERMEDIT.MOD
+#define S_TERMINAL_COMPLETE 451 // COMPLETE
+#define S_TERMINAL_NO_MATCH 452 // No matching completion
+#define S_TERMINAL_COMPLETE_LONG 453 // Completion exceeds line limit
+#define S_TERMINAL_COMPLETE_POSITION 454 // Complete at end without selection
+#define S_TERMINAL_COMPLETE_SYNTAX 455 // Cannot complete this syntax
+#define S_TERMINAL_NO_MODULES 456 // No registered modules found
+#define S_TERMINAL_SHELL_PATH 457 // /GBCSYS/MODULES/TERMCMD.MOD
+#define S_TERMINAL_WRITE_HOST 458 // Host lacks write support
+#define S_TERMINAL_DIRECTORY_BUSY 459 // Directory is in use
+#define S_TERMINAL_NOT_DIRECTORY 460 // Not a directory
+#define S_TERMINAL_WRITE_ERROR 461 // Directory operation failed
+#define S_TERMINAL_WRITE_PATH 462 // Use exact directory entry names
+#define S_TERMINAL_COPY_DIRECTORY 463 // Use cp -r for a folder
+#define S_TERMINAL_COPY_INSIDE 464 // Cannot copy into itself
+#define S_TERMINAL_COPY_ERROR 465 // File copy failed
+#define S_TERMINAL_REMOVE_DIRECTORY 466 // rm accepts files only
+#define S_TERMINAL_FILE_BUSY 467 // File or directory is in use
+#define S_TERMINAL_MOVE_INSIDE 468 // Cannot move into itself
+#define S_TERMINAL_MOVE_ERROR 469 // File move failed
+#define S_TERMINAL_REMOVE_ERROR 470 // File removal failed
+#define S_TERMINAL_REMOVE_HELP 471 // rm [--] file: permanent delete
+#define S_TERMINAL_TOUCH_DIRECTORY 472 // touch accepts files only
+#define S_TERMINAL_TOUCH_ERROR 473 // File touch failed
+#define S_TERMINAL_TOOL_PATH 474 // /GBCSYS/MODULES/TERMTOOL.MOD
+#define S_TERMINAL_TOOL_DIRECTORY 475 // A file is required
+#define S_TERMINAL_TOOL_APPLICATION 476 // Use a .gb or .gbc application
+#define S_TERMINAL_HELP_TOOLS 477 // edit open run find grep build asm cc
+#define S_TERMINAL_STORAGE_ERROR 478 // Terminal storage error
+#define S_TERMINAL_HELP_REDIRECT 479 // > file, >> append, 2> errors; && ||
+#define S_TERMINAL_REDIRECT_UNSUPPORTED 480 // This command can't redirect
+#define S_TERMINAL_SEQUENCE_SYNTAX 481 // Missing command near ; && ||
+#define S_TERMINAL_SCRIPT_NESTED 482 // A script can't run source
+#define S_TERMINAL_SCRIPT_LONG 483 // Script line {} is too long
+#define S_TERMINAL_STOPPED 484 // Stopped
+#define S_TERMINAL_SYNTAX 485 // Syntax: command [word]
+#define S_TERMINAL_UNKNOWN 486 // Unknown command. Try help.
+#define S_TERMINAL_UNEXPECTED 487 // Unexpected argument
+#define S_TERMINAL_BAD_PATH 488 // Invalid/long path
+#define S_TERMINAL_USE_PROJECT 489 // Use project.gbp
+#define S_TERMINAL_REDIRECT_IO 490 // Redirection I/O error
+#define S_TERMINAL_REDIRECT_PATH 491 // Invalid/busy output path
+#define S_TERMINAL_RECOVERY_KEPT 492 // Recovery files retained:
+#define S_TERMINAL_REDIRECT_FAILED 493 // Redirection failed
+#define S_TERMINAL_ASM_USAGE 494 // Usage: asm source.asm [-o file]
+#define S_TERMINAL_CC_USAGE 495 // Usage: cc [-S] source.c [-o file]
+#define S_TERMINAL_SOURCE_OPEN 496 // Cannot open source
+#define S_TERMINAL_SOURCE_C 497 // Use a .c source
+#define S_TERMINAL_SOURCE_ASM 498 // Use an .asm source
+#define S_TERMINAL_SOURCE_BIG 499 // Source exceeds 65535 bytes
+#define S_TERMINAL_OUTPUT_EXISTS 500 // Output exists/invalid
+#define S_TERMINAL_SOURCE_READ 501 // Cannot read source
+#define S_TERMINAL_OUTPUT_KEPT 502 // Incomplete output retained:
+#define S_TERMINAL_CLOSE_LARGE 503 // Close large document first
+#define S_TERMINAL_CLIP_LONG 504 // Clipboard exceeds line limit
+#define S_TERMINAL_PASTE_LINE 505 // Paste requires one text line
+#define S_TERMINAL_CLIP_UNAVAILABLE 506 // Clipboard unavailable
+#define S_TERMINAL_GIT_PATH 507 // /GBCSYS/MODULES/GIT.MOD
+#define S_GIT_USAGE 508 // git init|add|status|commit|config|...
+#define S_GIT_UNKNOWN 509 // git: unknown command
+#define S_GIT_INITIALIZED 510 // Initialized empty repository in
+#define S_GIT_REINITIALIZED 511 // Reinitialized repository in
+#define S_GIT_INIT_FAILED 512 // git init: can't write the folder
+#define S_GIT_NOT_REPOSITORY 513 // Not a git repository
+#define S_GIT_KEY 514 // Key must be section.name
+#define S_GIT_CONFIG_READ 515 // Can't read .git/config
+#define S_GIT_CONFIG_WRITE 516 // Can't write .git/config
+#define S_GIT_BAD_OBJECT 517 // Not a valid object name
+#define S_GIT_OBJECT_BAD 518 // Damaged object
+#define S_GIT_OBJECT_WRITE 519 // Can't write the object
+#define S_GIT_AMBIGUOUS 520 // Ambiguous object name
+#define S_GIT_COMMIT_USAGE 521 // git commit -m "message" | -F file
+#define S_GIT_INDEX_BAD 522 // Index damaged or unsupported
+#define S_GIT_INDEX_WRITE 523 // Can't write .git/index
+#define S_GIT_OUTSIDE 524 // Path is outside the repository
+#define S_GIT_NO_MATCH 525 // Path matches no files
+#define S_GIT_TOO_MANY 526 // Too many files or folders
+#define S_GIT_HEAD_BAD 527 // HEAD or a branch is damaged
+#define S_GIT_NO_BRANCH 528 // HEAD (no branch)
+#define S_GIT_NO_COMMITS 529 // No commits yet on
+#define S_GIT_IDENTITY 530 // Set user.name and user.email first
+#define S_GIT_CLOCK 531 // Set the clock first
+#define S_GIT_NOTHING 532 // Nothing to commit
+#define S_GIT_EMPTY_MESSAGE 533 // Empty commit message
+#define S_GIT_ROOT_COMMIT 534 //  (root-commit)
+#define S_GIT_DETACHED 535 // detached HEAD
+#define S_GIT_IGNORED 536 // Path is ignored (add -f adds it)
+#define S_GIT_MESSAGE_LONG 537 // Commit message too long
 #endif

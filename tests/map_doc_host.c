@@ -9,6 +9,7 @@
 // a line per step: "<step> status <module_status> state <state> box <the last box's text>", then the
 // document's lines and strings counts. Fault injection for ModStream: MAPDOC_FAIL_WRITE=n (the nth write fails),
 // MAPDOC_SHORT_WRITE=n (writes half), MAPDOC_FAIL_RENAME=n, MAPDOC_FAIL_OPEN=1.
+#include <dirent.h>
 #include <setjmp.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,11 +18,20 @@
 #define int short // the modules are built with 16-bit ints, like SDCC
 #include "../modules/mapview.h"
 #include "../modules/lib/mapdoc.h"
+#include "../src/fatfs/file_api.h"
 #undef int
 
 static unsigned char psram[16 << 20];
-unsigned char* psram_window;
-void psram_select(unsigned short block) { psram_window = psram + (unsigned long)block * 512; }
+// one window, as the device's $BE00: a pointer into it sees the next block selected (the modules must copy first)
+static unsigned char window_buf[512];
+static unsigned long window_at;
+unsigned char* psram_window = window_buf;
+static void psram_flush(void) { memcpy(psram + window_at, window_buf, 512); }
+void psram_select(unsigned short block) {
+  psram_flush();
+  window_at = (unsigned long)block * 512;
+  memcpy(window_buf, psram + window_at, 512);
+}
 
 static char base[1024]; // the map's folder (module_dir)
 static char box[256];
@@ -50,6 +60,25 @@ unsigned char ModKey(void) {
   if (!*keys) return 8;
   k = strchr(names, *keys++);
   return k ? codes[k - names] : 1;
+}
+// FS_DIR_* over the map's folder (the only one the map modules list)
+unsigned char ModDirectory(unsigned char mode, const char* path, void* entry) {
+  static DIR* d;
+  struct dirent* e;
+  FileEntry* f = entry;
+  (void)path;
+  if (mode == FS_DIR_OPEN) return !(d = opendir(base));
+  if (mode == FS_DIR_CLOSE) {
+    closedir(d);
+    return 0;
+  }
+  memset(f, 0, sizeof(*f));
+  while ((e = readdir(d)) && e->d_name[0] == '.');
+  if (e) {
+    snprintf(f->name, sizeof(f->name), "%s", e->d_name);
+    f->dir = e->d_type == DT_DIR;
+  }
+  return 0;
 }
 unsigned char ModBackground(unsigned char mode, unsigned short scroll) { (void)mode; (void)scroll; return 0; }
 void ModAbort(unsigned char result) { abort_result = result; longjmp(abort_to, 1); }
@@ -82,7 +111,9 @@ unsigned char ModLoad(const char* name, ModuleLoad* load) {
     fclose(f);
     return 2;
   }
+  psram_flush();
   if (fread(psram + (unsigned long)load->block * 512, 1, size, f) != (size_t)size) {}
+  memcpy(window_buf, psram + window_at, 512);
   fclose(f);
   return 0;
 }
@@ -159,6 +190,7 @@ unsigned char MapImgMain(MapContext* c);
 unsigned char MapSaveMain(MapContext* c);
 unsigned char MapEditMain(MapContext* c);
 unsigned char MapChunkMain(MapContext* c);
+unsigned char MapDoorMain(MapContext* c);
 
 int main(int argc, char** argv) {
   static MapContext c;
@@ -202,9 +234,9 @@ int main(int argc, char** argv) {
       if (!strcmp(step, "tile")) { c.tile = (unsigned char)atoi(argv[++i]); continue; }
       if (!strcmp(step, "pal")) { c.pal = (unsigned char)atoi(argv[++i]); continue; }
       if (!strcmp(step, "stamp")) { c.stamp = (unsigned char)atoi(argv[++i]); continue; }
-      if (!strcmp(step, "chunk")) { // MAPCHUNK.MOD's box at the cursor's chunk, the keys given
+      if (!strcmp(step, "chunk") || !strcmp(step, "door")) { // MAPCHUNK.MOD's box at the cursor's chunk, MAPDOOR.MOD's
         keys = argv[++i];
-        c.run = MAP_CHUNK;
+        c.run = step[0] == 'c' ? MAP_CHUNK : MAP_DOOR;
       }
       else if (!strcmp(step, "coll")) { c.coll = (unsigned char)atoi(argv[++i]); continue; }
       if (!strcmp(step, "extra")) { c.extra = (unsigned char)atoi(argv[++i]); continue; }
@@ -214,22 +246,23 @@ int main(int argc, char** argv) {
         fclose(f);
         continue;
       }
-      if (c.run != MAP_CHUNK) {
+      if (c.run != MAP_CHUNK && c.run != MAP_DOOR) {
         for (a = 0; a < sizeof(asks) / sizeof(*asks) && strcmp(step, asks[a]); ++a);
         if (a == sizeof(asks) / sizeof(*asks) || !*asks[a]) { fprintf(stderr, "unknown step %s\n", step); return 2; }
         c.request = a;
         c.run = MAP_EDIT;
       }
     }
-    if (c.run != MAP_EDIT && c.run != MAP_CHUNK)
+    if (c.run != MAP_EDIT && c.run != MAP_CHUNK && c.run != MAP_DOOR)
       c.run = c.state == MAP_REBUILD ? MAP_IMAGE : c.state >= MAP_SAVE && c.state <= MAP_SAVE_AS ? MAP_SAVER : MAP_LOAD;
     do {
       unsigned char run = c.run;
       if (setjmp(abort_to)) status = abort_result;
       else status = run == MAP_IMAGE ? MapImgMain(&c) : run == MAP_SAVER ? MapSaveMain(&c) : run == MAP_EDIT ? MapEditMain(&c) :
-               run == MAP_CHUNK ? MapChunkMain(&c) : MapLoadMain(&c);
+               run == MAP_CHUNK ? MapChunkMain(&c) : run == MAP_DOOR ? MapDoorMain(&c) : MapLoadMain(&c);
     } while (status == MAP_RUN && c.run);
     c.run = 0;
+    psram_flush(); // (the harness reads PSRAM itself below)
     printf("%s status %u state %u box %s\n", step, status, c.state, box);
     if (getenv("MAPDOC_PAUSE")) { // (the test changes the files between steps)
       fflush(stdout);
