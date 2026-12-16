@@ -176,7 +176,7 @@ int main(int argc, char** argv) {
     else if (!strcmp(step, "revert")) c.state = MAP_REVERT;
     else if (!strcmp(step, "load")) c.state = MAP_NEW;
     else { // the editor's
-      static const char* asks[] = {"", "", "apply", "undo", "redo", "delete", "", "earlier", "later"};
+      static const char* asks[] = {"", "", "apply", "undo", "redo", "delete", "", "earlier", "later", "collide"};
       unsigned char a;
       if (!strcmp(step, "view")) { c.view[0] = (unsigned char)atoi(argv[++i]); continue; }
       if (!strcmp(step, "cursor") || !strcmp(step, "anchor") || !strcmp(step, "pick")) {
@@ -190,6 +190,8 @@ int main(int argc, char** argv) {
       if (!strcmp(step, "tile")) { c.tile = (unsigned char)atoi(argv[++i]); continue; }
       if (!strcmp(step, "pal")) { c.pal = (unsigned char)atoi(argv[++i]); continue; }
       if (!strcmp(step, "stamp")) { c.stamp = (unsigned char)atoi(argv[++i]); continue; }
+      if (!strcmp(step, "coll")) { c.coll = (unsigned char)atoi(argv[++i]); continue; }
+      if (!strcmp(step, "extra")) { c.extra = (unsigned char)atoi(argv[++i]); continue; }
       if (!strcmp(step, "dump")) {
         FILE* f = fopen(argv[++i], "wb");
         fwrite(psram + (unsigned long)MAP_IMG * 512, 1, MAP_IMG_BLOCKS * 512, f);

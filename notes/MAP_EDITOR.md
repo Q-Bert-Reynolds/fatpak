@@ -2,7 +2,8 @@
 
 Status: milestones 1, 3 and 4 done (2026-12-11); 2 (Unity imports a .gbmap and saves the v2 format)
 done 2026-12-15; 5 and 6 built and tested on the PC and in Gearboy (DMG, CGB, SGB fullscreen;
-2026-12-15), not yet on hardware or round-tripped through Unity; see [Progress](#progress). MAPVIEW becomes a map
+2026-12-15), not yet on hardware or round-tripped through Unity; 7 under way (collision done); see
+[Progress](#progress). MAPVIEW becomes a map
 editor for building Beisbol maps on a Game Boy with the joypad alone, using the existing
 tiles and stamps. Unity stays: most of the game is still made there, so maps must move
 freely between Unity and the device. Drawing tiles and writing game scripts are separate
@@ -325,6 +326,29 @@ one cursor/outline style on every display mode before building the tools around 
 - **Unity's layout.** Unity's export lines up an area's ENCOUNTER levels after the longest
   species (`NUM_PIDGE,    3` above `NUM_RAT_TAIL, 3`); MAPSAVE.MOD now pads them the same way
   (per run of ENCOUNTER lines), so Unity's Overworld.gbmap round-trips byte for byte.
+
+**2026-12-15: milestone 7, collision.** The plan for the rest of 7: doors and text next (their
+numbers chosen by name), then the Chunk tool (chunks added, links with the reverse link offered),
+then new maps: opening an empty .gbmap writes the template (one chunk linked to itself).
+
+- **Panel pages.** The panel's top row has two pages (MapContext.page): the drawing tools, and
+  collision and draw order. The bottom row is the same on both: select, pick, move, duplicate |
+  delete, undo, redo | collision overlay, page. Page 2's top row: the collision tool (its button
+  the collision's letter), previous and next collision, Set (the selection given that collision)
+  | previous and next number (the extra byte for door, text, ledge and script) | draw earlier and
+  later. Two icons added: OVERLAY and PAGE.
+- **Collision tool.** A rectangle tool: one cell writes `COLLISION`, more `COLLISION_FILL`, with the
+  panel's collision and (where it has one) its number. Set changes the selection's collision,
+  adding, changing or dropping its extra byte; both are one undo step like any edit.
+- **Overlay.** With it on, MAPVIEW draws each object's collision as a letter over what it covers
+  (`COLLISION_GLYPHS`: S solid, W water, D door, T text, L ledge, G grass, ! script, @ team,
+  I item), from the project's `img/ui_font.tiles` (tiles 0-127, ASCII in Beisbol's font too).
+  Collision-only objects are visible only this way. The sprite list's collisions aren't drawn.
+- **Space.** MAPTOOL.MOD no longer links lib/mapobj.c (only ObjByte was used: about 900 bytes).
+  Left: MAPVIEW 147 bytes, MAPEDIT 209, MAPTOOL about 500, MAPLOAD 453.
+- **Tests.** `editing()`: a cell, a rectangle, a door's number, Set with a number added and dropped,
+  Set undone. The device test goes to page 2, places a SOLID cell, and turns the overlay on (its
+  card now has FatPak's ui_font, so letters show).
 
 ## Milestones
 

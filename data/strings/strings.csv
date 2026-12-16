@@ -281,7 +281,7 @@ MAP_READ_ONLY2,box,,can't save it,no se puede guardar
 MAP_CHANGED,box,"map editor: SAVE when the file changed on the card since it was read; a box's 2 lines, in order",Changed on card:,Cambió en tarjeta:
 MAP_CHANGED2,box,,Revert or Save As,Revierte o Guarda
 MAP_SAVING,box,map editor: busy box,Saving map...,Guardando mapa...
-MAP_TOOL_SELECT,bar,"map editor: A's tool (the footer, after the cursor's place) and the tool panel's highlighted button; these 18 in order (MAP_TOOL_* in modules/mapview.h, then MAPEDIT.MOD's buttons)",Select,Seleccionar
+MAP_TOOL_SELECT,bar,"map editor: A's tool (the footer, after the cursor's place) and the tool panel's highlighted button; these 26 in order (MAP_TOOL_* in modules/mapview.h, then MAPTOOL.MOD's buttons)",Select,Seleccionar
 MAP_TOOL_TILE,bar,places the panel's tile (its number follows on the panel),Tile,Tile
 MAP_TOOL_TILES,bar,"a rectangle of that tile, from two corners A marks",Tile rectangle,Rectángulo de tiles
 MAP_TOOL_STAMP,bar,places the panel's stamp (its name follows on the panel),Stamp,Sello
@@ -289,6 +289,7 @@ MAP_TOOL_STAMPS,bar,the stamp repeated over a rectangle,Stamp rectangle,Rectáng
 MAP_TOOL_PICK,bar,"takes the tile and palette, or the stamp, under the cursor",Pick,Tomar
 MAP_TOOL_MOVE,bar,moves the selection to the cursor,Move,Mover
 MAP_TOOL_COPY,bar,a copy of the selection at the cursor,Duplicate,Duplicar
+MAP_TOOL_COLLIDE,bar,"a collision-only rectangle, from two corners A marks (its collision follows on the panel)",Collision,Colisión
 MAP_BTN_TILE_PREV,bar,,Previous tile,Tile anterior
 MAP_BTN_TILE_NEXT,bar,,Next tile,Tile siguiente
 MAP_BTN_STAMP_PREV,bar,,Previous stamp,Sello anterior
@@ -299,6 +300,23 @@ MAP_BTN_EARLIER,bar,"draw order: the selection drawn before the object before it
 MAP_BTN_LATER,bar,,Draw later,Dibujar después
 MAP_BTN_UNDO,bar,,Undo,Deshacer
 MAP_BTN_REDO,bar,,Redo,Rehacer
+MAP_BTN_COLL_PREV,bar,the collision tool's collision (its name follows),Collision ,Colisión 
+MAP_BTN_COLL_NEXT,bar,,Collision ,Colisión 
+MAP_BTN_SET_COLL,bar,the selection's collision becomes the panel's (its name follows),Set ,Poner 
+MAP_BTN_EXTRA_PREV,bar,"a door, text, ledge or script collision's number (it follows)",Number ,Número 
+MAP_BTN_EXTRA_NEXT,bar,,Number ,Número 
+MAP_BTN_OVERLAY,bar,shows each cell's collision as a letter over the map,Collision overlay,Ver colisiones
+MAP_BTN_PAGE,bar,the panel's other top row,More tools,Más herramientas
+MAP_COLL_NONE,bar,"map collision types: these 10 in order (map_loader.inc's MAP_COLLISION_*), after the panel's collision buttons",none,ninguna
+MAP_COLL_SOLID,bar,,solid,sólido
+MAP_COLL_WATER,bar,,water,agua
+MAP_COLL_DOOR,bar,,door,puerta
+MAP_COLL_TEXT,bar,,text,texto
+MAP_COLL_LEDGE,bar,,ledge,saliente
+MAP_COLL_GRASS,bar,,grass,hierba
+MAP_COLL_SCRIPT,bar,,script,script
+MAP_COLL_TEAM,bar,,team,equipo
+MAP_COLL_ITEM,bar,,item,objeto
 MAP_NO_SELECTION,bar,map editor footer: a tool that needs a selection without one,Select one first (A),Elige uno primero (A)
 MAP_OTHER_CHUNK,bar,map editor footer: the selection is in another chunk than the cursor,Not in this chunk,No en este bloque
 MAP_READ_ONLY_CHUNK,bar,"map editor footer: the chunk has a line the editor doesn't understand, so it isn't edited",Chunk is read only,Bloque solo lectura

@@ -2826,7 +2826,8 @@ static void MapEdit(const char* image,const char* symbols,const char* data,bool 
     auto text=[](const std::string& s){return std::vector<u8>(s.begin(),s.end());};
     Write(card+"/map_stamps.gbstamp",text("GBStamps:: ;7 bytes\nGBStampBox: ;7 bytes\n  DB 2;width\n  DB 2;height\n"
         ".tiles\n  DB 128, 129\n  DB 129, 128\n.palette\n  DB 130\n"));
-    Write(card+"/img/ui_font.tiles",std::vector<u8>(2048,0));
+    {std::string repo=std::string(image).substr(0,std::string(image).find_last_of('/'))+"/.."; // FatPak's font: the overlay's letters
+     std::vector<u8> font=Read(repo+"/img/ui_font.tiles");font.resize(2048);Write(card+"/img/ui_font.tiles",font);}
     std::vector<u8> tiles(2048,0);
     for(unsigned y=0;y<8;++y){tiles[y*2]=0xFF;tiles[16+y*2+1]=0xFF;} // 128: colour 1, 129: colour 2
     Write(card+"/img/maps/test.tiles",tiles);
@@ -2972,6 +2973,25 @@ static void MapEdit(const char* image,const char* symbols,const char* data,bool 
         file(3);Check(boxSays("SAVED",3000)<3000,"SAVE the edit");
         pad(A_Key);viewing(3000);Check(row(18)==" Test2.gbmap","saved: no *");
         pad(Right_Key);pad(A_Key);viewing(3000);Check(cell(13,1)!=cell(0,1),"another tile");
+        // milestone 7: the panel's second page, the collision tool, the overlay
+        u16 floor=cell(2,2),placed=cell(12,1); // (collision NONE)
+        pad(Select_Key);Frames(core,60);pad(Down_Key);
+        for(unsigned i=0;i<8;++i)pad(Right_Key);
+        Check(row(19).find(" More tools ")==0,"the panel's PAGE button");
+        pad(A_Key);Frames(core,30);pad(Up_Key);
+        for(unsigned i=0;i<7;++i)pad(Left_Key);
+        Check(row(19).find(" Collision solid ")==0,"page 2: the collision tool, its collision");
+        pad(A_Key);viewing(600);
+        Check(row(19).find(" chunk 0  13,1  Collision")==0,"the collision tool");
+        pad(A_Key);pad(A_Key);viewing(3000); // its corners: one cell
+        pad(Select_Key);Frames(core,60);pad(Down_Key);
+        for(unsigned i=0;i<7;++i)pad(Right_Key);
+        Check(row(19).find(" Collision overlay ")==0,"the overlay's button");
+        pad(A_Key);viewing(3000);
+        pad(Down_Key);pad(Down_Key);Frames(core,10); // (the cursor off 13,1)
+        if(cell(8,1)==sign || cell(13,1)==placed || getenv("FATPAK_SHOT_ALL"))shot("overlay");
+        Check(cell(8,1)!=sign && cell(2,2)==floor && cell(12,1)==placed && cell(13,1)!=placed,
+            "the overlay: the sign's SCRIPT and the new SOLID cell lettered, the rest as drawn"); // (13,1: the selection's corners over it)
         pad(Start_Key);pad(Up_Key);pad(A_Key); // CLOSE
         Check(boxSays("DISCARD",600)<600 && boxText().find("SAVE|DISCARD EDITS|KEEP EDITING|")==0,"CLOSE with edits: SAVE, DISCARD EDITS, KEEP EDITING");
         pad(Down_Key);pad(A_Key);

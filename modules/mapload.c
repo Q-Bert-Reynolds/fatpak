@@ -369,7 +369,8 @@ unsigned char ModuleMain(MapContext* context) {
     m->cursor[1] = TB_ROWS / 2;
     m->tool = MAP_TOOL_SELECT;
     m->tile = 128;
-    m->pal = m->stamp = 0;
+    m->pal = m->stamp = m->extra = m->overlay = m->page = 0;
+    m->coll = 1; // (SOLID)
   }
   if (m->state != MAP_BUILT) TilesPath(); // (REVERT's too: statics don't last between runs)
   m->anchor[0] = m->pick = MAP_NONE; // (REVERT: edits let go)

@@ -59,6 +59,10 @@ typedef struct {
     unsigned char request;   // MAPVIEW.MOD's for MAPEDIT.MOD (MAP_RUN with MAP_EDIT): MAP_ASK_*
     unsigned char dirty;     // edits not saved
     unsigned char leave;     // the menu's choice that leaves (ACTION_*) while dirty: MAPEDIT.MOD asks first
+    unsigned char coll;      // the collision tool's collision (map_loader.inc's MAP_COLLISION_* >> 4), and
+    unsigned char extra;     // its extra byte (a door, text, ledge or script number) where it has one
+    unsigned char overlay;   // collision shown over the map: each cell's collision's letter (COLLISION_GLYPHS)
+    unsigned char page;      // the panel's top row: 0 the drawing tools, 1 collision and draw order
     }; // (MAPLOAD.MOD sets them again after a build: MAP_BUILT)
   };
   unsigned char full;   // in: SETTINGS > FULL SCREEN: no bars
@@ -79,7 +83,11 @@ typedef struct {
 #define MAP_TOOL_PICK 5   // takes the tile and palette, or the stamp, under the cursor
 #define MAP_TOOL_MOVE 6   // the selection's top left to the cursor
 #define MAP_TOOL_COPY 7   // a copy of the selection there
-#define MAP_RECT_TOOL(t) ((t) == MAP_TOOL_TILES || (t) == MAP_TOOL_STAMPS)
+#define MAP_TOOL_COLLIDE 8 // a collision-only rectangle (COLLISION, COLLISION_FILL) of coll and extra
+#define MAP_RECT_TOOL(t) ((t) == MAP_TOOL_TILES || (t) == MAP_TOOL_STAMPS || (t) == MAP_TOOL_COLLIDE)
+// the overlay's letters (ui_font's tiles: ASCII) by collision: none, solid, water, door, text, ledge, grass,
+// script, team, item
+#define COLLISION_GLYPHS " SWDTLG!@I"
 // MapContext.request
 #define MAP_ASK_PANEL 1 // Select: the tool panel
 #define MAP_ASK_APPLY 2 // A with a tool other than SELECT, at the cursor (from anchor if it's a rectangle's)
@@ -89,4 +97,5 @@ typedef struct {
 #define MAP_SAID 6      // MAPEDIT.MOD's for MAPVIEW.MOD: the footer has its message (kept till the cursor moves)
 #define MAP_ASK_EARLIER 7 // the panel's: the selection drawn one earlier, one later (MAPEDIT.MOD's)
 #define MAP_ASK_LATER 8
+#define MAP_ASK_COLLIDE 9 // the panel's: the selection's collision becomes coll (and extra)
 #endif

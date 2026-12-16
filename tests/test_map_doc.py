@@ -339,6 +339,18 @@ def editing():
   check('pick 255 chunk 0 tool 1 tile 129 pal 1' in out.split('apply status')[1], 'PICK takes the tile and palette on top: the tile tool')
   out = edit('cursor', '11', '6', 'tool', '5', 'apply', want=FIXTURE, what='PICK a stamp')
   check(' tool 3 tile 128 pal 0 stamp 1 ' in out.split('apply status')[1], 'PICK takes the stamp: the stamp tool')
+  # collision (milestone 7): the collision tool's cell and rectangle, a number where it has one, Set on the selection
+  edit('cursor', '12', '3', 'tool', '8', 'coll', '1', 'apply',
+       want=after(sprites_a, '  COLLISION  SOLID, 12, 3'), what='a collision cell')
+  edit('anchor', '4', '5', 'cursor', '2', '2', 'tool', '8', 'coll', '2', 'apply',
+       want=after(sprites_a, '  COLLISION_FILL WATER, 2, 2, 5, 6'), what='a collision rectangle')
+  edit('cursor', '12', '3', 'tool', '8', 'coll', '3', 'extra', '4', 'apply',
+       want=after(sprites_a, '  COLLISION  DOOR, 12, 3, 4'), what='a door cell: its number')
+  edit('pick', '1', '0', 'coll', '4', 'extra', '7', 'collide',
+       want=FIXTURE.replace('  TILE       NONE, 8, 1, 129, 1\n', '  TILE       TEXT, 8, 1, 129, 1, 7\n'), what='Set: a tile given TEXT and its number')
+  edit('pick', '3', '0', 'coll', '6', 'collide',
+       want=FIXTURE.replace('  STAMP_FILL DOOR, 2, 8, 6, 10, GBStampBox, 0\n', '  STAMP_FILL GRASS, 2, 8, 6, 10, GBStampBox\n'), what='Set: a door made grass, its number dropped')
+  edit('pick', '0', '0', 'coll', '0', 'collide', 'undo', want=FIXTURE, what='Set undone')
   # undo and redo
   edit('cursor', '12', '3', 'tool', '1', 'tile', '130', 'apply', 'pick', '2', '0', 'delete', 'undo', 'undo', want=FIXTURE,
        what='two edits undone')

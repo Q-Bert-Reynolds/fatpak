@@ -7,8 +7,10 @@
 // - MAP_ASK_APPLY: A with a tool at the cursor (a rectangle's from MapContext.anchor), in the cursor's chunk:
 //   a tile, a rectangle of one, a stamp, one repeated over a rectangle (added at the end of the chunk's
 //   background list: drawn last, on top); the selection moved or copied to the cursor; what's under it picked.
+//   With the collision tool, a collision-only cell or rectangle of MapContext.coll (and extra).
 // - MAP_ASK_DELETE, MAP_ASK_EARLIER, MAP_ASK_LATER: the selection deleted, or drawn before the object before it
-//   or after the one after it.
+//   or after the one after it. MAP_ASK_COLLIDE: the selection given MapContext.coll (its extra byte added,
+//   changed or dropped as the collision has one).
 // - MAP_ASK_UNDO, MAP_ASK_REDO.
 //
 // Each edit is one undo step (MAP_UNDO): an insert, delete or replace of one background object (its line in
@@ -293,6 +295,28 @@ static void New(unsigned char type, unsigned char args, unsigned char x, unsigne
   Field(1, x);
   Field(2, y);
 }
+// collision c has an extra byte in the background list (map_format.inc's _MAP_EXTRA_BACKGROUND: door, text,
+// ledge, script)
+static const unsigned char has_extra[16] = {0, 0, 0, 1, 1, 1, 0, 1};
+#define HAS_EXTRA(c) has_extra[c]
+// u's new object given the panel's collision, and its number where that has one (its old one's dropped)
+static void Collide(void) {
+  unsigned char *b = u + U_NEW, *r = u + U_NEW_REC, n = u[U_NEW_N], a = r[LINE_ARGS];
+  if (HAS_EXTRA(b[0] >> 4)) {
+    --n;
+    --a;
+  }
+  b[0] = (b[0] & 15) | m->coll << 4;
+  Field(0, m->coll);
+  if (HAS_EXTRA(m->coll)) {
+    b[n] = m->extra;
+    Field(a, m->extra);
+    ++n;
+    ++a;
+  }
+  u[U_NEW_N] = n;
+  r[LINE_ARGS] = a;
+}
 static void Stamp(unsigned char i, unsigned char field, unsigned char* b) {
   unsigned int ref = StampWord(m->stamp, 0), a = StampWord(m->stamp, 1);
   unsigned char* r = u + U_NEW_REC + LINE_FIELDS + (field << 1);
@@ -371,7 +395,20 @@ static unsigned char Apply(void) {
   m->anchor[0] = MAP_NONE;
   ++x2;
   ++y2;
-  if (t == MAP_TOOL_TILE || t == MAP_TOOL_TILES) {
+  if (t == MAP_TOOL_COLLIDE) { // a cell (COLLISION) or a rectangle (COLLISION_FILL)
+    k = x2 - x1 == 1 && y2 - y1 == 1;
+    New(k ? OBJ_NONE : OBJ_NONE_FILL, k ? 3 : 5, x1, y1);
+    u[U_NEW_N] = 3;
+    if (!k) {
+      b[3] = x2;
+      b[4] = y2;
+      Field(3, x2);
+      Field(4, y2);
+      u[U_NEW_N] = 5;
+    }
+    Collide();
+  }
+  else if (t == MAP_TOOL_TILE || t == MAP_TOOL_TILES) {
     if (t == MAP_TOOL_TILE) {
       New(OBJ_TILE, 5, x1, y1);
       k = 3;
@@ -440,6 +477,15 @@ static unsigned char Order(unsigned char how) {
   return Push();
 }
 
+// the selection given the panel's collision: 1 if the map changed
+static unsigned char SetCollision(void) {
+  if (!Selected()) return 0;
+  Collide();
+  u[U_OP] = OP_REPLACE;
+  u[U_PICK] = u[U_K];
+  return Push();
+}
+
 unsigned char ModuleMain(MapContext* context) {
   unsigned char request, i, *d, edited = 0, room = 1;
   m = context;
@@ -466,7 +512,9 @@ unsigned char ModuleMain(MapContext* context) {
     }
   }
   else if (request == MAP_ASK_APPLY) edited = Apply();
-  else if (request == MAP_ASK_DELETE || request >= MAP_ASK_EARLIER) edited = Order(request == MAP_ASK_DELETE ? 0 : request - MAP_ASK_EARLIER + 1);
+  else if (request == MAP_ASK_COLLIDE) edited = SetCollision();
+  else if (request == MAP_ASK_DELETE || request == MAP_ASK_EARLIER || request == MAP_ASK_LATER)
+    edited = Order(request == MAP_ASK_DELETE ? 0 : request - MAP_ASK_EARLIER + 1);
   if (edited == 1) room = Do(1);
   if (edited) {
     m->kept = 2;

@@ -115,6 +115,7 @@ static unsigned short GetWord(void) { unsigned char lo = Get(); return lo | (uns
 // tiles [x1, x2) x [y1, y2) of slot's chunk, clipped to it, to fill_tile and fill_pal
 static unsigned char hit_on, hit_x, hit_y, hit_k, hit_before, hb[4], hit_box[4]; // Hit's
 // an object's tiles [x1, x2) x [y1, y2) into hb, Hit's (the union of what it draws)
+static const char glyphs[] = COLLISION_GLYPHS; // (the overlay's: MapContext.overlay)
 static void Cover(unsigned char x1, unsigned char y1, unsigned char x2, unsigned char y2) {
   if (x1 < hb[0]) hb[0] = x1;
   if (y1 < hb[1]) hb[1] = y1;
@@ -125,10 +126,8 @@ static void Fill(unsigned char x1, unsigned char y1, unsigned char x2, unsigned 
   unsigned char *row, i;
   if (x2 > CHUNK) x2 = CHUNK;
   if (y2 > CHUNK) y2 = CHUNK;
-  if (hit_on) {
-    Cover(x1, y1, x2, y2);
-    return;
-  }
+  Cover(x1, y1, x2, y2); // (the overlay's too)
+  if (hit_on) return;
   for (; y1 < y2; ++y1) {
     Window(CHK + ((unsigned short)slot << 2) + (y1 >> 3));
     row = WINDOW + ((y1 & 7) << 6) + x1;
@@ -214,6 +213,11 @@ static void DrawChunk(unsigned char index) {
       default: // MAP_OBJ_NONE_FILL, and what the loader skips the same way
         x2 = Get();
         Cover(x1, y1, x2, Get());
+    }
+    if (m->overlay && t >= 16) { // its collision's letter over what it covers
+      fill_tile = glyphs[t >> 4];
+      fill_pal = 0;
+      Fill(hb[0], hb[1], hb[2], hb[3]);
     }
     t &= 0xF0;
     if (t == COLLISION_DOOR << 4 || t == COLLISION_TEXT << 4 || t == COLLISION_LEDGE << 4 || t == COLLISION_SCRIPT << 4) ++at;

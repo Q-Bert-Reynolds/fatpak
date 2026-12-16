@@ -35,7 +35,7 @@
     {"name": "MAPSAVE", "id": 33, "sources": ["mapsave.c", "lib/mapnames.c", "lib/mapdoc.c", "lib/text.c"]},
     {"name": "MAPIMG", "id": 34, "sources": ["mapimg.c", "lib/mapread.c", "lib/mapdoc.c", "lib/text.c"]},
     {"name": "MAPEDIT", "id": 35, "sources": ["mapedit.c", "lib/mapobj.c", "lib/mapdoc.c", "lib/text.c"]},
-    {"name": "MAPTOOL", "id": 36, "sources": ["maptool.c", "lib/mapobj.c", "lib/mapdoc.c", "lib/tools.c", "lib/text.c"]},
+    {"name": "MAPTOOL", "id": 36, "sources": ["maptool.c", "lib/mapdoc.c", "lib/tools.c", "lib/text.c"]},
     {"name": "GIT", "allocs": 25000, "min_abi": 26, "id": 29, "sources": ["git/git.c"], "sources2": ["git/git_core.c", "git/git_write.c", "git/git_ignore.c", "git/git_refresh.c"], "sources3": ["git/git_object.c", "git/git_inflate.c", "git/git_cat.c", "git/git_message.c"], "sources4": ["git/git_index.c", "git/git_add.c"], "sources5": ["git/git_refs.c", "git/git_status.c", "git/git_commit.c"]}
   ]
 }
