@@ -2855,6 +2855,7 @@ static void MapEdit(const char* image,const char* symbols,const char* data,bool 
         "  SPRITE_PALETTE 1,2,3, 1,2,3, 1,2,3\n"
         "\n"
         "  TEXTS\n"
+        "  TEXT HI, \"Hi\"\n"
         "\n"
         "  DOORS\n"
         "\n"
@@ -2981,6 +2982,14 @@ static void MapEdit(const char* image,const char* symbols,const char* data,bool 
         pad(A_Key);Frames(core,30);pad(Up_Key);
         for(unsigned i=0;i<7;++i)pad(Left_Key);
         Check(row(19).find(" Collision solid ")==0,"page 2: the collision tool, its collision");
+        pad(Right_Key);pad(Right_Key);
+        for(unsigned i=0;i<3;++i){pad(A_Key);Frames(core,10);} // solid, water, door, text
+        Check(row(19).find(" Collision text ")==0,"the next collision: text");
+        for(unsigned i=0;i<3;++i)pad(Right_Key);
+        Check(row(19).find(" Number 0 HI ")==0,"a text's number: its TEXT's name");
+        pad(A_Key);Frames(core,10);
+        Check(row(19).find(" Number 0 HI ")==0,"the next number: round the map's one TEXT");
+        for(unsigned i=0;i<5;++i)pad(Left_Key);
         pad(A_Key);viewing(600);
         Check(row(19).find(" chunk 0  13,1  Collision")==0,"the collision tool");
         pad(A_Key);pad(A_Key);viewing(3000); // its corners: one cell
@@ -2991,9 +3000,9 @@ static void MapEdit(const char* image,const char* symbols,const char* data,bool 
         pad(Down_Key);pad(Down_Key);Frames(core,10); // (the cursor off 13,1)
         if(cell(8,1)==sign || cell(13,1)==placed || getenv("FATPAK_SHOT_ALL"))shot("overlay");
         Check(cell(8,1)!=sign && cell(2,2)==floor && cell(12,1)==placed && cell(13,1)!=placed,
-            "the overlay: the sign's SCRIPT and the new SOLID cell lettered, the rest as drawn"); // (13,1: the selection's corners over it)
+            "the overlay: the sign's SCRIPT and the new TEXT cell lettered, the rest as drawn"); // (13,1: the selection's corners over it)
         pad(Start_Key);pad(Up_Key);pad(A_Key); // CLOSE
-        Check(boxSays("DISCARD",600)<600 && boxText().find("SAVE|DISCARD EDITS|KEEP EDITING|")==0,"CLOSE with edits: SAVE, DISCARD EDITS, KEEP EDITING");
+        Check(boxSays("KEEP EDITING",600)<600 && boxText().find("SAVE|DISCARD EDITS|KEEP EDITING|")==0,"CLOSE with edits: SAVE, DISCARD EDITS, KEEP EDITING"); // (its last line: drawn)
         pad(Down_Key);pad(A_Key);
         for(unsigned waited=0;(byte("_module_busy") || byte("_render_box_top")!=255) && waited<300;++waited)Frames(core,1);
         Frames(core,90);

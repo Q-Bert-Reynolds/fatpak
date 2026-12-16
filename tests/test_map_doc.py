@@ -40,7 +40,7 @@ def build():
   BUILD.mkdir(parents=True, exist_ok=True)
   objs = []
   for name, entry in (('mapload.c', 'MapLoadMain'), ('mapimg.c', 'MapImgMain'), ('mapsave.c', 'MapSaveMain'), ('mapedit.c', 'MapEditMain'),
-                      ('lib/mapdoc.c', None), ('lib/mapread.c', None), ('lib/mapnames.c', None), ('lib/mapobj.c', None), ('lib/text.c', None)):
+                      ('lib/mapdoc.c', None), ('lib/mapread.c', None), ('lib/mapnames.c', None), ('lib/mapobj.c', None), ('lib/mapsym.c', None), ('lib/text.c', None)):
     objs.append(str(BUILD / (Path(name).stem + '.o')))
     run(['gcc', '-O1', '-Wall', '-Werror', '-DHOST_TEST', '-Dint=short'] + ([f'-DModuleMain={entry}'] if entry else []) +
         ['-c', '-o', objs[-1], str(ROOT / 'modules' / name)])
@@ -301,9 +301,9 @@ def editing():
   def after(line, new):
     i = lines.index(line)
     return '\n'.join(lines[:i + 1] + [new] + lines[i + 1:])
-  def edit(*steps, want=None, what=''):
+  def edit(*steps, want=None, what='', text=FIXTURE):
     with tempfile.TemporaryDirectory() as tmp:
-      root = card(tmp, {name: FIXTURE, 'map_stamps.gbstamp': STAMPS})
+      root = card(tmp, {name: text, 'map_stamps.gbstamp': STAMPS})
       out = host(root, name, 'load', *steps, 'dump', str(root / 'a.img'), 'rebuild', 'dump', str(root / 'b.img'), 'save',
                  env={'MAPDOC_CONTEXT': '1'})
       saved = (root / 'maps' / name).read_text()
@@ -351,6 +351,12 @@ def editing():
   edit('pick', '3', '0', 'coll', '6', 'collide',
        want=FIXTURE.replace('  STAMP_FILL DOOR, 2, 8, 6, 10, GBStampBox, 0\n', '  STAMP_FILL GRASS, 2, 8, 6, 10, GBStampBox\n'), what='Set: a door made grass, its number dropped')
   edit('pick', '0', '0', 'coll', '0', 'collide', 'undo', want=FIXTURE, what='Set undone')
+  # a TEXT's number written as its constant (MAPSAVE.MOD), where there's such a TEXT
+  edit('cursor', '12', '3', 'tool', '8', 'coll', '4', 'extra', '0', 'apply',
+       want=after(sprites_a, '  COLLISION  TEXT, 12, 3, MAP_TEST_TEXT_HELLO'), what='a text cell: its constant')
+  more = FIXTURE.replace('  ; a comment line, kept\n', '  TEXT BYE, "Bye"\n  ; a comment line, kept\n')
+  edit('pick', '1', '0', 'coll', '4', 'extra', '1', 'collide', text=more,
+       want=more.replace('  TILE       NONE, 8, 1, 129, 1\n', '  TILE       TEXT, 8, 1, 129, 1, MAP_TEST_TEXT_BYE\n'), what='Set: the second TEXT\'s constant')
   # undo and redo
   edit('cursor', '12', '3', 'tool', '1', 'tile', '130', 'apply', 'pick', '2', '0', 'delete', 'undo', 'undo', want=FIXTURE,
        what='two edits undone')

@@ -7,7 +7,8 @@
 // layout (two spaces, the macro, padded for objects and palettes, its fields joined by ", ", an area's
 // ENCOUNTER levels lined up after the longest species (Unity's export pads them the same), a palette's
 // colours by "," in threes, " ;" and the comment), the file's line ends (LF or CR LF, the last line's too).
-// A map nothing changed in comes out as it was read, but MAP_REVISION, which every save raises.
+// A map nothing changed in comes out as it was read, but MAP_REVISION, which every save raises, and a TEXT
+// collision's number (MAPEDIT.MOD's), written as the TEXT's constant (MAP_<MAP>_TEXT_<NAME>) where there's one.
 //
 // The text goes to <name>.tmp beside the map (ModStream, the host's scratch WRAM: the stream, paths and a
 // buffer), then <name>.bak is removed, the map renamed <name>.bak and the .tmp renamed to the map. A save
@@ -96,6 +97,28 @@ static const char* Nth(const char* list, unsigned char n) {
   return list;
 }
 
+// the kth TEXT's constant (MAP_<MAP>_TEXT_<NAME>, as Unity writes it, from MAP_BEGIN's name in capitals and
+// the TEXT's): 0 if there's no such TEXT
+static unsigned int Name(unsigned char* p) { return p[LINE_STRINGS] & 1 ? p[LINE_FIELDS] | (unsigned int)p[LINE_FIELDS + 1] << 8 : NO_STRING; }
+static unsigned char EmitTextName(unsigned char k) {
+  unsigned int i, map = NO_STRING, text = NO_STRING;
+  unsigned char n = 0, c, *p;
+  for (i = 0; i < doc.lines; ++i) {
+    p = MapLine(i);
+    if (p[LINE_KIND] == K_MAP_BEGIN) map = Name(p);
+    else if (p[LINE_KIND] == K_TEXT) {
+      if (n == k) text = Name(p);
+      ++n;
+    }
+  }
+  if (map == NO_STRING || text == NO_STRING) return 0;
+  EmitText("MAP_");
+  while ((c = MapStrByte(map++))) Emit((unsigned char)(c - 'a') < 26 ? c - ('a' - 'A') : c);
+  EmitText("_TEXT_");
+  EmitString(text);
+  return 1;
+}
+
 // line i as text, and its line end unless it's the last line and the file's had none
 static void EmitLine(unsigned int i) {
   unsigned char kind, k, n, pad, group = 0;
@@ -126,6 +149,8 @@ static void EmitLine(unsigned int i) {
       }
       if (kind >= K_OBJ && !k) EmitText(Nth(map_collision_names, (unsigned char)Field(0)));
       else if (IsString(k)) EmitString(Field(k));
+      else if (kind >= K_OBJ && k + 1 == (map_kind_args[kind - K_MAP_BEGIN] & 15) && Field(0) == COLLISION_TEXT &&
+               EmitTextName((unsigned char)Field(k))); // (a TEXT's number, as MAPEDIT.MOD writes it: its constant)
       else EmitNumber(Field(k) + (kind == K_MAP_REVISION)); // (the revision this save writes)
     }
     if ((rec[LINE_COMMENT] & rec[LINE_COMMENT + 1]) != 0xFF) {

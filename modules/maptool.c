@@ -4,7 +4,8 @@
 //   DISCARD EDITS (0: the host carries the choice out) or KEEP EDITING.
 // - else Select: the panel (lib/tools.c) over the map's bottom five rows, the view snapped to whole tiles (its
 //   rows are the BG map's, ModBackground mode 5): A's tools (MAP_TOOL_*: picking one closes it), the tile
-//   tools' tile and palette, the stamp tools' stamp, the collision tool's collision and number, and what
+//   tools' tile and palette, the stamp tools' stamp, the collision tool's collision and number (a door, text or
+//   script by its record, named in the footer: MAPSAVE.MOD writes a TEXT's as its constant), and what
 //   MAPEDIT.MOD does at once (MAP_RUN with MAP_EDIT): the selection deleted, drawn earlier or later, given the
 //   panel's collision; undo, redo (Ctrl+Z, Ctrl+Y too). The collision overlay's toggle; a second page for
 //   the top row (MapContext.page: the drawing tools, or collision and draw order). The footer
@@ -12,6 +13,7 @@
 // It returns MAP_RUN with run 0, MAPVIEW.MOD again (state MAP_RESUME, kept 1: the screen as it was).
 #include "../build/modules/sdk.h"
 #include "lib/mapobj.h"
+#include "lib/mapsym.h"
 #include "lib/text.h"
 #include "lib/tools.h"
 #include "lib/tool_icons.h"
@@ -59,6 +61,8 @@ static const unsigned char icons[] = { // by button, from MAP_TOOL_SELECT (0: dr
   ICON_SHIFT_L, ICON_SHIFT_R, ICON_SHIFT_L, ICON_SHIFT_R, 0, ICON_DELETE, ICON_SHIFT_D, ICON_SHIFT_U, ICON_UNDO, ICON_REDO,
   ICON_SHIFT_L, ICON_SHIFT_R, ICON_FILL, ICON_SHIFT_L, ICON_SHIFT_R, ICON_OVERLAY, ICON_PAGE};
 static const char glyphs[] = COLLISION_GLYPHS;
+// the records a collision's number counts (door, text, script: the panel steps through them, named); 0: a number
+static const unsigned char extra_kinds[COLLISIONS] = {0, 0, 0, K_DOOR, K_TEXT, 0, 0, K_SCRIPT, 0, 0};
 static const unsigned char twice[16] = { // 4 pixels of a plane, each twice
   0x00, 0x03, 0x0C, 0x0F, 0x30, 0x33, 0x3C, 0x3F, 0xC0, 0xC3, 0xCC, 0xCF, 0xF0, 0xF3, 0xFC, 0xFF};
 
@@ -100,20 +104,50 @@ static void StampStep(unsigned char back) {
   }
 }
 
+// --- The collision's number -----------------------------------------------------------------------------------
+
+// the line of the extra-th record of the collision's kind (extra_kinds), NO_STRING if none; how many there are in
+// map_sym_count (0: a plain number)
+static unsigned int Record(void) {
+  unsigned char kind = extra_kinds[m->coll];
+  map_sym_count = 0;
+  return kind ? MapNth(kind, m->extra) : NO_STRING;
+}
+// its name: a TEXT's, a door's or script's comment
+static unsigned int RecordName(void) {
+  unsigned int at = Record();
+  unsigned char* p;
+  if (at == NO_STRING) return NO_STRING;
+  p = MapLine(at) + (extra_kinds[m->coll] == K_TEXT ? LINE_FIELDS : LINE_COMMENT);
+  return p[0] | (unsigned int)p[1] << 8;
+}
+// the number one back or on, round its records
+static void ExtraStep(unsigned char back) {
+  unsigned char e = back ? m->extra - 1 : m->extra + 1, n;
+  Record();
+  n = map_sym_count;
+  if (n && e >= n) e = back ? n - 1 : 0;
+  m->extra = e;
+}
+
 // --- The panel ------------------------------------------------------------------------------------------------
 
-// the highlighted button's name (the tile's number, the stamp's name, the palette's number after its own)
+// the highlighted button's name (the tile's number, the stamp's name, the palette's number after its own, the
+// number's record's: a TEXT's name, a door's or script's comment)
 static void Label(void) {
   unsigned char id = ToolsId(&tools), i;
-  unsigned int ref;
+  unsigned int ref = NO_STRING;
   char* end = ModString(text, S_MAP_TOOL_SELECT + id);
   if (id == MAP_TOOL_TILE || id == B_PALETTE) end = PutNumber(id == B_PALETTE ? end : PutText(end, " "), id == B_PALETTE ? m->pal : m->tile);
   else if (id == MAP_TOOL_COLLIDE || (id >= B_COLL_PREV && id <= B_SET_COLL))
     end = ModString(id == MAP_TOOL_COLLIDE ? PutText(end, " ") : end, S_MAP_COLL_NONE + m->coll);
-  else if (id == B_EXTRA_PREV || id == B_EXTRA_NEXT) end = PutNumber(end, m->extra);
-  else if (id == MAP_TOOL_STAMP && StampReal(m->stamp)) {
+  else if (id == B_EXTRA_PREV || id == B_EXTRA_NEXT) {
+    end = PutNumber(end, m->extra);
+    ref = RecordName();
+  }
+  else if (id == MAP_TOOL_STAMP && StampReal(m->stamp)) ref = StampWord(m->stamp, 0);
+  if (ref != NO_STRING) {
     *end++ = ' ';
-    ref = StampWord(m->stamp, 0);
     for (i = 0; i < 30 && (*end = MapStrByte(ref + i)) != 0; ++i) ++end;
   }
   *end = 0;
@@ -265,8 +299,7 @@ static unsigned char Pick(unsigned char id) {
   }
   else if (id == B_COLL_PREV) m->coll = m->coll ? m->coll - 1 : 9;
   else if (id == B_COLL_NEXT) m->coll = m->coll == 9 ? 0 : m->coll + 1;
-  else if (id == B_EXTRA_PREV) --m->extra;
-  else if (id == B_EXTRA_NEXT) ++m->extra;
+  else if (id == B_EXTRA_PREV || id == B_EXTRA_NEXT) ExtraStep(id == B_EXTRA_PREV);
   else if (id == B_TILE_PREV) --m->tile;
   else if (id == B_TILE_NEXT) ++m->tile;
   else if (id == B_PALETTE) {

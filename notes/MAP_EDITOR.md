@@ -350,6 +350,27 @@ then new maps: opening an empty .gbmap writes the template (one chunk linked to 
   Set undone. The device test goes to page 2, places a SOLID cell, and turns the overlay on (its
   card now has FatPak's ui_font, so letters show).
 
+**2026-12-15: milestone 7, doors and text by name.**
+
+- **The number by its record.** With door, text or script collision, the panel's number buttons go round
+  the map's DOOR, TEXT or SCRIPT records (lib/mapsym.c's `MapNth`). The footer names the record: a TEXT
+  by its name, a door or script by its trailing comment (`Number 0 StairsDown`). Ledge's number is still
+  a plain number.
+- **TEXT constants.** MAPEDIT.MOD stores a TEXT's number, and MAPSAVE.MOD writes a TEXT collision's number
+  as the TEXT's constant, `MAP_<MAP>_TEXT_<NAME>`, as Unity does. A number with no TEXT stays a number.
+  This also converts numeric TEXT references written by hand, the one exception to the byte-for-byte
+  round trip. Unity's maps already use the constants, so they are unaffected. When TEXTs move to a strings
+  file, only MAPSAVE's `EmitTextName` and the label's name need to change.
+- **Why not in the document.** The first version made the constant a string in the document
+  (MapContext.extra_ref: the string table searched, appended to). It cost MAPTOOL.MOD about 800 bytes,
+  and the string goes stale on REVERT. Converting at save time costs MAPSAVE.MOD about 340 bytes, and it
+  has room.
+- **Space.** MAPTOOL.MOD 193 bytes free (Pick and Label gained stack frames from new locals; helpers
+  `Record`, `RecordName` and `ExtraStep` won back about 550). MAPSAVE.MOD about 3,100. MAPEDIT.MOD unchanged.
+- **Tests.** `editing()`: a TEXT cell saved as its constant, Set to a second TEXT. The device test's map
+  has a TEXT: the panel goes to text collision, and its number shows `Number 0 HI` and goes round the one
+  TEXT. The CLOSE box check now waits for its last line (the box is drawn over a few frames).
+
 ## Milestones
 
 1. **Format.** `map_format.inc` and the v1 to v2 converter. All five maps assemble to
