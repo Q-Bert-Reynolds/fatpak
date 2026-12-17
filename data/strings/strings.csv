@@ -49,7 +49,7 @@ FONT_TILES,item,,8X8 TILES,MOSAICOS 8X8
 RES_160,item,"RESOLUTION: these 3 in order, the ones that work there listed",160x144,160x144
 RES_256,item,,256x224,256x224
 RES_512,item,,512x448,512x448
-VFILE_REBUILD,item,"viewer FILE: these 6 in order (REBUILD only in the map viewer, SAVE in the tile editor and the map's, SAVE AS and REVERT only in the map's)",REBUILD,RECONSTRUIR
+VFILE_REBUILD,item,"viewer FILE: these 8 in order (REBUILD only in the map viewer, SAVE in the tile editor and the map's, SAVE AS and REVERT only in the map's)",REBUILD,RECONSTRUIR
 VFILE_OPEN_AS,item,,OPEN AS,ABRIR COMO
 VFILE_INFO,item,,INFO,INFORMACIÓN
 VFILE_SAVE,item,,SAVE,GUARDAR
@@ -147,7 +147,7 @@ SELECTED,bar,status bar: characters selected,{} selected,{} seleccionados
 LINE_COL,bar,status bar,"Line {}, Col {}","Línea {}, Col {}"
 SAVE_AS,bar,"the name prompt in the header, the name follows",Save as ,Guardar como 
 IN_FOLDER,bar,"the name prompt's footer, the folder follows",in ,en 
-CLOCK_YEAR,item,CLOCK: these 6 in order,Year,Año
+CLOCK_YEAR,item,CLOCK: these 8 in order,Year,Año
 CLOCK_MONTH,item,,Month,Mes
 CLOCK_DAY,item,,Day,Día
 CLOCK_HOUR,item,,Hour,Hora
@@ -336,7 +336,7 @@ MAP_CHUNK_BACK_Q,bar,"a link just set to another chunk: link that one back here 
 MAP_CHUNK_BACK,item,"these 2 in order: the other chunk's opposite side linked here too, or not",LINK BACK,ENLAZAR AMBOS
 MAP_CHUNK_ONE_WAY,item,,ONE WAY,SOLO IDA
 MAP_CHUNK_DOORS,item,"the chunk box's last line: the map's doors' box (MAPDOOR.MOD)",Doors,Puertas
-MAP_DOOR_DOOR,item,"MAPDOOR.MOD's box (a DOOR record: where its collision leads): these 6 in order",Door,Puerta
+MAP_DOOR_DOOR,item,"MAPDOOR.MOD's box (a DOOR record: where its collision leads): these 8 in order",Door,Puerta
 MAP_DOOR_MAP,item,,Map,Mapa
 MAP_DOOR_CHUNK,item,,Chunk,Bloque
 MAP_DOOR_X,item,,X,X
@@ -351,7 +351,7 @@ CC_PASS,box,"compile progress: CC's pass, 1 to 3, above the file and line",Compi
 MODULE_CRASHED,bar,"a module crashed before the last restart (operation:block, FE: an RST $38); /GBCSYS/CRASH.LOG has the details",CRASH LOGGED {}:{},FALLO ANOTADO {}:{}
 HIDDEN_HIDE,item,"HIDDEN FILES: these 2 in order",HIDE,OCULTAR
 HIDDEN_SHOW,item,,SHOW,MOSTRAR
-SORT_NONE,item,"SORT: these 6 in order (SORT_* in src/constants.h); NONE is the folder's own order",NONE,NINGUNO
+SORT_NONE,item,"SORT: these 8 in order (SORT_* in src/constants.h); NONE is the folder's own order",NONE,NINGUNO
 SORT_NAME,item,,NAME,NOMBRE
 SORT_TYPE,item,the file's extension,TYPE,TIPO
 SORT_CREATED,item,,CREATED,CREACIÓN
@@ -422,6 +422,14 @@ MAPEDIT_PATH,row,"MAPEDIT.MOD's path (src/browser/viewer.c: MapModule, MAPTOOL_P
 MAPTOOL_PATH,row,MAPTOOL.MOD's path,/GBCSYS/MODULES/MAPTOOL.MOD,/GBCSYS/MODULES/MAPTOOL.MOD
 MAPCHUNK_PATH,row,MAPCHUNK.MOD's path,/GBCSYS/MODULES/MAPCHUNK.MOD,/GBCSYS/MODULES/MAPCHUNK.MOD
 MAPDOOR_PATH,row,MAPDOOR.MOD's path,/GBCSYS/MODULES/MAPDOOR.MOD,/GBCSYS/MODULES/MAPDOOR.MOD
+PNGVIEW_PATH,row,"the PNG editor's modules' paths (src/browser/viewer.c's MapModule: modules/mapview.h's MAP_PNG_* runs), these 8 in order",/GBCSYS/MODULES/PNGVIEW.MOD,/GBCSYS/MODULES/PNGVIEW.MOD
+PNGEDIT_PATH,row,,/GBCSYS/MODULES/PNGEDIT.MOD,/GBCSYS/MODULES/PNGEDIT.MOD
+PNGTOOL_PATH,row,,/GBCSYS/MODULES/PNGTOOL.MOD,/GBCSYS/MODULES/PNGTOOL.MOD
+PNGLOAD_PATH,row,,/GBCSYS/MODULES/PNGLOAD.MOD,/GBCSYS/MODULES/PNGLOAD.MOD
+PNGSAVE_PATH,row,,/GBCSYS/MODULES/PNGSAVE.MOD,/GBCSYS/MODULES/PNGSAVE.MOD
+PNGEXP_PATH,row,,/GBCSYS/MODULES/PNGEXP.MOD,/GBCSYS/MODULES/PNGEXP.MOD
+PNGDO_PATH,row,,/GBCSYS/MODULES/PNGDO.MOD,/GBCSYS/MODULES/PNGDO.MOD
+PNGSGB_PATH,row,,/GBCSYS/MODULES/PNGSGB.MOD,/GBCSYS/MODULES/PNGSGB.MOD
 TERMINAL_FOOTER,bar,Terminal pad shortcuts,<SELECT>Keyboard <START>Menu,<SELECT>Teclado <START>Menú
 TERMINAL_KEYS_FOOTER,bar,Terminal keyboard shortcuts,↵Run ≡Menu,↵Ejecutar ≡Menú
 TERMINAL_HELP_COMMANDS,row,Terminal help 12 consecutive lines,help pwd cd ls [-al] stat echo,help pwd cd ls [-al] stat echo
@@ -537,3 +545,23 @@ GIT_ROOT_COMMIT,row,"git commit's line, the first commit (after the branch)", (r
 GIT_DETACHED,row,"git commit's line, HEAD detached (in place of the branch)",detached HEAD,HEAD separado
 GIT_IGNORED,row,git add naming a path a .gitignore pattern ignores (without -f),Path is ignored (add -f adds it),La ruta se ignora (add -f la añade)
 GIT_MESSAGE_LONG,row,git commit -F with a message over 8 KiB,Commit message too long,Mensaje de commit demasiado largo
+PNG_READING,box,PNG editor: busy box while it reads the file,Reading image...,Leyendo imagen...
+PNG_UNREADABLE,box,"PNG editor: not a PNG, damaged, or the card failed",Can't read the PNG,No se lee el PNG
+PNG_UNSUPPORTED,box,"PNG editor: RGB, 16-bit, interlaced, over 256 pixels a side",Unsupported PNG,PNG no admitido
+PNG_TOO_BIG,box,PNG editor: the file or its pixels don't fit in memory,PNG too big,PNG muy grande
+PNG_NOT_CELLS,box,PNG editor: a width or height that isn't a multiple of 8,Not in 8x8 cells,No es de celdas 8x8
+PNG_MANY_TILES,box,PNG editor: more than 256 different 8x8 cells,Over 256 tiles,Más de 256 tiles
+PNG_SAVING,box,PNG editor: busy box while it saves,Saving image...,Guardando imagen...
+PNG_REBUILDING,box,"PNG editor: busy box for FILE > REBUILD (writing img2rgbds.py's .tiles, .tilemap and .asm)",Rebuilding...,Reconstruyendo...
+PNG_REBUILT,bar,PNG editor footer: REBUILD wrote the game's files,REBUILT,RECONSTRUIDO
+PNG_NOT_IMG,box,PNG editor: REBUILD needs the PNG under a folder named img (img2rgbds.py's paths),Not under img/,No está en img/
+PNG_FOLDER_SET,box,"PNG editor: REBUILD of a folder's shared tileset or an SGB border, which only img2rgbds.py on a PC does",Rebuild it on a PC,Usa un PC
+PNG_STAMP,bar,"PNG editor's cell view: A's tools (pencil, fill, picker) for whole cells, the footer and the tool panel's names; these 3 in order",Stamp the copied cell,Sellar la celda copiada
+PNG_FILL_CELLS,bar,,Fill matching cells,Rellenar celdas iguales
+PNG_COPY_CELL,bar,,Copy a cell,Copiar una celda
+PNG_ZOOM,bar,"PNG editor's tool panel: switch between the pixel and the cell views; then the cursor's cell's next GBC palette (an indexed image)",Pixels or cells,Píxeles o celdas
+PNG_NEXT_PALETTE,bar,,Next palette,Paleta siguiente
+PNG_NO_CELL,bar,PNG editor: the stamp with nothing copied,Copy a cell first,Copia una celda antes
+PNG_FILL_BIG,bar,PNG editor: a cell fill over the undo steps it has,Fill too big,Relleno muy grande
+PNG_FULL_SCREEN,bar,PNG editor: the pixel view and the tools aren't in SGB full screen,Not in full screen,No en pantalla completa
+PNG_CELLS,bar,"PNG editor footer: after its size, the cells' tiles",tiles,tiles

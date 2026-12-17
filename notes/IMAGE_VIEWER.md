@@ -3,7 +3,7 @@
 [Architecture](ARCHITECTURE.md) · [Modules](MODULES.md) · [Game
 development](GAME_ENGINE.md#pixel-palette-and-font-tools) · [Map editor](MAP_EDITOR.md)
 
-Status: plan (2026-12-16); phase 1 (the decoder core) done, phase 2 next. FatPak edits raw 2bpp `.tiles` and Beisbol
+Status (2026-12-16): built and PC-tested (phases 1–5); device testing next. FatPak edits raw 2bpp `.tiles` and Beisbol
 `.tilemap` files (TILEVIEW/TILETOOL, TMAPVIEW/TMAPTOOL), but the sources those come from are
 PNGs that only `img2rgbds.py` on a PC can convert. This editor opens the PNG itself, edits
 it the way the tile and tilemap editors do, saves it as a PNG, and exports the `.tile`,
@@ -68,124 +68,110 @@ The editors' view of it is derived: the image's cells deduplicated into at most 
 TMAPVIEW draws a `.tilemap`. An edit updates the image rows, then the edited cell's tile
 (a new tile number if it no longer matches a shared tile).
 
-PSRAM (the viewers' blocks, `$0200-$03ff`, one viewer at a time):
+PSRAM (the viewers' blocks, one viewer at a time; `modules/lib/pngdoc.h`):
 
 | Blocks | Use |
 | --- | --- |
 | `$0200` | State across modules and the menu (`PngState`) |
-| `$0201-$0202` | PLTE (up to 256 RGB entries) |
-| `$0203-$0207` | tRNS and small chunks kept for saving |
-| `$0208-$020f` | Display tiles (256 × 16 bytes) |
-| `$0210-$0211` | Cell map: tile number per cell (up to 32×32) |
-| `$0212-$023f` | Undo ring |
+| `$0201-$0208` | Display tiles (256 × 16 bytes) |
+| `$0209-$020a` | Cell map: a tile number a cell |
+| `$020b-$020c` | A palette a cell (bit 7: the cell fill's mark) |
+| `$020d` | The copied cell (64 pixels × 2 bytes) |
+| `$020e` | Kept chunks: file offset and length, 4 bytes each (up to 128) |
+| `$020f-$0210` | PLTE's RGB bytes |
+| `$0211-$0214` | The cell fill's queue |
+| `$0220-$023f` | Undo ring: 64 steps of 256 bytes (a cell's 64 pixels before the change, its place, joined to the step before) |
 | `$0240-$029f` | The PNG file as read (`ModLoad`, up to 48 KiB) |
-| `$02a0-$03bf` | The image rows (up to 140 KiB: 256×256 grey+alpha with filter bytes) |
-| `$03c0-$03fe` | Export and save scratch |
+| `$02a0-$03bf` | The image rows (up to 144 KiB: 256×256 grey+alpha with filter bytes) |
+| `$03c0-$03fe` | REBUILD's scratch (its tileset, hashes, map, palettes) |
 
 ### Modules
 
-A wide module can't read keys (no VBlank), and the inflater alone is about 2.7 KB of the
-7,424-byte page plus 1 KB of tables, so the work splits like the map editor's:
+Each fits one 7,424-byte page but PNGLOAD, which is wide (no keys or frame waits: it reports
+errors through `PngState.error` for PNGVIEW to show):
 
-| Module | Pages | Job |
+| Module | Run | Job |
 | --- | --- | --- |
-| `PNGVIEW.MOD` | 1 | The view and A's tools, interactive (TMAPVIEW/TILEVIEW-like) |
-| `PNGTOOL.MOD` | 1 | Tool panel, undo/redo, the question when leaving with edits |
-| `PNGLOAD.MOD` | 1–2 | Chunks, inflate, unfilter into the image rows; builds the tiles and map |
-| `PNGSAVE.MOD` | 1–2 | SAVE / SAVE AS as PNG; EXPORT of `.tile`, `.tiles`, `.tilemap` (and `.asm`) |
+| `PNGVIEW.MOD` | 18 | The cell view, A's cell tools (stamp, fill, picker), PngDispatch of the menu's choices |
+| `PNGEDIT.MOD` | 19 | The pixel view (TILEVIEW's layout), A's pixel tools (pencil, fill in the cell, picker) |
+| `PNGTOOL.MOD` | 20 | The tool panel (Select), the question when leaving with edits |
+| `PNGLOAD.MOD` | 21 | Chunks, inflate, unfilter into the image rows; the tiles, map and palettes (3 pages) |
+| `PNGSAVE.MOD` | 22 | SAVE / SAVE AS as a PNG |
+| `PNGEXP.MOD` | 23 | FILE > REBUILD: `.tiles`, `.tilemap`, `.asm` as `img2rgbds.py` writes them |
+| `PNGDO.MOD` | 24 | The edits: undo, redo, delete, flips, rotate, shifts, next palette |
+| `PNGSGB.MOD` | 25 | The cell view in SGB fullscreen (scrolling, view only) |
 
-Host: `.png` gets `KIND_PNG` in `ViewKind`, and runs through the map editor's chain
-(`ViewMap`/`MapModule`, `MapContext.run`, `MAP_RUN`): the PNG modules' run numbers follow
-`MAP_DOOR`, their paths are strings after `S_MAPDOOR_PATH`, and their module IDs follow
-`MODULE_MAPDOOR`, so `MapModule` needs no new code. The PNG editor uses `MENU_MAP`'s file
-menu (SAVE, SAVE AS, REVERT; REBUILD hidden or used as EXPORT). Its state goes in
-`MapContext`'s editor union. The host's free bytes on pages 7, 12 and 15 must be measured
-before choosing this; ShowFileView's frame can't grow (see the map editor's notes).
+Host: `ViewKind` gives `.png` `KIND_MAP` (ShowFileView's page 12 has no room for more), and
+MAPVIEW.MOD, the map's first module, hands a PNG to PNGLOAD, so it runs through the map
+editor's chain (`ViewMap`/`MapModule`, `MAP_RUN`): the run numbers follow `MAP_DOOR`, the paths are strings after
+`S_MAPDOOR_PATH`, the module IDs follow `MODULE_MAPDOOR`. The menu is `MENU_MAP`'s: REBUILD
+rebuilds the game's files, SAVE, SAVE AS, REVERT, EDIT's UNDO, REDO, DELETE (PngDispatch
+routes them).
 
-Shared code in `modules/lib/png.c` (pixel access, cell palette, shade↔value) and
-`modules/git/git_inflate.c` used as is (`GitInByte`/`GitOutByte`/`GitOutBack` read the file
-and write/read the image rows in PSRAM, stepping over IDAT chunk boundaries).
+Shared code: `lib/png.c` (chunks, inflate through `git/git_inflate.c`, unfilter, tile
+lines), `lib/pngpix.c` (`png`, `PngSample`), `lib/pngcrc.c`, `lib/pngdoc.c` (the state, PSRAM
+access), `lib/pngcell.c` (a cell's pixels in and out, paint, palette, tile), `lib/pngundo.c`
+(a cell's tile again after an edit, undo steps), `lib/pngredo.c` (undo and redo),
+`lib/pngshow.c` (the cell view on the BG map).
 
 ### Decoding (PNGLOAD)
 
-1. Signature, then chunks: IHDR first (reject interlaced, colour types 2/6, 16-bit,
-   width or height over 256, decoded size over the image blocks); PLTE and tRNS kept;
-   unknown critical chunks rejected; ancillary chunks skipped (their offsets noted for
-   saving). CRC-32 checked on IHDR/PLTE/IDAT.
-2. IDAT data, across any number of IDAT chunks, inflated straight into the image rows
-   (the output is exactly `height × (1 + stride)` bytes; more or less is an error).
-   `GitOutBack` reads the rows already written, so no separate 32 KiB history.
-3. Unfilter in place, row by row, through two WRAM row buffers (up to 513 bytes each).
-4. Build the display tiles and map; report a cell count over 256 tiles as view-only
-   (later: stream the visible cells).
+IHDR first (no interlacing, colour types 2/6 or 16 bits; up to 256 a side); PLTE kept;
+unknown critical chunks rejected; ancillary chunks kept for saving (but tIME). CRC-32
+checked. IDAT inflated straight into the image rows (`GitOutBack` reads the rows already
+written), unfiltered in place, then the cells deduplicated into display tiles. Sizes not a
+multiple of 8, or over 256 different cells, are refused with a reason.
 
-Speed: GIT's inflater decodes a bit at a time. Estimate a few seconds for the largest
-reference file on CGB; ModProgress during it. An asm `Decode` is the first optimisation if
-needed.
+### Viewing and editing
 
-### Viewing (PNGVIEW)
-
-The image on the BG map (`ModBackground`), its deduplicated tiles loaded once and scrolled
-like TMAPVIEW: GBC with the PNG's PLTE colours (BGR555, four a palette, a cell's palette
-from its majority index; greys for greyscale), DMG and SGB at 160×144 in greys. A cursor
-sprite on a cell, the d-pad moving it (B held: four cells), the view following.
-SGB fullscreen: TMAPVIEW's SNES map path, view only at first.
-
-### Editing
-
-Two views of one image, toggled from the tool panel:
-
-- **Pixel view** (TILEVIEW's layout): the cursor's cell 8× with its 2× and 1× copies, the
-  image below as the sheet (its own width, not 16 a row). Pencil, fill (within the cell),
-  picker, colour 0–3; flips, rotate, shifts, copy/paste on the cell. A tile shared by
-  several cells is edited only where the cursor is (the image is pixels, not a tileset).
-- **Cell view** (TMAPVIEW's): the image whole, a cell at a time: stamp a copied cell,
-  fill same cells, picker, flip a cell; on indexed images, the cell's palette (shifts its
-  indices by a multiple of 4).
-
-Undo steps hold a cell's rows before the change (8 rows × up to 4 bytes for ≤8-bit, 8 for
-grey+alpha), as TILETOOL's hold a tile.
+- **Cell view** (PNGVIEW, TMAPVIEW's): the image on the BG map in its PLTE colours (GBC;
+  greys on DMG and SGB), a cursor sprite on a cell; d-pad moves (B held: 4 cells). A: the
+  pencil stamps the copied cell (held while moving: a stroke, one undo), the fill stamps
+  over the matching cells joined to it (up to 64), the picker copies a cell. With nothing
+  copied, the pencil opens the pixel view.
+- **Pixel view** (PNGEDIT, TILEVIEW's): the cell 8× and the image around it below. Pencil,
+  fill within the cell, picker; colours 0–3 painted in the cell's palette (greys: the
+  image's own grey for the shade).
+- **Panel** (Select, PNGTOOL): colours, tools, undo/redo, flips, rotate, shifts, the other
+  view, next palette. Over the cell view an edit runs PNGDO and comes back to the panel.
+- **SGB fullscreen** (PNGSGB): the SNES map, scrolled a pixel a frame; no editing.
 
 ### Saving (PNGSAVE)
 
-The same IHDR (type, depth, size), the kept chunks in their original order (tIME dropped:
-it would be wrong), one IDAT of zlib stored blocks (GIT's `GitStoredHeader`/Adler-32, rows
-with filter 0), IEND. CRC-32 with a 16-entry nibble table. A stored file is about the size
-of the decoded image (≤ 74 KB for the reference); compression (fixed Huffman with run
-lengths) can come later and must still round-trip.
+The same IHDR, the kept chunks before and after IDAT as they came, IDAT compressed with
+fixed Huffman codes (matches with the row above, or 1–2 bytes back) in chunks of 388
+bytes, IEND. Written to `.tmp`, then swapped in through `.bak`: a failed save leaves the
+PNG as it was.
 
-### Exporting (PNGSAVE, FILE > EXPORT)
+### Rebuilding (PNGEXP, FILE > REBUILD)
 
 Bytes identical to `img2rgbds.py`'s for the same image, beside the PNG:
 
 | Image | Outputs |
 | --- | --- |
-| `ui_font`, `simulation`, `baseball_fx`, anything under `maps/` | `<name>.tiles`, every cell in order, no map |
+| `ui_font`, `simulation`, `baseball_fx`, anything under `maps/` | `<name>.tiles` (every cell in order), `<name>.asm` |
 | Other images in `img/`, `players/`, `coaches/`, `maps/` | Deduplicated `<name>.tiles`, `<name>.tilemap` (`_2x` expanded), `<name>.asm` (TILE_COUNT, ROWS/COLUMNS, Colors and PaletteMap for indexed outside `players/`) |
-| Images in other folders | Folder sets: one tileset for the folder's PNGs, or a `<name>.tile` each when every image there is one cell (`play/count/`); later, since it needs each PNG of the folder decoded in turn |
+| Folder sets (other folders), `sgb_border` | Not yet: a box says to rebuild on a PC |
 
-`avatar`, GIF and `sgb_border` rules stay on the PC for now.
+## Tests
+
+- `python3 tests/test_png.py`: the decoder against PIL and `gb_encode` (216 reference PNGs,
+  every format and filter, damaged and unsupported inputs).
+- `python3 tests/test_png_doc.py`: PNGLOAD, PNGSAVE, PNGEXP and PNGDO built natively with
+  16-bit ints (`tests/png_host.c`). Every reference PNG loads to `gb_encode`'s tiles and
+  palettes and saves to the same pixels, palette and chunks (PIL reads it); failed writes
+  and renames leave the PNG; REBUILD matches `img2rgbds.py` byte for byte for all 201
+  images it covers; each edit changes just its cell as PIL says, undo and redo restore it.
 
 ## Phases
 
-1. **Decoder core, PC-tested.** Done: `modules/lib/png.c` (chunks, CRC-32, IDAT through
-   GIT's inflater, unfilter, `PngSample`/`PngTileLine`), checked by `python3
-   tests/test_png.py`. All 216 greyscale/indexed reference PNGs decode to PIL's pixels and
-   `gb_encode`'s tiles and palette map. Every depth and colour type it reads, each filter
-   alone, IDAT a byte a chunk, ancillary chunks and 256×256 also pass. Truncated, bad-CRC,
-   bad-zlib, wrong-length, filter-5, RGB, 16-bit, interlaced, oversized and
-   unknown-critical inputs stop with the right code. It compiles for sm83 without runtime
-   helpers. Chunks are limited to 64 KiB (16-bit lengths).
-2. **PNGLOAD + PNGVIEW, read-only.** Host `KIND_PNG` through the map chain. Gearboy test:
-   open `ui_font.png` and a player, compare VRAM tiles and palettes against the PC decode.
-3. **Saving and pixel editing.** PNGSAVE's PNG writer (re-read by PIL in tests; an
-   unedited save decodes to identical pixels), pixel view, PNGTOOL panel and undo,
-   leave-with-edits question.
-4. **Export.** FILE > EXPORT writes `.tile`/`.tiles`/`.tilemap`/`.asm`; Gearboy test diffs
-   them against `img2rgbds.py`'s on a card image.
-5. **Cell view** tools and palettes.
-6. Later: folder sets, SGB fullscreen editing, compressed saving, an asm inflater, RGB/RGBA
-   (quantised to the nearest shade) and GIF.
+1. **Decoder core.** Done.
+2. **PNGLOAD + PNGVIEW, read-only.** Built, PC-tested; device test next.
+3. **Saving and pixel editing.** Built, PC-tested (save, edits, undo).
+4. **Rebuild.** Built, PC-tested byte for byte.
+5. **Cell view** tools and palettes. Built.
+6. Next: Gearboy and device tests of the views and panel. Later: folder sets, SGB
+   fullscreen editing, an asm inflater, RGB/RGBA (quantised to the nearest shade) and GIF.
 
 ## Standalone alternative
 

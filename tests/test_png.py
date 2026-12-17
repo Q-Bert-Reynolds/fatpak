@@ -36,7 +36,7 @@ def build(folder):
     binary = os.path.join(folder, "test_png")
     subprocess.check_call([os.environ.get("CC", "cc"), "-std=c99", "-O1", "-Wall", "-Wextra",
                            "-Wno-unused-parameter", os.path.join(ROOT, "tests/test_png.c"),
-                           os.path.join(ROOT, "modules/lib/png.c"),
+                           os.path.join(ROOT, "modules/lib/png.c"), os.path.join(ROOT, "modules/lib/pngpix.c"), os.path.join(ROOT, "modules/lib/pngcrc.c"),
                            os.path.join(ROOT, "modules/git/git_inflate.c"), "-o", binary])
     return binary
 

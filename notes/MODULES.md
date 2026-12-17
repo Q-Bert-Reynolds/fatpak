@@ -53,6 +53,16 @@ the build report for sizes and `modules/abi.json` for service versions.
 | `MAPIMG.MOD` | 34 | 1 | v2 map image generation |
 | `MAPEDIT.MOD` | 35 | 1 | Map editor edits and undo |
 | `MAPTOOL.MOD` | 36 | 1 | Map editor tool panel, unsaved-edits question |
+| `MAPCHUNK.MOD` | 37 | 1 | Map editor chunk box |
+| `MAPDOOR.MOD` | 38 | 1 | Map editor doors |
+| `PNGVIEW.MOD` | 39 | 1 | PNG editor cell view (see [IMAGE_VIEWER.md](IMAGE_VIEWER.md)) |
+| `PNGEDIT.MOD` | 40 | 1 | PNG editor pixel view |
+| `PNGTOOL.MOD` | 41 | 1 | PNG editor tool panel, unsaved-edits question |
+| `PNGLOAD.MOD` | 42 | 3 | PNG decoding into PSRAM |
+| `PNGSAVE.MOD` | 43 | 1 | PNG saving |
+| `PNGEXP.MOD` | 44 | 1 | PNG REBUILD: img2rgbds.py's files |
+| `PNGDO.MOD` | 45 | 1 | PNG edits, undo and redo |
+| `PNGSGB.MOD` | 46 | 1 | PNG cell view in SGB fullscreen |
 
 ## Rules
 

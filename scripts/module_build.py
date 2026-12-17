@@ -147,10 +147,28 @@ def sdk(output=OUTPUT):
     write_if_changed(output / 'modules.h', '\n'.join(hosts) + '\n')
     catalog = ['/* Generated module registry; names and IDs stay in modules.json. */',
                '#ifndef FATPAK_MODULE_CATALOG_H', '#define FATPAK_MODULE_CATALOG_H',
-               'typedef struct { unsigned char id; const char* name; } ModuleCatalogEntry;',
-               'static const ModuleCatalogEntry module_catalog[] = {']
-    catalog += [f'  {{{m["id"]}, "{m["name"]}.MOD"}},' for m in manifest()]
-    catalog += ['};', '#endif']
+               '/* Each module: its ID, its name without .MOD, a 0; then 0xFF (packed: TERMREAD\'s page is tight). */',
+               'static const unsigned char module_catalog[] = {']
+    catalog += ['  ' + ', '.join([str(m['id'])] + [f"'{ch}'" for ch in m['name']] + ['0']) + ',' for m in manifest()]
+    catalog += ['  0xFF};',
+                '/* A file name\'s module ID ("NAME.MOD", any case), 0xFF if it isn\'t one. */',
+                'static unsigned char ModuleCatalogId(const char* file) {',
+                '  const unsigned char* p = module_catalog;',
+                '  const char* f;',
+                '  unsigned char id, x, y;',
+                '  while ((id = *p++) != 0xFF) {',
+                '    f = file;',
+                '    do {',
+                '      x = *f++;',
+                '      if (x >= \'a\') x -= 32;',
+                '      y = *p++;',
+                '    } while (y && x == y);',
+                '    if (!y && x == \'.\' && (*f++ | 32) == \'m\' && (*f++ | 32) == \'o\' && (*f++ | 32) == \'d\' && !*f) return id;',
+                '    while (y) y = *p++; /* (a mismatch: the rest of the name) */',
+                '  }',
+                '  return 0xFF;',
+                '}',
+                '#endif']
     write_if_changed(output / 'catalog.h', '\n'.join(catalog) + '\n')
     write_if_changed(output / 'imports.inc', '\n'.join(imports) + '\n')
     write_if_changed(output / 'table.inc', '\n'.join(table) + '\n')

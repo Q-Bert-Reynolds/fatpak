@@ -26,6 +26,15 @@
 #define MAP_TOOL 15  // MAPTOOL.MOD: the tool panel, and the question when leaving with edits
 #define MAP_CHUNK 16 // MAPCHUNK.MOD: the cursor's chunk's box (tile, palette, links, a new chunk)
 #define MAP_DOOR 17  // MAPDOOR.MOD: the doors' box (from MAPCHUNK.MOD's)
+// the PNG editor's (modules/lib/pngdoc.h), the same way: their strings follow S_MAPDOOR_PATH, their IDs MODULE_MAPDOOR
+#define MAP_PNG_VIEW 18 // PNGVIEW.MOD: the cell view
+#define MAP_PNG_EDIT 19 // PNGEDIT.MOD: the pixel view
+#define MAP_PNG_TOOL 20 // PNGTOOL.MOD: the tool panel, undo, leaving with edits
+#define MAP_PNG_LOAD 21 // PNGLOAD.MOD: reads the PNG (the host's first, for a .png)
+#define MAP_PNG_SAVE 22 // PNGSAVE.MOD: SAVE, SAVE AS
+#define MAP_PNG_EXPORT 23 // PNGEXP.MOD: REBUILD, img2rgbds.py's files for the game
+#define MAP_PNG_DO 24 // PNGDO.MOD: an edit from the panel or a key (undo, a flip...)
+#define MAP_PNG_SGB 25 // PNGSGB.MOD: the cell view in SGB fullscreen (view only)
 
 #define MAP_NEW   0 // state: the first run
 #define MAP_BUILT 1 // the host built it: result and status say how that went

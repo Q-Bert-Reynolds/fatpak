@@ -1,28 +1,15 @@
-// PNG reading (png.h). Chunks are read a byte at a time through the caller's PngIn; each chunk's CRC
+// PNG reading (png.h; PngSample is pngpix.c's, CRC-32 pngcrc.c's). Chunks are read a byte at a time through the caller's PngIn; each chunk's CRC
 // is checked. The IDAT chunks feed the inflater as one stream (GitInByte steps over their boundaries).
 #include "png.h"
 
-PngInfo png;
 unsigned char png_error;
-GitU32 png_offset, png_crc;
+GitU32 png_offset;
 
 static unsigned char type[4]; // the chunk's
 static GitU16 left;           // its bytes not read yet
 static unsigned char state;   // what's been read
 #define SEEN_IHDR 1
 #define SEEN_IDAT 2
-
-// --- CRC-32, four bits at a time ---------------------------------------------------------------
-
-static const GitU32 crc_nibbles[16] = {
-  0x00000000UL, 0x1DB71064UL, 0x3B6E20C8UL, 0x26D930ACUL, 0x76DC4190UL, 0x6B6B51F4UL, 0x4DB26158UL, 0x5005713CUL,
-  0xEDB88320UL, 0xF00F9344UL, 0xD6D6A3E8UL, 0xCB61B38CUL, 0x9B64C2B0UL, 0x86D3D2D4UL, 0xA00AE278UL, 0xBDBDF21CUL};
-
-void PngCrc(unsigned char byte) {
-  png_crc ^= byte;
-  png_crc = (png_crc >> 4) ^ crc_nibbles[(unsigned char)png_crc & 15];
-  png_crc = (png_crc >> 4) ^ crc_nibbles[(unsigned char)png_crc & 15];
-}
 
 // --- Chunks --------------------------------------------------------------------------------------
 
@@ -108,6 +95,8 @@ static unsigned char Ihdr(void) {
   else return PNG_BAD;
   if (png.depth == 16) return PNG_UNSUPPORTED;
   png.bpp = bits == 16 ? 2 : 1;
+  for (shift = 0; (1 << shift) != png.depth; ++shift);
+  png.per = 3 - shift; // (8 bits: 0)
   for (shift = 0; (1 << shift) != bits; ++shift); // the row's bits: width << shift
   png.stride = (GitU16)(((GitU32)png.width << shift) + 7) >> 3;
   png.size = 0; // height * (1 + stride), shifted and added
@@ -212,20 +201,7 @@ unsigned char PngUnfilter(unsigned char* row, const unsigned char* prev) {
   return PNG_OK;
 }
 
-// --- Pixels --------------------------------------------------------------------------------------
-
-unsigned char PngSample(const unsigned char* row, GitU16 x) {
-  unsigned char v;
-  switch (png.depth) {
-  case 1: v = row[x >> 3] >> (7 - (x & 7)) & 1; break;
-  case 2: v = row[x >> 2] >> ((3 - (x & 3)) << 1) & 3; break;
-  case 4: v = x & 1 ? row[x >> 1] & 15 : row[x >> 1] >> 4; break;
-  default: return png.bpp == 2 ? row[x << 1] : row[x];
-  }
-  if (png.type == PNG_INDEXED) return v;
-  // a grey under 8 bits scaled to 0-255, as PIL reads it for img2rgbds.py
-  return png.depth == 1 ? (v ? 255 : 0) : png.depth == 2 ? v << 6 | v << 4 | v << 2 | v : v << 4 | v;
-}
+// --- Tiles ---------------------------------------------------------------------------------------
 
 void PngTileLine(const unsigned char* row, GitU16 x, unsigned char* out) {
   unsigned char i, colour, lo = 0, hi = 0, sample;

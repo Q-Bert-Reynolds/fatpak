@@ -23,6 +23,7 @@ typedef struct {
   GitU16 width, height;
   unsigned char depth, type; // bits a sample, colour type
   unsigned char bpp;         // bytes a pixel for the filters (1 under 8 bits)
+  unsigned char per;         // pixels a byte: 1 << per (8 bits: 0)
   GitU16 stride;             // a row's bytes after its filter byte
   GitU16 palette;            // PLTE's entries (0 before it)
   GitU32 size;               // the inflated data: height rows of 1 + stride bytes

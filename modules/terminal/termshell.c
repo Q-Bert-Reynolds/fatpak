@@ -238,12 +238,9 @@ static void ShellModules(void) {
     if (ModDirectory(FS_DIR_NEXT, 0, entry)) { ShellError(S_TERMINAL_ENTRY_ERROR, COMMAND_IO); break; }
     if (!entry->name[0]) break;
     if (entry->dir) continue;
-    for (i = 0; i < sizeof(module_catalog) / sizeof(module_catalog[0]); ++i) {
-      if (!ShellSameName(entry->name, module_catalog[i].name)) continue;
-      found = 1;
-      ShellEmitLine(COMMAND_STDOUT, PutText(PutText(PutNumber(shell_text, module_catalog[i].id), " "), module_catalog[i].name));
-      break;
-    }
+    if ((i = ModuleCatalogId(entry->name)) == 0xFF) continue;
+    found = 1;
+    ShellEmitLine(COMMAND_STDOUT, PutText(PutText(PutNumber(shell_text, i), " "), entry->name));
   }
   ModDirectory(FS_DIR_CLOSE, 0, 0);
   if (!found) ShellError(S_TERMINAL_NO_MODULES, COMMAND_FAILURE);

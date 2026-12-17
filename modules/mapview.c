@@ -863,9 +863,20 @@ static unsigned char View(void) {
 // tiles and drawn chunks still in PSRAM), or with the menu's choice: any state but MAP_RESUME and MAP_PARSED
 // is MAPLOAD.MOD's to carry out (MAP_RUN), which opens a new map, and the rest, through the others (mapview.h);
 // they come back with MAP_PARSED (an image built: view it where m->view says, cleared for a new map) or MAP_RESUME
+// a .png (any case): the PNG editor's (lib/pngdoc.h; the browser opens it as a map)
+static unsigned char Png(const char* name) {
+  const char* ext = name;
+  for (; *name; ++name) if (*name == '.') ext = name + 1;
+  return (ext[0] | 32) == 'p' && (ext[1] | 32) == 'n' && (ext[2] | 32) == 'g' && !ext[3];
+}
+
 unsigned char ModuleMain(MapContext* context) {
   unsigned char i;
   m = context;
+  if (Png(m->name)) {
+    m->run = MAP_PNG_LOAD;
+    return MAP_RUN;
+  }
   if (m->state >= MAP_UNDO_STATE) { // EDIT > UNDO, REDO, DELETE: MAPEDIT.MOD's (a v1 map isn't edited)
     m->request = m->state - (MAP_UNDO_STATE - MAP_ASK_UNDO);
     m->state = MAP_RESUME;

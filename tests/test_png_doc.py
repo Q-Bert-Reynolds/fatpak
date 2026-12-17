@@ -1,0 +1,325 @@
+#!/usr/bin/env python3
+"""The PNG editor's document on a PC (notes/IMAGE_VIEWER.md): PNGLOAD.MOD, PNGSAVE.MOD, PNGEXP.MOD and PNGDO.MOD
+(modules/pngload.c, pngsave.c, pngexp.c, pngdo.c, lib/png*.c) built natively with 16-bit ints and run by
+tests/png_host.c, on beisbolgb's greyscale, grey + alpha and indexed PNGs (BEISBOLGB, default
+~/Projects/beisbol/beisbolgb) and some made here.
+
+- Loading: every cell's tile is gb_encode's, each different tile once, the palettes img2rgbds.py's.
+- Saving: PIL reads the saved PNG as the original (mode, size, pixels, palette), its other chunks kept; read
+  again it loads the same. A failed write or rename leaves the PNG as it was and no .tmp.
+- REBUILD: the .tiles, .tilemap and .asm img2rgbds.py writes for an image in img/, players/, coaches/ or maps/,
+  byte for byte (run here on a copy).
+- Edits: a pixel painted, flips, rotation, shifts, the next palette and delete change the cell as PIL says;
+  undo brings it back, redo again.
+Needs python3 with PIL and gcc.
+"""
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import zlib
+from pathlib import Path
+
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parent.parent
+BUILD = ROOT / 'build/pngdoc'
+HOST = BUILD / 'png_host'
+BEISBOLGB = Path(os.environ.get('BEISBOLGB', os.path.expanduser('~/Projects/beisbol/beisbolgb')))
+STRINGS = {m[1]: int(m[2]) for m in re.finditer(r'#define S_(\w+) (\d+)', (ROOT / 'src/strings.h').read_text())}
+DO = {m[1]: int(m[2]) for m in re.finditer(r'#define PNG_DO_(\w+) (\d+)', (ROOT / 'modules/lib/pngdoc.h').read_text())}
+failed = 0
+
+
+def check(ok, what):
+  global failed
+  if not ok:
+    failed += 1
+    print(f'FAIL: {what}')
+  return ok
+
+
+def run(cmd, **kw):
+  r = subprocess.run(cmd, capture_output=True, text=True, **kw)
+  if r.returncode:
+    sys.exit(f'{" ".join(map(str, cmd))}: {r.stderr}{r.stdout}')
+  return r
+
+
+def build():
+  BUILD.mkdir(parents=True, exist_ok=True)
+  objs = []
+  for name, entry in (('pngload.c', 'PngLoadMain'), ('pngsave.c', 'PngSaveMain'), ('pngexp.c', 'PngExpMain'), ('pngdo.c', 'PngDoMain'),
+                      ('lib/pngdoc.c', None), ('lib/pngcell.c', None), ('lib/pngundo.c', None), ('lib/pngredo.c', None),
+                      ('lib/pngpix.c', None), ('lib/pngcrc.c', None), ('lib/png.c', None), ('lib/text.c', None), ('git/git_inflate.c', None)):
+    objs.append(str(BUILD / (Path(name).stem + '.o')))
+    run(['gcc', '-O1', '-Wall', '-Werror', '-Wno-unused-function', '-DHOST_TEST', '-include', str(ROOT / 'tests/png_host_int.h')] + ([f'-DModuleMain={entry}'] if entry else []) +
+        ['-c', '-o', objs[-1], str(ROOT / 'modules' / name)])
+  run(['gcc', '-O1', '-Wall', '-DHOST_TEST', '-o', str(HOST), str(ROOT / 'tests/png_host.c')] + objs)
+
+
+def host(root, folder, name, *steps, env=None):
+  r = run([str(HOST), folder, name] + [str(s) for s in steps], env={**os.environ, 'PNGDOC_ROOT': str(root), **(env or {})})
+  lines = r.stdout.splitlines()
+  return lines[:-1], [int(v) for v in lines[-1].split()[1:]]
+
+
+# --- img2rgbds.py's ---------------------------------------------------------------------------------
+
+def shades(img):
+  """a pixel's shade 0-3 and palette, as gb_encode reads it"""
+  if img.mode == 'P':
+    return [(p & 3, p >> 2) for p in img.getdata()]
+  grey = img.convert('L') if img.mode == 'LA' else img
+  if grey.mode != 'L':
+    grey = grey.convert('L')
+  return [(p >> 6, 0) for p in grey.getdata()]
+
+
+def cells(img):
+  """each cell's tile (16 bytes) and palette, row by row"""
+  w, h = img.size
+  px = shades(img)
+  out = []
+  for cy in range(h // 8):
+    for cx in range(w // 8):
+      tile = bytearray()
+      count = [0] * 8
+      for y in range(8):
+        lo = hi = 0
+        for x in range(8):
+          shade, pal = px[(cy * 8 + y) * w + cx * 8 + x]
+          colour = 3 - shade
+          lo = lo << 1 | (colour & 1)
+          hi = hi << 1 | colour >> 1
+          count[pal & 7] += 1
+        tile += bytes((lo, hi))
+      out.append((bytes(tile), max(range(8), key=lambda i: (count[i], -i)) if img.mode == 'P' else 0))
+  return out
+
+
+def references():
+  for path in sorted((BEISBOLGB / 'img').rglob('*.png')):
+    with Image.open(path) as img:
+      if img.mode in ('P', 'L', 'LA') and img.size[0] % 8 == 0 and img.size[1] % 8 == 0:
+        yield path
+
+
+def place(root, src, rel):
+  to = root / rel
+  to.parent.mkdir(parents=True, exist_ok=True)
+  shutil.copyfile(src, to)
+  return '/' + str(rel.parent), rel.name
+
+
+# --- Loading ---------------------------------------------------------------------------------------
+
+def test_load(tmp):
+  n = 0
+  for path in references():
+    rel = path.relative_to(BEISBOLGB)
+    folder, name = place(tmp, path, rel)
+    dump = tmp / 'cells.bin'
+    lines, st = host(tmp, folder, name, 'load', 'cells', dump)
+    if not check(lines[0].split()[6] == '0', f'{rel} loads: {lines[0]}'):
+      continue
+    with Image.open(path) as img:
+      want = cells(img)
+      w, h = img.size
+    data = dump.read_bytes()
+    k = len(want)
+    tmap, attr, tiles = data[:k], data[k:2 * k], data[2 * k:]
+    unique = len({t for t, _ in want})
+    check(st[:2] == [w, h] and st[5:7] == [w // 8, h // 8], f'{rel} size {st}')
+    check(st[7] == unique, f'{rel} tiles {st[7]}, {unique} different')
+    bad = [i for i, (t, p) in enumerate(want) if tiles[tmap[i] * 16:tmap[i] * 16 + 16] != t or attr[i] != p]
+    check(not bad, f'{rel} cells {bad[:5]}')
+    n += 1
+  print(f'loaded {n} reference PNGs')
+
+
+# --- Saving ----------------------------------------------------------------------------------------
+
+def chunks(data):
+  out, at = [], 8
+  while at < len(data):
+    n, kind = struct.unpack('>I4s', data[at:at + 8])
+    out.append((kind, data[at + 8:at + 8 + n]))
+    at += 12 + n
+  return out
+
+
+def same_image(a, b):
+  with Image.open(a) as x, Image.open(b) as y:
+    if x.mode != y.mode or x.size != y.size or list(x.getdata()) != list(y.getdata()):
+      return False
+    return x.mode != 'P' or x.getpalette() == y.getpalette()
+
+
+def test_save(tmp):
+  n = 0
+  for path in references():
+    rel = path.relative_to(BEISBOLGB)
+    folder, name = place(tmp, path, rel)
+    before = (tmp / rel).read_bytes()
+    lines, st = host(tmp, folder, name, 'load', 'saveas', 'saved.png')
+    saved = tmp / rel.parent / 'saved.png'
+    if not check(lines[1].endswith(f'#{STRINGS["SAVED"]}') and saved.exists(), f'{rel} saved: {lines[1]}'):
+      continue
+    check(same_image(path, saved), f'{rel} saved as it was')
+    kept = [c for c in chunks(before) if c[0] not in (b'IDAT', b'tIME')]
+    check([c for c in chunks(saved.read_bytes()) if c[0] != b'IDAT'] == kept, f'{rel} its chunks kept')
+    check((tmp / rel).read_bytes() == before, f'{rel} untouched by SAVE AS')
+    a, b = tmp / 'a.bin', tmp / 'b.bin'
+    host(tmp, folder, name, 'load', 'cells', a)
+    host(tmp, folder, 'saved.png', 'load', 'cells', b)
+    check(a.read_bytes() == b.read_bytes(), f'{rel} loads again the same')
+    n += 1
+  print(f'saved {n} reference PNGs')
+
+
+def test_save_failures(tmp):
+  path = next(references())
+  for env in ({'PNGDOC_FAIL_WRITE': '1'}, {'PNGDOC_FAIL_WRITE': '3'}, {'PNGDOC_SHORT_WRITE': '2'}, {'PNGDOC_FAIL_RENAME': '1'}, {'PNGDOC_FAIL_RENAME': '2'}):
+    folder, name = place(tmp, path, Path('img/f.png'))
+    before = (tmp / 'img/f.png').read_bytes()
+    lines, st = host(tmp, folder, name, 'load', 'paint', 0, 0, 0, 'paint', 1, 0, 3, 'save', env=env)
+    check(not lines[1].endswith(f'#{STRINGS["SAVED"]}'), f'{env}: says it failed: {lines[1]}')
+    check((tmp / 'img/f.png').read_bytes() == before, f'{env}: the PNG as it was')
+    check(not (tmp / 'img/f.tmp').exists() and not (tmp / 'img/f.bak').exists(), f'{env}: no .tmp, .bak')
+    check(st[10] == 1, f'{env}: still unsaved')
+  lines, st = host(tmp, folder, name, 'load', 'paint', 0, 0, 0, 'save')
+  check(lines[1].endswith(f'#{STRINGS["SAVED"]}') and st[10] == 0, 'saves after')
+  check(sorted(p.name for p in (tmp / 'img').iterdir()) == ['f.png'], 'only the PNG left')
+
+
+# --- REBUILD ---------------------------------------------------------------------------------------
+
+def img2rgbds(root, rels):
+  """beisbolgb's img2rgbds.py on root's copies"""
+  code = '''
+import os, sys
+sys.path.insert(0, sys.argv[1])
+os.chdir(sys.argv[1])
+import img2rgbds
+os.chdir(sys.argv[2])
+for rel in sys.argv[3:]:
+  img2rgbds.img_to_asm("./" + rel)
+'''
+  run([sys.executable, '-c', code, str(BEISBOLGB), str(root)] + [str(r) for r in rels])
+
+
+def test_rebuild(tmp):
+  ours, theirs = tmp / 'ours', tmp / 'theirs'
+  rels = []
+  for path in references():
+    rel = path.relative_to(BEISBOLGB)
+    if rel.parent.name not in ('img', 'players', 'coaches', 'maps') or 'sgb_border' in rel.name:
+      continue
+    place(ours, path, rel)
+    place(theirs, path, rel)
+    rels.append(rel)
+  img2rgbds(theirs, rels)
+  for rel in rels:
+    lines, st = host(ours, '/' + str(rel.parent), rel.name, 'load', 'rebuild')
+    check(lines[1].endswith(f'#{STRINGS["PNG_REBUILT"]}'), f'{rel} rebuilt: {lines[1]}')
+    for ext in ('.asm', '.tiles', '.tilemap'):
+      a, b = ours / rel.with_suffix(ext), theirs / rel.with_suffix(ext)
+      if b.exists() or a.exists():
+        check(a.exists() and b.exists() and a.read_bytes() == b.read_bytes(), f'{rel.with_suffix(ext)} as img2rgbds.py writes it')
+  print(f'rebuilt {len(rels)} reference PNGs')
+  folder, name = place(ours, next(references()), Path('img/ui/set.png'))
+  lines, _ = host(ours, folder, name, 'load', 'rebuild')
+  check(lines[1].endswith(f'#{STRINGS["PNG_FOLDER_SET"]}'), f'a folder set says to rebuild on a PC: {lines[1]}')
+  folder, name = place(ours, next(references()), Path('art/x.png'))
+  lines, _ = host(ours, folder, name, 'load', 'rebuild')
+  check(lines[1].endswith(f'#{STRINGS["PNG_NOT_IMG"]}'), f'outside img/: {lines[1]}')
+
+
+# --- Edits -----------------------------------------------------------------------------------------
+
+def write_png(path, mode, size, data, palette=None):
+  img = Image.new(mode, size)
+  img.putdata(data)
+  if palette:
+    img.putpalette(palette)
+  img.save(path)
+
+
+def pixels(path):
+  with Image.open(path) as img:
+    return img.mode, img.size, list(img.getdata())
+
+
+def cell(px, w, cx, cy):
+  return [[px[(cy * 8 + y) * w + cx * 8 + x] for x in range(8)] for y in range(8)]
+
+
+def test_edits(tmp):
+  import random
+  rnd = random.Random(5)
+  for mode, depth, palette in (('P', 8, list(range(48)) * 2), ('L', 8, None)):
+    w, h = 24, 16
+    if mode == 'P':
+      data = [rnd.randrange(12) for _ in range(w * h)]
+    else:
+      data = [rnd.choice((0, 85, 170, 255)) for _ in range(w * h)]
+    write_png(tmp / 'e.png', mode, (w, h), data, palette)
+    m0, s0, px0 = pixels(tmp / 'e.png')
+    c0 = cell(px0, w, 1, 1)
+
+    def after(*steps):
+      host(tmp, '/', 'e.png', 'load', 'cursor', 1, 1, *steps, 'saveas', 'out.png')
+      return pixels(tmp / 'out.png')[2]
+
+    ops = {
+      'FLIP_H': [row[::-1] for row in c0],
+      'FLIP_V': c0[::-1],
+      'ROTATE': [[c0[7 - x][y] for x in range(8)] for y in range(8)],
+      'SHIFT_L': [row[1:] + row[:1] for row in c0],
+      'SHIFT_R': [row[-1:] + row[:-1] for row in c0],
+      'SHIFT_U': c0[1:] + c0[:1],
+      'SHIFT_D': c0[-1:] + c0[:-1],
+    }
+    if mode == 'P':
+      ops['PALETTE'] = [[v + 4 if v + 4 < 32 else v & 3 for v in row] for row in c0]
+    for op, want in ops.items():
+      px = after('do', DO[op])
+      check(cell(px, w, 1, 1) == want, f'{mode} {op}')
+      others = [i for i in range(w * h) if not (8 <= i % w < 16 and 8 <= i // w < 16) and px[i] != px0[i]]
+      check(not others, f'{mode} {op}: only its cell')
+      check(after('do', DO[op], 'undo') == px0, f'{mode} {op} undone')
+      check(after('do', DO[op], 'undo', 'redo') == px, f'{mode} {op} redone')
+    px = after('delete') # colour 0, white: shade 3, an indexed image's first palette
+    check(all(v == (3 if mode == 'P' else 255) for row in cell(px, w, 1, 1) for v in row), f'{mode} delete')
+    if mode == 'P':
+      count = [0] * 8
+      for row in c0:
+        for v in row:
+          count[(v >> 2) & 7] += 1
+      pal = max(range(8), key=lambda i: (count[i], -i))
+      want = (pal << 2 | 3, pal << 2 | 0)
+    else:
+      want = (255, 0)
+    px = after('paint', 9, 10, 0, 'paint', 10, 10, 3) # the cell's palette (its most pixels')
+    check((px[10 * w + 9], px[10 * w + 10]) == want, f'{mode} painted {px[10 * w + 9]} {px[10 * w + 10]}, not {want}')
+    check(after('paint', 9, 10, 0, 'paint', 10, 10, 3, 'undo', 'undo') == px0, f'{mode} paint undone')
+  print('edits checked')
+
+
+def main():
+  if not BEISBOLGB.is_dir():
+    sys.exit(f'no {BEISBOLGB} (set BEISBOLGB)')
+  build()
+  for test in (test_load, test_save, test_save_failures, test_rebuild, test_edits):
+    with tempfile.TemporaryDirectory() as tmp:
+      test(Path(tmp))
+  print('png doc: ' + ('all passed' if not failed else f'{failed} failed'))
+  sys.exit(1 if failed else 0)
+
+
+if __name__ == '__main__':
+  main()
