@@ -8,6 +8,9 @@
 //   colours, RGB / 8 rounded as Python does) and PaletteMap outside players/, the INCBINs)
 // The INCBIN paths start at img/. Images in other folders share their folder's tileset (img2rgbds.py's folder
 // sets), and SGB borders are converted for the SNES: those say to rebuild on a PC.
+// A GIF (gif_to_asm, any folder under img/): <name>.tiles (each different cell of every frame once), a
+// <name><frame>.tilemap a frame (_2x as a PNG's) and <name>.asm (TILE_COUNT, the Tiles INCBIN, each frame's
+// ROWS, COLUMNS and TileMap INCBIN). One that isn't animated has none.
 #include "lib/pngdoc.h"
 #include "lib/stream.h"
 #include "lib/text.h"
@@ -23,7 +26,8 @@ static unsigned char *buffer, result, doubled, tiles_only, has_map, colours;
 static unsigned int fill, count, cells;
 static unsigned int pixels[64];
 static unsigned char tile[16], max_index;
-static char name[40], upper[40], pascal[48], rel[160];
+static char name[40], upper[40], pascal[48], rel[160], tag[4]; // (tag: a GIF's frame number, else empty)
+static unsigned char frame;
 
 // --- Writing -------------------------------------------------------------------------------------
 
@@ -49,11 +53,11 @@ static void Number(unsigned int n) {
   Text(digits);
 }
 
-// dir/name.ext opened for writing (the path in the buffer, then the buffer emptied)
+// dir/name<tag>.ext opened for writing (the path in the buffer, then the buffer emptied)
 static void Open(const char* ext) {
   char* d = PutText((char*)buffer, m->dir);
   *d++ = '/';
-  PutText(PutText(d, name), ext)[0] = 0;
+  PutText(PutText(PutText(d, name), tag), ext)[0] = 0;
   st->data = (const char*)buffer;
   fill = 0;
   if (!result) result = ModStream(STREAM_REPLACE_OPEN, st);
@@ -96,8 +100,11 @@ static unsigned int Names(void) {
       if (p[1] == 'i' && p[2] == 'm' && p[3] == 'g' && (!p[4] || p[4] == '/')) img = p + 1;
     }
   if (!img) return S_PNG_NOT_IMG;
-  if (!Is(folder, "img") && !Is(folder, "players") && !Is(folder, "coaches") && !Is(folder, "maps")) return S_PNG_FOLDER_SET;
-  if (Has(name, "sgb_border")) return S_PNG_FOLDER_SET;
+  if (png.type == PNG_GIF) {
+    if (s.frames < 2) return S_PNG_STILL;
+  }
+  else if (!Is(folder, "img") && !Is(folder, "players") && !Is(folder, "coaches") && !Is(folder, "maps")) return S_PNG_FOLDER_SET;
+  else if (Has(name, "sgb_border")) return S_PNG_FOLDER_SET;
   PutText(PutText(PutText(rel, img), "/"), name)[0] = 0;
   for (i = k = 0; (c = name[i]); ++i) { // PascalCase: _ joins words, each capitalised; these characters go
     upper[i] = c >= 'a' && c <= 'z' ? c - 32 : c;
@@ -108,8 +115,8 @@ static unsigned int Names(void) {
   upper[i] = 0;
   pascal[k] = 0;
   doubled = Has(name, "_2x");
-  tiles_only = Is(name, "ui_font") || Is(name, "simulation") || Is(name, "baseball_fx") || Has(rel, "maps");
-  has_map = !Is(name, "health_bar") && !Has(name, "sprites");
+  tiles_only = png.type != PNG_GIF && (Is(name, "ui_font") || Is(name, "simulation") || Is(name, "baseball_fx") || Has(rel, "maps"));
+  has_map = png.type == PNG_GIF || (!Is(name, "health_bar") && !Has(name, "sprites"));
   colours = png.type == PNG_INDEXED && !Has(rel, "players");
   return 0;
 }
@@ -135,13 +142,18 @@ static unsigned int Add(void) {
   return t;
 }
 
-static void Tiles(void) {
-  unsigned char x, y, i, v;
+static unsigned char Tiles(void) { // 0 if there are over 256 (a GIF's frames together), or over X_MAP's 1024 cells
+  unsigned char x, y, i, v, f;
   unsigned int k = 0, t;
   count = 0;
   max_index = 0;
+  for (f = 0; f < s.frames || !f; ++f) {
+  if (png.type == PNG_GIF) {
+    s.rows_block = PNG_ROWS + PngTimes(f, s.frame_blocks);
+  }
   for (y = 0; y < s.rows; ++y)
     for (x = 0; x < s.cols; ++x, ++k) {
+      if (k == 1024) return 0;
       PngCell(x, y, pixels, 0);
       PngTile(pixels, tile);
       t = Add();
@@ -150,6 +162,9 @@ static void Tiles(void) {
       if (png.type == PNG_INDEXED)
         for (i = 0; i < 64; ++i) if ((v = (unsigned char)pixels[i]) > max_index) max_index = v;
     }
+  }
+  s.rows_block = PNG_ROWS + PngTimes(s.frame, s.frame_blocks);
+  return count <= 256;
 }
 
 // --- The files -----------------------------------------------------------------------------------
@@ -161,9 +176,10 @@ static void Line(const char* a, const char* b, const char* c) { // a b c and a l
   Out('\n');
 }
 
-static void Def(const char* what, unsigned int n) { // DEF _NAME_<what> EQU n
+static void Def(const char* what, unsigned int n) { // DEF _NAME<tag>_<what> EQU n
   Text("DEF _");
   Text(upper);
+  Text(tag);
   Text(what);
   Text(" EQU ");
   Number(n);
@@ -204,13 +220,15 @@ static void Colours(void) {
   }
 }
 
+static void Tag(void) { PutNumber(tag, frame)[0] = 0; } // a GIF's frame's number after the names
+
 static void Asm(void) {
   Open(".asm");
   Text("IF !DEF(_");
   Text(upper);
   Text("_TILE_COUNT)\n");
-  Def("_TILE_COUNT", tiles_only || doubled ? cells : count);
-  if (!tiles_only) {
+  Def("_TILE_COUNT", (tiles_only || doubled) && png.type != PNG_GIF ? cells : count);
+  if (!tiles_only && png.type != PNG_GIF) {
     if (has_map) {
       Def("_ROWS", (unsigned int)s.rows << doubled);
       Def("_COLUMNS", (unsigned int)s.cols << doubled);
@@ -221,12 +239,21 @@ static void Asm(void) {
   Text(pascal);
   Text("Tiles: INCBIN \"");
   Line(rel, ".tiles", "\"");
-  if (!tiles_only && has_map) {
-    Text("_");
-    Text(pascal);
-    Text("TileMap: INCBIN \"");
-    Line(rel, ".tilemap", "\"");
+  for (frame = 0; frame < s.frames || !frame; ++frame) { // (a GIF's frames, else once)
+    if (png.type == PNG_GIF) {
+      Tag();
+      Def("_ROWS", (unsigned int)s.rows << doubled);
+      Def("_COLUMNS", (unsigned int)s.cols << doubled);
+    }
+    if (!tiles_only && has_map) {
+      Text("_");
+      Text(pascal);
+      Text(tag);
+      Text("TileMap: INCBIN \"");
+      Line(rel, tag, ".tilemap\"");
+    }
   }
+  tag[0] = 0;
   Text("ENDC\n");
   Close();
 }
@@ -240,13 +267,13 @@ static void TileFile(void) {
   Close();
 }
 
-static void MapFile(void) {
+static void MapFile(unsigned int base) { // (base: the frame's first cell in X_MAP)
   unsigned char y, x, half, quarter;
   unsigned int k;
   Open(".tilemap");
   for (y = 0; y < s.rows; ++y)
     for (half = 0; half <= doubled; ++half)
-      for (x = 0, k = PngCellIndex(0, y); x < s.cols; ++x, ++k)
+      for (x = 0, k = base + PngCellIndex(0, y); x < s.cols; ++x, ++k)
         if (!doubled) Out(*PngAt(X_MAP, k));
         else for (quarter = 0; quarter < 2; ++quarter) Out((*PngAt(X_MAP, k) << 2) + (half << 1) + quarter);
   Close();
@@ -254,7 +281,7 @@ static void MapFile(void) {
 
 unsigned char ModuleMain(MapContext* context) {
   ModuleStream* scratch;
-  unsigned int why;
+  unsigned int why, base;
   PngBegin(context);
   m->state = MAP_RESUME;
   if (s.magic != PNG_MAGIC) return PngView();
@@ -270,9 +297,21 @@ unsigned char ModuleMain(MapContext* context) {
     return PngView();
   }
   ModBox(Str(S_PNG_REBUILDING));
-  Tiles();
+  if (!Tiles()) {
+    ModHideBox();
+    ModBox(Str(S_PNG_MANY_TILES));
+    while (!ModKey());
+    ModHideBox();
+    return PngView();
+  }
   TileFile();
-  if (!tiles_only && has_map) MapFile();
+  if (png.type == PNG_GIF)
+    for (frame = 0, base = 0; frame < s.frames; ++frame, base += cells) {
+      Tag();
+      MapFile(base);
+    }
+  else if (!tiles_only && has_map) MapFile(0);
+  tag[0] = 0;
   Asm();
   ModHideBox();
   ModBox(Str(result == 0xFF ? S_DISK_FULL : result ? S_SD_ERROR : S_PNG_REBUILT));

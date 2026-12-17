@@ -42,7 +42,7 @@ extern void SetWindowBlock(unsigned int block);
 #define KIND_ANIM  4
 #define KIND_TILEMAP 5
 
-// KIND_TILES for a .tiles, .tile or .2bpp name, KIND_MAP for .gbmap and .png (MAPVIEW.MOD hands a PNG to the PNG editor), KIND_CSV for .csv, KIND_ANIM for .gbms, KIND_TILEMAP for .tilemap, by the last
+// KIND_TILES for a .tiles, .tile or .2bpp name, KIND_MAP for .gbmap, .png and .gif (MAPVIEW.MOD hands them to the PNG editor), KIND_CSV for .csv, KIND_ANIM for .gbms, KIND_TILEMAP for .tilemap, by the last
 // extension, any case, else KIND_HEX. Each candidate ends in its kind (below 32), which the name's NUL
 // (| $20: a space, which FAT names can't end in) reaches together with it; a 0 ends the list.
 static unsigned char ViewKind(const char* name) __naked {
@@ -89,7 +89,7 @@ static unsigned char ViewKind(const char* name) __naked {
 	jr	nz, .next
 	ret ;// the list's end: KIND_HEX
 .exts:
-	db	"tiles", KIND_TILES, "tile", KIND_TILES, "2bpp", KIND_TILES, "gbmap", KIND_MAP, "csv", KIND_CSV, "gbms", KIND_ANIM, "tilemap", KIND_TILEMAP, "png", KIND_MAP, 0
+	db	"tiles", KIND_TILES, "tile", KIND_TILES, "2bpp", KIND_TILES, "gbmap", KIND_MAP, "csv", KIND_CSV, "gbms", KIND_ANIM, "tilemap", KIND_TILEMAP, "png", KIND_MAP, "gif", KIND_MAP, 0
   __endasm;
 }
 

@@ -5,7 +5,7 @@
 // - PNG_ASK_PANEL: Select: the tool panel (lib/tools.c) in the view's bottom five rows: the colours, A's tools
 //   (picking one closes it), undo and redo; then the cursor's cell flipped, rotated or shifted, the other view
 //   (pixels or cells), and the cell's next palette (an indexed image: each index + 4, past the palette back to
-//   the first). Over the cell view (the BG map's $9C00 rows, ModBackground mode 5, as TMAPTOOL's) a change shows
+//   the first; a GIF: its next frame). Over the cell view (the BG map's $9C00 rows, ModBackground mode 5, as TMAPTOOL's) a change shows
 //   at once; over the pixel view (raw tile rows, as TILETOOL's) a change closes it, the view showing it. The
 //   footer names the highlighted button. B or Select closes it; Start closes it and opens the menu.
 // Then the view again (MAP_RUN), which draws everything.
@@ -45,7 +45,7 @@ static void Say(unsigned int id) {
 
 static void Label(void) { // the highlighted button's name
   unsigned char id = ToolsId(&tools);
-  Say(id >= B_ZOOM ? S_PNG_ZOOM + id - B_ZOOM : cells && id >= PNG_PENCIL && id <= PNG_PICKER ? S_PNG_STAMP + id - PNG_PENCIL : S_TOOL_WHITE + id);
+  Say(id == B_PALETTE && png.type == PNG_GIF ? S_PNG_NEXT_FRAME : id >= B_ZOOM ? S_PNG_ZOOM + id - B_ZOOM : cells && id >= PNG_PENCIL && id <= PNG_PICKER ? S_PNG_STAMP + id - PNG_PENCIL : S_TOOL_WHITE + id);
 }
 
 // the panel's rows: bit 0 its first row of buttons, bit 1 its second (3: the separator too)
@@ -94,7 +94,7 @@ unsigned char ToolsButton(unsigned char id, unsigned char lit, unsigned char* ar
   unsigned char y, *q;
   unsigned int inner, edge, lo, hi;
   if (id > B_BLACK) {
-    ToolsIcon(id == B_ZOOM ? ICON_ZOOM : id == B_PALETTE ? ICON_PALETTE : id - PNG_PENCIL, art);
+    ToolsIcon(id == B_ZOOM ? ICON_ZOOM : id != B_PALETTE ? id - PNG_PENCIL : png.type == PNG_GIF ? ICON_PAGE : ICON_PALETTE, art);
     return 1;
   }
   for (y = 0; y < 16; ++y) {

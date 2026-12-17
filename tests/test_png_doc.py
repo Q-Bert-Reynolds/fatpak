@@ -53,11 +53,12 @@ def run(cmd, **kw):
 def build():
   BUILD.mkdir(parents=True, exist_ok=True)
   objs = []
-  for name, entry in (('pngload.c', 'PngLoadMain'), ('pngsave.c', 'PngSaveMain'), ('pngexp.c', 'PngExpMain'), ('pngdo.c', 'PngDoMain'),
+  for name, entry in (('pngload.c', 'PngLoadMain'), ('pngsave.c', 'PngSaveModule'), ('gifsave.c', 'GifSaveModule'), ('pngexp.c', 'PngExpMain'), ('pngdo.c', 'PngDoMain'),
                       ('lib/pngdoc.c', None), ('lib/pngcell.c', None), ('lib/pngundo.c', None), ('lib/pngredo.c', None),
-                      ('lib/pngpix.c', None), ('lib/pngcrc.c', None), ('lib/png.c', None), ('lib/text.c', None), ('git/git_inflate.c', None)):
+                      ('lib/pngpix.c', None), ('lib/pngcrc.c', None), ('lib/pngscan.c', None), ('lib/pngtile.c', None), ('lib/gifread.c', None), ('lib/pngfile.c', None), ('lib/png.c', None), ('lib/text.c', None), ('git/git_inflate.c', None)):
     objs.append(str(BUILD / (Path(name).stem + '.o')))
     run(['gcc', '-O1', '-Wall', '-Werror', '-Wno-unused-function', '-DHOST_TEST', '-include', str(ROOT / 'tests/png_host_int.h')] + ([f'-DModuleMain={entry}'] if entry else []) +
+        {'pngsave.c': ['-DPngWrite=PngWritePng'], 'gifsave.c': ['-DPngWrite=PngWriteGif']}.get(name, []) +
         ['-c', '-o', objs[-1], str(ROOT / 'modules' / name)])
   run(['gcc', '-O1', '-Wall', '-DHOST_TEST', '-o', str(HOST), str(ROOT / 'tests/png_host.c')] + objs)
 
@@ -104,6 +105,20 @@ def cells(img):
   return out
 
 
+def gif_frames(path):
+  """each frame's cells as img2rgbds.py's gif_to_asm reads it (gb_encode of the frame as RGB)"""
+  with Image.open(path) as img:
+    out = []
+    for k in range(img.n_frames):
+      img.seek(k)
+      out.append(cells(img.convert('RGB')))
+    return out, img.size
+
+
+def gifs():
+  return sorted((BEISBOLGB / 'img').rglob('*.gif'))
+
+
 def references():
   for path in sorted((BEISBOLGB / 'img').rglob('*.png')):
     with Image.open(path) as img:
@@ -144,6 +159,28 @@ def test_load(tmp):
   print(f'loaded {n} reference PNGs')
 
 
+def test_load_gif(tmp):
+  n = 0
+  for path in gifs():
+    rel = path.relative_to(BEISBOLGB)
+    folder, name = place(tmp, path, rel)
+    want, (w, h) = gif_frames(path)
+    for k in range(len(want)):
+      dump = tmp / 'cells.bin'
+      lines, st = host(tmp, folder, name, 'load', *(['do', DO['PALETTE']] * k), 'cells', dump)
+      if not check(lines[0].split()[6] == '0', f'{rel} loads: {lines[0]}'):
+        break
+      check(st[:3] == [w, h, 8] and st[11:] == [k, len(want)], f'{rel} frame {k}: {st}')
+      data = dump.read_bytes()
+      c = len(want[k])
+      tmap, tiles = data[:c], data[2 * c:]
+      check(st[7] == len({t for t, _ in want[k]}), f'{rel} frame {k} tiles {st[7]}')
+      bad = [i for i, (t, _) in enumerate(want[k]) if tiles[tmap[i] * 16:tmap[i] * 16 + 16] != t]
+      check(not bad, f'{rel} frame {k} cells {bad[:5]}')
+    n += 1
+  print(f'loaded {n} reference GIFs')
+
+
 # --- Saving ----------------------------------------------------------------------------------------
 
 def chunks(data):
@@ -182,6 +219,59 @@ def test_save(tmp):
     check(a.read_bytes() == b.read_bytes(), f'{rel} loads again the same')
     n += 1
   print(f'saved {n} reference PNGs')
+
+
+def gif_blocks(data):
+  """a GIF's bytes but its frames' image data (each LZW code size byte and sub-blocks), and how many frames"""
+  flags = data[10]
+  at = 13 + (3 << ((flags & 7) + 1) if flags & 0x80 else 0)
+  out, frames = bytearray(data[:at]), 0
+  def blocks(i):
+    while data[i]:
+      i += data[i] + 1
+    return i + 1
+  while at < len(data):
+    b = data[at]
+    if b == 0x21:
+      end = blocks(at + 2)
+      out += data[at:end]
+      at = end
+    elif b == 0x2C:
+      out += data[at:at + 10]
+      at = blocks(at + 11)
+      frames += 1
+    else:
+      out += data[at:at + 1]
+      break
+  return bytes(out), frames
+
+
+def gif_frames_rgba(path):
+  with Image.open(path) as img:
+    out = []
+    for k in range(img.n_frames):
+      img.seek(k)
+      out.append((list(img.convert('RGBA').getdata()), img.info.get('duration'), img.info.get('loop'), img.info.get('transparency')))
+    return out
+
+
+def test_save_gif(tmp):
+  n = 0
+  for path in gifs():
+    rel = path.relative_to(BEISBOLGB)
+    folder, name = place(tmp, path, rel)
+    lines, st = host(tmp, folder, name, 'load', 'saveas', 'saved.gif')
+    saved = tmp / rel.parent / 'saved.gif'
+    if not check(lines[1].endswith(f'#{STRINGS["SAVED"]}') and saved.exists(), f'{rel} saved: {lines[1]}'):
+      continue
+    check(gif_frames_rgba(saved) == gif_frames_rgba(path), f'{rel} saved: PIL reads the same frames')
+    check(gif_blocks(saved.read_bytes()) == gif_blocks(path.read_bytes()), f'{rel} saved: the rest of the file as it was')
+    a, b = tmp / 'a.bin', tmp / 'b.bin'
+    host(tmp, folder, name, 'load', 'do', DO['PALETTE'], 'cells', a)
+    host(tmp, folder, 'saved.gif', 'load', 'do', DO['PALETTE'], 'cells', b)
+    check(a.read_bytes() == b.read_bytes(), f'{rel} loads again the same')
+    n += 1
+  print(f'saved {n} reference GIFs')
 
 
 def test_save_failures(tmp):
@@ -234,6 +324,26 @@ def test_rebuild(tmp):
       if b.exists() or a.exists():
         check(a.exists() and b.exists() and a.read_bytes() == b.read_bytes(), f'{rel.with_suffix(ext)} as img2rgbds.py writes it')
   print(f'rebuilt {len(rels)} reference PNGs')
+  grels = [path.relative_to(BEISBOLGB) for path in gifs()]
+  for rel in grels:
+    place(ours, BEISBOLGB / rel, rel)
+    place(theirs, BEISBOLGB / rel, rel)
+  img2rgbds(theirs, grels)
+  for rel in grels:
+    lines, st = host(ours, '/' + str(rel.parent), rel.name, 'load', 'do', DO['PALETTE'], 'rebuild')
+    check(lines[2].endswith(f'#{STRINGS["PNG_REBUILT"]}'), f'{rel} rebuilt: {lines[2]}')
+    made = sorted(p.name for p in (theirs / rel.parent).iterdir() if p.name.startswith(rel.stem) and p.suffix != '.gif')
+    check(len(made) >= 4, f'{rel}: img2rgbds.py wrote {made}')
+    for f in made:
+      a, b = ours / rel.parent / f, theirs / rel.parent / f
+      check(a.exists() and a.read_bytes() == b.read_bytes(), f'{rel.parent / f} as img2rgbds.py writes it')
+    check(st[11] == 1, f'{rel}: the frame shown kept')
+  print(f'rebuilt {len(grels)} reference GIFs')
+  write_gif = Image.new('P', (16, 8))
+  write_gif.putpalette([0, 0, 0, 255, 255, 255])
+  write_gif.save(ours / 'img/still.gif')
+  lines, _ = host(ours, '/img', 'still.gif', 'load', 'rebuild')
+  check(lines[1].endswith(f'#{STRINGS["PNG_STILL"]}'), f'a GIF with one frame: {lines[1]}')
   folder, name = place(ours, next(references()), Path('img/ui/set.png'))
   lines, _ = host(ours, folder, name, 'load', 'rebuild')
   check(lines[1].endswith(f'#{STRINGS["PNG_FOLDER_SET"]}'), f'a folder set says to rebuild on a PC: {lines[1]}')
@@ -333,6 +443,74 @@ def test_edits(tmp):
   print('edits checked')
 
 
+def write_gif(w, h, frames):
+  """a GIF89a of 2-bit frames (lists of indices), its global palette 4 greys, LZW codes 3 bits (a clear every 2)"""
+  out = bytearray(b'GIF89a' + bytes((w & 255, w >> 8, h & 255, h >> 8, 0x81, 0, 0)) + bytes((0, 0, 0, 85, 85, 85, 170, 170, 170, 255, 255, 255)))
+  for pixels in frames:
+    out += bytes((0x21, 0xF9, 4, 8, 10, 0, 0, 0, 0x2C, 0, 0, 0, 0, w & 255, w >> 8, h & 255, h >> 8, 0, 2))
+    codes = []
+    for i, v in enumerate(pixels):
+      if i % 2 == 0:
+        codes.append(4)
+      codes.append(v)
+    codes.append(5)
+    bits = sum(c << (3 * i) for i, c in enumerate(codes))
+    data = bits.to_bytes((3 * len(codes) + 7) // 8, 'little')
+    for at in range(0, len(data), 255):
+      out += bytes((len(data[at:at + 255]),)) + data[at:at + 255]
+    out += b'\0'
+  return bytes(out + b';')
+
+
+def test_edit_gif(tmp):
+  def reds(path): # each frame's shades (red >> 6), as img2rgbds.py reads them
+    with Image.open(path) as img:
+      out = []
+      for k in range(img.n_frames):
+        img.seek(k)
+        out.append([p[0] >> 6 for p in img.convert('RGB').getdata()])
+      return out, img.size[0]
+  for path in gifs():
+    f0, w = reds(path)
+    c0 = [f0[1][(8 + y) * w + 8:(8 + y) * w + 16] for y in range(8)]
+    if [r[::-1] for r in c0] != c0 and c0[2][1] != 0:
+      break
+  rel = path.relative_to(BEISBOLGB)
+  folder, name = place(tmp, path, rel)
+  out = tmp / rel.parent / 'out.gif'
+  def after(*steps):
+    lines, st = host(tmp, folder, name, 'load', 'do', DO['PALETTE'], 'cursor', 1, 1, *steps, 'saveas', 'out.gif')
+    check(lines[-1].endswith(f'#{STRINGS["SAVED"]}') or st[11] == 1, f'{rel} {steps}: {lines} {st}')
+    return reds(out)[0]
+  def only(frames, frame, want, what):
+    for k, (a, b) in enumerate(zip(frames, f0)):
+      for y in range(len(a) // w):
+        for x in range(w):
+          v = want[y - 8][x - 8] if k == frame and 8 <= x < 16 and 8 <= y < 16 else b[y * w + x]
+          if a[y * w + x] != v:
+            return check(False, f'{rel} {what}: frame {k} ({x}, {y}) {a[y * w + x]}, not {v}')
+    check(True, what)
+  flipped = after('do', DO['FLIP_H'])
+  only(flipped, 1, [r[::-1] for r in c0], 'GIF frame 1: its cell flipped')
+  check(after('do', DO['FLIP_H'], 'undo') == f0, 'GIF flip undone')
+  check(after('do', DO['FLIP_H'], 'undo', 'redo') == flipped, 'GIF flip redone')
+  painted = [r[:] for r in c0]
+  painted[2][1] = 0 # colour 3: black
+  only(after('paint', 9, 10, 3), 1, painted, 'GIF frame 1: a pixel painted')
+  lines, st = host(tmp, folder, name, 'load', 'do', DO['PALETTE'], 'cursor', 1, 1, 'do', DO['FLIP_H'], 'do', DO['PALETTE'], 'undo', 'saveas', 'out.gif')
+  check(st[11] == 2 % len(f0), f'two frames on: frame {st[11]}')
+  only(reds(out)[0], 1, [r[::-1] for r in c0], 'a frame changed: undo starts again')
+  import random
+  rnd = random.Random(3)
+  w, h = 136, 128
+  frames = [[0] * (w * h), [rnd.randrange(4) for _ in range(w * h)]]
+  (tmp / 'many.gif').write_bytes(write_gif(w, h, frames))
+  lines, st = host(tmp, '/', 'many.gif', 'load', 'do', DO['PALETTE'])
+  check(lines[1].split()[6] == str(STRINGS['PNG_MANY_TILES']) and st[11] == 0 and st[7] == 1,
+        f'a frame of over 256 tiles: frame 1 kept, said why: {lines} {st}')
+  print(f'GIF edits checked ({rel})')
+
+
 def test_large(tmp):
   img = Image.new('RGBA', (256, 256))
   img.putdata([(x, y, (x ^ y) & 0xC0, 255) for y in range(256) for x in range(256)])
@@ -352,7 +530,7 @@ def main():
   if not BEISBOLGB.is_dir():
     sys.exit(f'no {BEISBOLGB} (set BEISBOLGB)')
   build()
-  for test in (test_load, test_save, test_save_failures, test_rebuild, test_edits, test_large):
+  for test in (test_load, test_load_gif, test_save, test_save_gif, test_save_failures, test_rebuild, test_edits, test_edit_gif, test_large):
     with tempfile.TemporaryDirectory() as tmp:
       test(Path(tmp))
   print('png doc: ' + ('all passed' if not failed else f'{failed} failed'))

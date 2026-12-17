@@ -41,11 +41,12 @@
     {"name": "PNGVIEW", "id": 39, "sources": ["pngview.c", "lib/pngdoc.c", "lib/pngcell.c", "lib/pngundo.c", "lib/pngpix.c", "lib/pngshow.c", "lib/text.c"]},
     {"name": "PNGEDIT", "id": 40, "sources": ["pngedit.c", "lib/pngdoc.c", "lib/pngcell.c", "lib/pngundo.c", "lib/pngpix.c", "lib/text.c"]},
     {"name": "PNGTOOL", "id": 41, "sources": ["pngtool.c", "lib/pngdoc.c", "lib/pngpix.c", "lib/pngshow.c", "lib/tools.c"]},
-    {"name": "PNGLOAD", "id": 42, "sources": ["pngload.c", "lib/pngdoc.c", "lib/text.c"], "sources2": ["lib/png.c", "lib/pngpix.c", "lib/pngcrc.c"], "sources3": ["git/git_inflate.c"]},
-    {"name": "PNGSAVE", "id": 43, "sources": ["pngsave.c", "lib/pngdoc.c", "lib/pngpix.c", "lib/pngcrc.c", "lib/text.c"]},
+    {"name": "PNGLOAD", "id": 42, "sources": ["pngload.c", "lib/pngdoc.c", "lib/text.c", "lib/pngscan.c", "lib/pngtile.c"], "sources2": ["lib/png.c", "lib/pngpix.c", "lib/pngcrc.c"], "sources3": ["git/git_inflate.c", "lib/gifread.c"]},
+    {"name": "PNGSAVE", "id": 43, "sources": ["pngsave.c", "lib/pngdoc.c", "lib/pngpix.c", "lib/pngcrc.c", "lib/text.c", "lib/pngfile.c"]},
     {"name": "PNGEXP", "id": 44, "sources": ["pngexp.c", "lib/pngdoc.c", "lib/pngcell.c", "lib/pngpix.c", "lib/text.c"]},
     {"name": "PNGDO", "id": 45, "sources": ["pngdo.c", "lib/pngdoc.c", "lib/pngcell.c", "lib/pngundo.c", "lib/pngredo.c", "lib/pngpix.c"]},
     {"name": "PNGSGB", "id": 46, "sources": ["pngsgb.c", "lib/pngdoc.c", "lib/pngpix.c", "lib/pngshow.c", "lib/text.c"]},
+    {"name": "GIFSAVE", "id": 47, "sources": ["gifsave.c", "lib/pngdoc.c", "lib/pngpix.c", "lib/text.c", "lib/pngfile.c"]},
     {"name": "GIT", "allocs": 25000, "min_abi": 26, "id": 29, "sources": ["git/git.c"], "sources2": ["git/git_core.c", "git/git_write.c", "git/git_ignore.c", "git/git_refresh.c"], "sources3": ["git/git_object.c", "git/git_inflate.c", "git/git_cat.c", "git/git_message.c"], "sources4": ["git/git_index.c", "git/git_add.c"], "sources5": ["git/git_refs.c", "git/git_status.c", "git/git_commit.c"]}
   ]
 }

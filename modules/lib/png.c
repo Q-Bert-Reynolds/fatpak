@@ -1,4 +1,4 @@
-// PNG reading (png.h; PngSample is pngpix.c's, CRC-32 pngcrc.c's). Chunks are read a byte at a time through the caller's PngIn; each chunk's CRC
+// PNG reading (png.h; PngSample is pngpix.c's, PngTileLine pngtile.c's, CRC-32 pngcrc.c's). Chunks are read a byte at a time through the caller's PngIn; each chunk's CRC
 // is checked. The IDAT chunks feed the inflater as one stream (GitInByte steps over their boundaries).
 #include "png.h"
 
@@ -199,18 +199,4 @@ unsigned char PngUnfilter(unsigned char filter, unsigned char* row, const unsign
     }
   }
   return PNG_OK;
-}
-
-// --- Tiles ---------------------------------------------------------------------------------------
-
-void PngTileLine(const unsigned char* row, GitU16 x, unsigned char* out) {
-  unsigned char i, colour, lo = 0, hi = 0, sample;
-  for (i = 0; i < 8; ++i) {
-    sample = PngSample(row, x + i);
-    colour = 3 - PngShade(sample);
-    lo = lo << 1 | (colour & 1);
-    hi = hi << 1 | colour >> 1;
-  }
-  out[0] = lo;
-  out[1] = hi;
 }

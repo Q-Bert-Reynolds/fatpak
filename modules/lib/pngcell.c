@@ -137,6 +137,7 @@ unsigned int PngPaint(unsigned int old, unsigned char palette, unsigned char col
     cell_c[0] = cell_c[1] = cell_c[2] = s.greys[shade];
     return Entry();
   }
+  if (png.type == PNG_GIF) old = (unsigned int)s.inks[shade] << 8; // (its ink, with the grey below)
   if (png.type != PNG_INDEXED) return s.greys[shade] | (old & 0xFF00); // (the alpha as it was)
   if (((unsigned int)palette << 2 | shade) >= png.palette) palette = 0;
   return palette << 2 | shade;
@@ -225,18 +226,80 @@ static void Bytes(unsigned char write) __naked {
 }
 #endif
 
+// pixel cell_i of cell_bytes, 1 or 2 bytes a pixel: PngSample's, grey + alpha's alpha << 8, a GIF's index v as
+// its palette red | v << 8 (PNG_PLTE: 2 blocks, v * 3 its red)
+#ifdef HOST_TEST
+static unsigned int Small(void) {
+  unsigned char v = PngSample(cell_bytes, cell_i);
+  if (png.type == PNG_GIF) return *PngAt(PNG_PLTE, v + ((unsigned int)v << 1)) | (unsigned int)v << 8;
+  return v | (png.bpp == 2 ? (unsigned int)cell_bytes[cell_o + 1] << 8 : 0);
+}
+#else
+typedef char png_small_at[PNG_PLTE == 0x020F && PNG_GIF == 8 && __builtin_offsetof(PngInfo, type) == 5 &&
+                          __builtin_offsetof(PngInfo, bpp) == 6 ? 1 : -1]; // (the asm's numbers)
+static unsigned int Small(void) __naked {
+  __asm
+	ld	a, [_cell_i]
+	ld	c, a
+	ld	b, 0
+	ld	de, _cell_bytes
+	call	_PngSample
+	ld	c, a
+	ld	b, 0
+	ld	a, [_png + 5]
+	cp	a, 8
+	jr	z, .gif
+	ld	a, [_png + 6]
+	cp	a, 2
+	ret	nz
+	ld	a, [_cell_o]
+	inc	a
+	ld	e, a
+	ld	d, 0
+	ld	hl, _cell_bytes
+	add	hl, de
+	ld	b, [hl] ;// the alpha
+	ret
+.gif:
+	ld	b, c
+	ld	l, c
+	ld	h, 0
+	add	hl, hl
+	add	hl, bc
+	ld	a, b ;// (hl: v * 3 + v << 8: take v << 8 off)
+	cpl
+	inc	a
+	add	a, h
+	ld	h, a
+	ld	a, $02 ;// the window: high byte first
+	ld	[$BD03], a
+	ld	a, h
+	srl	a
+	add	a, $0F
+	ld	[$BD02], a
+	ld	a, h
+	and	a, 1
+	add	a, $BE
+	ld	h, a
+	ld	c, [hl]
+	ret
+  __endasm;
+}
+#endif
+
 static unsigned int Get(void) { // pixel cell_i of cell_bytes
   if (png.bpp > 2) {
     cell_c[3] = 255;
     PngCopy(cell_c, cell_bytes + cell_o, png.bpp);
     return Entry();
   }
-  return PngSample(cell_bytes, cell_i) | (png.bpp == 2 ? (unsigned int)cell_bytes[cell_o + 1] << 8 : 0);
+  return Small();
 }
 
 static void Put(unsigned int pixel) { // pixel cell_i into cell_bytes (cleared first)
   static unsigned char v, k;
   v = (unsigned char)pixel;
+  if (png.type == PNG_GIF) v = pixel >> 8; // (its index)
   if (!png.per) { // 8 bits
     if (png.bpp > 2) PngCopy(cell_bytes + cell_o, Colour(pixel >> 8), png.bpp);
     else {

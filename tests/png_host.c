@@ -1,4 +1,4 @@
-// Runs the PNG editor's modules that need no screen, PNGLOAD.MOD, PNGSAVE.MOD, PNGEXP.MOD and PNGDO.MOD
+// Runs the PNG editor's modules that need no screen, PNGLOAD.MOD, PNGSAVE.MOD, GIFSAVE.MOD, PNGEXP.MOD and PNGDO.MOD
 // (modules/pngload.c, pngsave.c, pngexp.c, pngdo.c, lib/png*.c), on a PC: tests/test_png_doc.py.
 // usage: png_host dir name step..., a step one of load, revert, save, saveas NEWNAME, rebuild; cursor X Y (the
 // cell PNGDO.MOD's edits change); undo, redo, delete, do N (PngState.request N: PNG_DO_*); paint X Y C
@@ -7,7 +7,7 @@
 // Each step runs its module on the same context and PSRAM, then the ones it asks for (MAP_RUN), until it asks
 // for a view (PNGVIEW.MOD, PNGEDIT.MOD...), as the browser's ViewMap would. Prints a line a step: "<step>
 // status <module status> run <its next> error <PngState.error> box <the last box's text>", and at the end
-// the state: "w h type depth palette cols rows tiles undos redos dirty".
+// the state: "w h type depth palette cols rows tiles undos redos dirty frame frames".
 // ModStream as tests/map_doc_host.c's: paths under $PNGDOC_ROOT; PNGDOC_FAIL_WRITE=n, PNGDOC_SHORT_WRITE=n,
 // PNGDOC_FAIL_RENAME=n; PNGDOC_LARGE=1: a large file is open.
 #include "png_host_int.h" // (16-bit ints, like the modules')
@@ -112,7 +112,14 @@ unsigned char ModStream(unsigned char op, void* stream) {
 }
 
 unsigned char PngLoadMain(MapContext* c);
-unsigned char PngSaveMain(MapContext* c);
+unsigned char PngSaveModule(MapContext* c);
+unsigned char GifSaveModule(MapContext* c);
+void PngWritePng(void);
+void PngWriteGif(void);
+void PngWrite(void) { // (each saving module's own: pngsave.c's, gifsave.c's, built here as these)
+  if (png.type == PNG_GIF) PngWriteGif();
+  else PngWritePng();
+}
 unsigned char PngExpMain(MapContext* c);
 unsigned char PngDoMain(MapContext* c);
 
@@ -210,9 +217,9 @@ int main(int argc, char** argv) {
     memcpy(window_buf, psram + window_at, 512); // (the harness wrote PSRAM itself)
     while (1) {
       unsigned char run = c.run;
-      if (run != MAP_PNG_LOAD && run != MAP_PNG_SAVE && run != MAP_PNG_EXPORT && run != MAP_PNG_DO) break;
+      if (run != MAP_PNG_LOAD && run != MAP_PNG_SAVE && run != MAP_PNG_EXPORT && run != MAP_PNG_DO && run != MAP_GIF_SAVE) break;
       if (setjmp(abort_to)) status = abort_result;
-      else status = run == MAP_PNG_LOAD ? PngLoadMain(&c) : run == MAP_PNG_SAVE ? PngSaveMain(&c) :
+      else status = run == MAP_PNG_LOAD ? PngLoadMain(&c) : run == MAP_PNG_SAVE ? PngSaveModule(&c) : run == MAP_GIF_SAVE ? GifSaveModule(&c) :
                     run == MAP_PNG_EXPORT ? PngExpMain(&c) : PngDoMain(&c);
       if (status != MAP_RUN) break;
     }
@@ -223,8 +230,8 @@ int main(int argc, char** argv) {
   }
   {
     PngState* st = State();
-    printf("state %u %u %u %u %u %u %u %u %u %u %u\n", st->info.width, st->info.height, st->info.type, st->info.depth,
-           st->info.palette, st->cols, st->rows, st->tiles, st->undos, st->redos, c.dirty);
+    printf("state %u %u %u %u %u %u %u %u %u %u %u %u %u\n", st->info.width, st->info.height, st->info.type, st->info.depth,
+           st->info.palette, st->cols, st->rows, st->tiles, st->undos, st->redos, c.dirty, st->frame, st->frames);
   }
   return 0;
 }

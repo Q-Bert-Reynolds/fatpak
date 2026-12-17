@@ -12,6 +12,10 @@
 // - PNGEXP.MOD (pngexp.c): FILE > REBUILD: img2rgbds.py's .tiles, .tilemap and .asm beside it
 // Each returns MAP_RUN with run the next (the view: PngView()), or VIEW_MENU (the view's Start), or 0 to close.
 //
+// A GIF (all frames the whole image, the global palette only) is an image of type PNG_GIF: each frame its rows of
+// palette indices (a filter byte 0 before each row, as a PNG's), one after another from PNG_ROWS, frame_blocks
+// each; s.rows_block is the shown frame's. A pixel's shade is its palette colour's red, as img2rgbds.py reads
+// a frame (PIL's frames match it for every reference GIF). PNGSAVE.MOD hands a GIF to GIFSAVE.MOD.
 // The image is kept as the PNG's rows, unfiltered (their filter bytes 0), in its own colour type and depth:
 // unedited pixels save as they were. Rows too big for PNG_ROWS (256x256 RGBA) go to the large-file add buffer,
 // ADD_BLOCK, when no large file is open (s.rows_block says where they are). Its 8x8 cells are drawn from tiles made of them (shade per pixel,
@@ -31,6 +35,8 @@
 #define PNG_CHUNKS 0x020E  // the chunks kept for saving: file offset, length (with its header and CRC), 4 bytes each
 #define PNG_PLTE 0x020F    // the palette's RGB bytes (2 blocks)
 #define PNG_QUEUE 0x0211   // the cell fill's cells, x and y (4 blocks)
+// (a GIF: PNG_CHUNKS has each frame's image data, its LZW code size byte to past its last block: start, end; then
+// the file's end)
 // RGB and RGBA: the colours of the pixels read (2 blocks), 4 bytes each (R, G, B, A: RGB's 255); entry 0's first
 // byte is the next free entry (1 to PNG_COLOURS_MAX: full). Made as cells are read (PngCell), not at loading.
 #define PNG_COLOURS 0x0215
@@ -64,7 +70,8 @@
 #define PNG_DO_SHIFT_R 13
 #define PNG_DO_SHIFT_U 14
 #define PNG_DO_SHIFT_D 15
-#define PNG_DO_PALETTE 17 // an indexed image's cell's next palette (each index + 4; past the palette, the first)
+#define PNG_DO_PALETTE 17 // an indexed image's cell's next palette (each index + 4; past the palette, the first);
+                          // a GIF's next frame (PNGDO.MOD hands it to PNGLOAD.MOD; undo starts again)
 
 typedef struct { // PNG_STATE, across the modules and the menu
   unsigned char magic;     // PNG_MAGIC once the image is read
@@ -85,7 +92,9 @@ typedef struct { // PNG_STATE, across the modules and the menu
   unsigned char chunks, after; // chunks kept, the first of them after IDAT
   GitU32 rows_size;        // the rows' bytes (png.size)
   unsigned int error;      // PNGLOAD.MOD's: why it couldn't read the file (a string), for PNGVIEW.MOD to say
-  unsigned int rows_block; // the rows' first block: PNG_ROWS, or ADD_BLOCK if they're bigger
+  unsigned int rows_block; // the rows' first block: PNG_ROWS, or ADD_BLOCK if they're bigger (a GIF: the frame's)
+  unsigned char frames, frame, frame_blocks; // a GIF's frames, the one shown, the blocks of each
+  unsigned char inks[4];   // a GIF's index painted for each shade (0 darkest; its red in greys)
 } PngState;
 
 extern PngState s;
@@ -103,7 +112,7 @@ unsigned int PngTimes(unsigned char a, unsigned char b); // a * b (modules can't
 unsigned int PngCellIndex(unsigned char x, unsigned char y); // the cell's number, row by row
 
 // a pixel's value: PngSample's (an index or a grey 0-255), grey + alpha with the alpha << 8, RGB and RGBA with
-// their colour's PNG_COLOURS entry << 8 (its red the low byte: the shade)
+// their colour's PNG_COLOURS entry << 8 (its red the low byte: the shade); a GIF's its palette red | index << 8
 unsigned int PngPaint(unsigned int old, unsigned char palette, unsigned char color); // colour 0-3 in old's place
 // a cell's 64 pixels (PngGet's) in or out
 void PngCell(unsigned char cx, unsigned char cy, unsigned int* pixels, unsigned char write);

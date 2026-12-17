@@ -863,12 +863,64 @@ static unsigned char View(void) {
 // tiles and drawn chunks still in PSRAM), or with the menu's choice: any state but MAP_RESUME and MAP_PARSED
 // is MAPLOAD.MOD's to carry out (MAP_RUN), which opens a new map, and the rest, through the others (mapview.h);
 // they come back with MAP_PARSED (an image built: view it where m->view says, cleared for a new map) or MAP_RESUME
-// a .png (any case): the PNG editor's (lib/pngdoc.h; the browser opens it as a map)
+// a .png or .gif (any case): the PNG editor's (lib/pngdoc.h; the browser opens it as a map)
+#ifdef HOST_TEST
 static unsigned char Png(const char* name) {
-  const char* ext = name;
+  const char *ext = name, *rest;
+  unsigned char c;
   for (; *name; ++name) if (*name == '.') ext = name + 1;
-  return (ext[0] | 32) == 'p' && (ext[1] | 32) == 'n' && (ext[2] | 32) == 'g' && !ext[3];
+  c = ext[0] | 32;
+  rest = c == 'p' ? "ng" : c == 'g' ? "if" : ""; // (a name's letter | 32 is never 0)
+  return (ext[1] | 32) == rest[0] && (ext[2] | 32) == rest[1] && !ext[3];
 }
+#else
+static unsigned char Png(const char* name) __naked {
+  name;
+  __asm
+	ld	h, d
+	ld	l, e
+	ld	b, d
+	ld	c, e
+.png_find:
+	ld	a, [hl+]
+	or	a, a
+	jr	z, .png_ext
+	cp	a, 46
+	jr	nz, .png_find
+	ld	b, h
+	ld	c, l ;// past the last "."
+	jr	.png_find
+.png_ext:
+	ld	h, b
+	ld	l, c
+	ld	a, [hl+]
+	or	a, 32
+	ld	de, 0x6E67 ;// "ng"
+	cp	a, 0x70 ;// "p"
+	jr	z, .png_rest
+	ld	de, 0x6966 ;// "if"
+	cp	a, 0x67 ;// "g"
+	jr	nz, .png_no
+.png_rest:
+	ld	a, [hl+]
+	or	a, 32
+	cp	a, d
+	jr	nz, .png_no
+	ld	a, [hl+]
+	or	a, 32
+	cp	a, e
+	jr	nz, .png_no
+	ld	a, [hl]
+	or	a, a
+	jr	nz, .png_no
+	inc	a
+	ret
+.png_no:
+	xor	a, a
+	ret
+  __endasm;
+}
+#endif
 
 unsigned char ModuleMain(MapContext* context) {
   unsigned char i;

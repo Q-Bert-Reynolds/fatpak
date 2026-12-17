@@ -35,6 +35,7 @@
 #define MAP_PNG_EXPORT 23 // PNGEXP.MOD: REBUILD, img2rgbds.py's files for the game
 #define MAP_PNG_DO 24 // PNGDO.MOD: an edit from the panel or a key (undo, a flip...)
 #define MAP_PNG_SGB 25 // PNGSGB.MOD: the cell view in SGB fullscreen (view only)
+#define MAP_GIF_SAVE 26 // GIFSAVE.MOD: SAVE, SAVE AS of a GIF (PNGSAVE.MOD hands it on)
 
 #define MAP_NEW   0 // state: the first run
 #define MAP_BUILT 1 // the host built it: result and status say how that went

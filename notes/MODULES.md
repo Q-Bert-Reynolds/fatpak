@@ -63,6 +63,7 @@ the build report for sizes and `modules/abi.json` for service versions.
 | `PNGEXP.MOD` | 44 | 1 | PNG REBUILD: img2rgbds.py's files |
 | `PNGDO.MOD` | 45 | 1 | PNG edits, undo and redo |
 | `PNGSGB.MOD` | 46 | 1 | PNG cell view in SGB fullscreen |
+| `GIFSAVE.MOD` | 47 | 1 | GIF saving (the PNG editor's, for a .gif) |
 
 ## Rules
 

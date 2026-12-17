@@ -19,6 +19,7 @@
 #define PNG_GREY_ALPHA 4
 #define PNG_RGB 2
 #define PNG_RGBA 6
+#define PNG_GIF 8 // (not PNG's: the editor's for a GIF's frames, lib/pngdoc.h; a byte a pixel, its palette index)
 #define PNG_MAX_SIDE 256
 
 typedef struct {

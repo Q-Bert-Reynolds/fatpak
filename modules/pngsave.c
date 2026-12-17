@@ -1,21 +1,14 @@
-// PNGSAVE: FILE > SAVE and SAVE AS (lib/pngdoc.h): the image as a PNG in its own colour type, depth and size: IHDR,
-// the chunks read with it (PLTE, tRNS, text, colour space...: all but tIME, as they were) before and after the
-// image data as they came, IDAT, IEND. The rows are compressed with fixed Huffman codes and matches with the row
-// above, or one or two bytes or (RGB, RGBA) a pixel back (runs), their filters 0; IDAT comes in chunks of up to
-// IDAT_SIZE bytes (the stream's buffer is the host's scratch WRAM). It goes to <name>.tmp beside the PNG, then the PNG is renamed
-// <name>.bak, the .tmp renamed to it and the .bak removed; a save that fails leaves the PNG as it was.
-// SAVE AS saves under MAP_SAVE_NAME, and from then on the image is that file. A box says how it went; with the
-// menu's leave (PNGTOOL.MOD's SAVE) it returns 0 once saved, for the host to carry the choice out.
+// PNGSAVE: FILE > SAVE and SAVE AS (lib/pngdoc.h, lib/pngfile.c: the .tmp, .bak and boxes) of a PNG, in its own
+// colour type, depth and size: IHDR, the chunks read with it (PLTE, tRNS, text, colour space...: all but tIME, as
+// they were) before and after the image data as they came, IDAT, IEND. The rows are compressed with fixed
+// Huffman codes and matches with the row above, or one or two bytes or (RGB, RGBA) a pixel back (runs), their
+// filters 0; IDAT comes in chunks of up to IDAT_SIZE bytes. A GIF goes to GIFSAVE.MOD.
 #include "lib/pngdoc.h"
-#include "lib/stream.h"
-#include "lib/text.h"
+#include "lib/pngfile.h"
 
-#define BUFFER 400 // the writes' bytes
-#define IDAT_SIZE (BUFFER - 12) // an IDAT chunk's data: its length, type and CRC around it in the buffer
+#define IDAT_SIZE (SAVE_BUFFER - 12) // an IDAT chunk's data: its length, type and CRC around it in the save_buffer
 
-static ModuleStream* st;
-static unsigned char *buffer, result, idat, bits, bit_count, cur[1 + 4 * PNG_MAX_SIDE], prev[1 + 4 * PNG_MAX_SIDE];
-static unsigned int fill;
+static unsigned char idat, bits, bit_count, cur[1 + 4 * PNG_MAX_SIDE], prev[1 + 4 * PNG_MAX_SIDE];
 static GitU16 adler_a, adler_b;
 
 static const unsigned int length_base[29] = {3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31,
@@ -28,30 +21,16 @@ static const unsigned char distance_extra[21] = {0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4
 
 // --- Writing -------------------------------------------------------------------------------------
 
-static void Flush(void) {
-  if (fill && !result) {
-    st->data = (const char*)buffer;
-    st->count = fill;
-    if (!(result = ModStream(STREAM_WRITE, st)) && st->done != fill) result = 0xFF; // the card's full
-  }
-  fill = 0;
-}
-
-static void Out(unsigned char b) {
-  buffer[fill++] = b;
-  if (fill == BUFFER) Flush();
-}
-
 static void Word(GitU32 w) {
-  Out((unsigned char)(w >> 24));
-  Out((unsigned char)(w >> 16));
-  Out((unsigned char)(w >> 8));
-  Out((unsigned char)w);
+  SaveOut((unsigned char)(w >> 24));
+  SaveOut((unsigned char)(w >> 16));
+  SaveOut((unsigned char)(w >> 8));
+  SaveOut((unsigned char)w);
 }
 
 static void Crc(unsigned char b) { // a chunk's byte (in its CRC)
   PngCrc(b);
-  Out(b);
+  SaveOut(b);
 }
 
 static void Type(const char* type) {
@@ -60,29 +39,29 @@ static void Type(const char* type) {
   for (i = 0; i < 4; ++i) Crc(type[i]);
 }
 
-// the IDAT chunk in the buffer (its data from 8) written
+// the IDAT chunk in the save_buffer (its data from 8) written
 static void IdatEnd(void) {
   GitU32 crc = ~png_crc;
-  unsigned int n = fill - 8;
-  buffer[0] = buffer[1] = 0;
-  buffer[2] = n >> 8;
-  buffer[3] = (unsigned char)n;
-  Out((unsigned char)(crc >> 24));
-  Out((unsigned char)(crc >> 16));
-  Out((unsigned char)(crc >> 8));
-  Out((unsigned char)crc);
-  Flush();
+  unsigned int n = save_fill - 8;
+  save_buffer[0] = save_buffer[1] = 0;
+  save_buffer[2] = n >> 8;
+  save_buffer[3] = (unsigned char)n;
+  SaveOut((unsigned char)(crc >> 24));
+  SaveOut((unsigned char)(crc >> 16));
+  SaveOut((unsigned char)(crc >> 8));
+  SaveOut((unsigned char)crc);
+  SaveFlush();
   idat = 0;
 }
 
 static void Idat(unsigned char b) { // the compressed stream's next byte
   if (!idat) {
-    fill = 4; // (the length's place)
+    save_fill = 4; // (the length's place)
     Type("IDAT");
     idat = 1;
   }
   Crc(b);
-  if (fill == 8 + IDAT_SIZE) IdatEnd();
+  if (save_fill == 8 + IDAT_SIZE) IdatEnd();
 }
 
 static void Bits(unsigned int value, unsigned char n) { // the low n bits, the first in the stream first
@@ -144,7 +123,7 @@ static void Deflate(void) {
   Bits(1, 2); // fixed codes
   adler_a = 1;
   adler_b = 0;
-  for (y = 0; y < png.height && !result; ++y, at += n) {
+  for (y = 0; y < png.height && !save_result; ++y, at += n) {
     Row(at, cur, n);
     cur[0] = 0; // (filter: none)
     for (r = 0; r < n; r += len) {
@@ -178,14 +157,15 @@ static void Chunks(unsigned char first, unsigned char end) {
     e = PngAt(PNG_CHUNKS, (unsigned int)first << 2);
     at = e[0] | (unsigned int)e[1] << 8;
     n = e[2] | (unsigned int)e[3] << 8;
-    while (n--) Out(*PngAt(PNG_FILE, at++));
+    while (n--) SaveOut(*PngAt(PNG_FILE, at++));
   }
 }
 
-static void Png(void) {
+void PngWrite(void) {
   static const unsigned char signature[8] = {137, 'P', 'N', 'G', 13, 10, 26, 10};
   unsigned char i;
-  for (i = 0; i < 8; ++i) Out(signature[i]);
+  idat = 0;
+  for (i = 0; i < 8; ++i) SaveOut(signature[i]);
   Word(13);
   Type("IHDR");
   for (i = 0; i < 4; ++i) Crc(i < 2 ? 0 : (unsigned char)(i == 2 ? png.width >> 8 : png.width));
@@ -197,109 +177,13 @@ static void Png(void) {
   Crc(0);
   Word(~png_crc);
   Chunks(0, s.after);
-  Flush();
+  SaveFlush();
   Deflate();
   Chunks(s.after, s.chunks);
   Word(0);
   Type("IEND");
   Word(~png_crc);
-  Flush();
+  SaveFlush();
 }
 
-// --- The file ------------------------------------------------------------------------------------
-
-// dir/name and the extension (or none) into the buffer at offset; that place
-static char* Path(unsigned int offset, const char* name, const char* ext) {
-  char* d = PutText((char*)buffer + offset, m->dir);
-  *d++ = '/';
-  d = PutText(d, name);
-  if (ext) d = PutText(d, ext);
-  *d = 0;
-  return (char*)buffer + offset;
-}
-
-static unsigned char Stream(unsigned char op) {
-  unsigned char r = ModStream(op, st);
-  return r;
-}
-
-// the .tmp written, then put in the PNG's place
-static void Save(const char* target) {
-  unsigned char closed;
-  char *tmp, *bak, *png_path;
-  result = 0;
-  fill = 0;
-  idat = 0;
-  st->data = Path(0, target, ".tmp");
-  if ((result = Stream(STREAM_REPLACE_OPEN))) return;
-  Png();
-  closed = Stream(STREAM_CLOSE);
-  if (!result) result = closed;
-  tmp = Path(0, target, ".tmp");
-  if (result) {
-    st->data = tmp;
-    Stream(STREAM_UNLINK);
-    return;
-  }
-  bak = Path(140, target, ".bak");
-  png_path = Path(280, target, 0);
-  st->data = bak;
-  Stream(STREAM_UNLINK); // (an old one)
-  st->data = png_path;
-  StreamRenameTo(st, bak);
-  if ((closed = Stream(STREAM_RENAME)) && closed != 4) { // (4: no PNG there yet, SAVE AS's)
-    result = closed;
-    return;
-  }
-  st->data = tmp;
-  StreamRenameTo(st, png_path);
-  if ((result = Stream(STREAM_RENAME))) { // the PNG back
-    st->data = bak;
-    StreamRenameTo(st, png_path);
-    Stream(STREAM_RENAME);
-    return;
-  }
-  st->data = bak;
-  Stream(STREAM_UNLINK);
-}
-
-static void Box(unsigned int id) { // a box until a key
-  ModBox(Str(id));
-  while (!ModKey());
-  ModHideBox();
-}
-
-unsigned char ModuleMain(MapContext* context) {
-  ModuleStream* scratch;
-  unsigned char as, leave;
-  const char *target, *a, *b;
-  char* d;
-  PngBegin(context);
-  as = m->state == MAP_SAVE_AS;
-  m->state = MAP_RESUME;
-  m->kept = 0;
-  leave = m->leave; // (PNGTOOL.MOD's SAVE when leaving: gone if it saved, else kept on)
-  m->leave = 0;
-  if (s.magic != PNG_MAGIC) return PngView();
-  ModStream(STREAM_SCRATCH, &scratch); // (the handle and data in the host's scratch: WRAM)
-  st = scratch;
-  buffer = (unsigned char*)(st + 1);
-  target = as ? (const char*)MAP_SAVE_NAME(m) : (const char*)m->name;
-  for (a = target, b = m->name; *a && *a == *b; ++a, ++b);
-  if (*a == *b) as = 0; // (SAVE AS its own name: SAVE)
-  ModBox(Str(S_PNG_SAVING));
-  Save(target);
-  ModHideBox();
-  if (result) {
-    Box(result == 0xFF ? S_DISK_FULL : S_SD_ERROR);
-    return PngView();
-  }
-  if (as) for (a = target, d = (char*)m->name; (*d++ = *a++) != 0;); // from now on the image is that file
-  m->dirty = 0;
-  Box(S_SAVED);
-  if (leave) {
-    m->leave = leave;
-    return 0; // (the host carries the menu's choice out)
-  }
-  return PngView();
-}
+unsigned char ModuleMain(MapContext* context) { return PngSaveMain(context, MAP_GIF_SAVE); } // (a GIF: GIFSAVE.MOD)

@@ -17,7 +17,7 @@ static unsigned int pixels[64];
 
 static void Say(unsigned int id) { ModText(MOD_STATUS, 1, Str(id)); }
 
-// "160x144 90 tiles", " *" after unsaved edits
+// "160x144 90 tiles" (a GIF: " 2/4", its frame), " *" after unsaved edits
 static void Footer(void) {
   char* end = PutNumber(text, png.width);
   *end++ = 'x';
@@ -26,6 +26,12 @@ static void Footer(void) {
   end = PutNumber(end, s.tiles);
   *end++ = ' ';
   end = PutText(end, Str(S_PNG_CELLS));
+  if (png.type == PNG_GIF) { // its frame
+    *end++ = ' ';
+    end = PutNumber(end, s.frame + 1);
+    *end++ = '/';
+    end = PutNumber(end, s.frames);
+  }
   if (m->dirty) end = PutText(end, " *");
   *end = 0;
   ModText(MOD_STATUS, 1, text);
@@ -200,11 +206,12 @@ unsigned char ModuleMain(MapContext* context) {
   unsigned char result;
   unsigned int id;
   PngBegin(context);
-  if (s.error) { // PNGLOAD.MOD's
+  if (s.error) { // PNGLOAD.MOD's: closes the editor, but for a GIF's frame (the image still open)
     id = s.error;
     s.error = 0;
     PngKeep();
-    return Report(id);
+    Report(id);
+    if (s.magic != PNG_MAGIC) return 0;
   }
   if ((result = PngDispatch())) {
     PngKeep();

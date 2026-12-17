@@ -1,7 +1,8 @@
 // PNGDO: the PNG editor's edits (lib/pngdoc.h), run with PngState.request: PNG_ASK_UNDO, PNG_ASK_REDO (Ctrl+Z,
 // Ctrl+Y, EDIT > UNDO and REDO, the panel's buttons), PNG_ASK_DELETE (EDIT > DELETE: the cursor's cell white),
 // and the panel's PNG_DO_*: the cursor's cell flipped, rotated, shifted (the pixels pushed off coming back on
-// the other side) or given its next palette (an indexed image: each index + 4, past the palette the first).
+// the other side) or given its next palette (an indexed image: each index + 4, past the palette the first); a
+// GIF's next frame instead, which PNGLOAD.MOD shows (its tiles made again, lib/pngscan.c; undo starts again).
 // Then the panel again if the edit came from it over the cell view (PngState.panel), else the view, which
 // draws everything.
 #include "lib/pngdoc.h"
@@ -48,6 +49,12 @@ unsigned char ModuleMain(MapContext* context) {
   m->state = MAP_RESUME;
   if (s.magic == PNG_MAGIC) {
     if (request == PNG_ASK_UNDO || request == PNG_ASK_REDO) PngUndo(request == PNG_ASK_REDO);
+    else if (request == PNG_DO_PALETTE && png.type == PNG_GIF) { // PNGLOAD.MOD's: it has the scan
+      s.request = request;
+      PngKeep();
+      m->run = MAP_PNG_LOAD;
+      return MAP_RUN;
+    }
     else if (request) Transform(request);
   }
   if (s.panel) {

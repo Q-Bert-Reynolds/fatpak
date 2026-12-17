@@ -2222,6 +2222,91 @@ static std::vector<u8> PngPixels(const std::vector<u8>& file) {
     return out;
 }
 
+// A GIF89a of 24x16 frames of 2-bit indices (pixels: a frame after another), its global palette 4 greys (black first),
+// each frame with disposal 2: LZW codes 3 bits wide, a clear code before every 2 (the table never reaches 8 codes)
+static std::vector<u8> GifFile(const std::vector<u8>& pixels,unsigned frames) {
+    std::vector<u8> f{'G','I','F','8','9','a',24,0,16,0,0x81,0,0, 0,0,0, 85,85,85, 170,170,170, 255,255,255};
+    for(unsigned k=0;k<frames;++k){
+        const u8 gce[8]={0x21,0xF9,4,8,10,0,0,0},image[10]={0x2C,0,0,0,0,24,0,16,0,0};
+        f.insert(f.end(),gce,gce+8);f.insert(f.end(),image,image+10);f.push_back(2);
+        std::vector<u8> codes;unsigned bits=0,n=0;
+        auto put=[&](unsigned code){for(unsigned i=0;i<3;++i,++n){if(!(n&7))codes.push_back(0);codes.back()|=((code>>i)&1)<<(n&7);}};
+        for(unsigned i=0;i<24*16;++i){if(!(i%2))put(4);put(pixels[k*24*16+i]);}
+        put(5);(void)bits;
+        for(unsigned at=0;at<codes.size();at+=255){unsigned c=std::min<size_t>(255,codes.size()-at);f.push_back(c);f.insert(f.end(),codes.begin()+at,codes.begin()+at+c);}
+        f.push_back(0);}
+    f.push_back(0x3B);return f;
+}
+
+// The PNG editor on a 2-frame GIF: frame 1's cells A B A / B A C (A white, B black, C light grey), frame 2's
+// C A B / A A A; the footer says the frame; the panel's last button (Next frame) shows frame 2, its tiles made again;
+// the picker copies C, the pencil stamps it on A; FILE > SAVE; opened again, frame 1 as it was, frame 2 C C B / A A A
+static void GifEdit(const char* image,const char* symbols,const char* data,bool color) {
+    char folder[]="/tmp/fatpak-gifedit-XXXXXX";Check(mkdtemp(folder),"GIF edit SD");
+    std::string root(folder);mkdir((root+"/GBCSYS").c_str(),0700);
+    Write(root+"/GBCSYS/EDITOR.DAT",Read(data));InstallModules(root,data);
+    const u8 kinds[2][6]={{3,0,3,0,3,2},{2,3,0,3,3,3}};std::vector<u8> pixels(2*24*16);
+    for(unsigned k=0;k<2;++k)for(unsigned y=0;y<16;++y)for(unsigned x=0;x<24;++x)pixels[k*384+y*24+x]=kinds[k][(y>>3)*3+(x>>3)];
+    std::vector<u8> original=GifFile(pixels,2);Write(root+"/pic.gif",original);
+    GearboyCore core;core.Init();core.SetEverdriveFolder(folder);core.SetPS2KeyboardEnabled(true);
+    Check(core.LoadROM(image,!color),"GIF edit OS");auto memory=core.GetMemory();auto syms=Symbols(symbols);
+    auto row=[&](unsigned n){std::string s;for(unsigned i=0;i<40;++i){unsigned c=memory->Read(syms.at("tile_buffer")+n*40+i);if(!c)break;s+=char(c);}
+        while(!s.empty() && s.back()==' ')s.pop_back();return s;};
+    auto byte=[&](const char* name){return memory->Read(syms.at(name));};
+    auto pad=[&](Gameboy_Keys key){bool menu=key==Start_Key && byte("_render_box_top")==255;core.KeyPressed(key);Frames(core,4);core.KeyReleased(key);Frames(core,60);for(unsigned n=0;menu && n<150 && byte("_render_box_top")==255;++n)Frames(core,1);};
+    auto until=[&](const char* footer){for(unsigned n=0;row(19).find(footer)==std::string::npos && n<1800;++n)Frames(core,1);Frames(core,30);
+        if(row(19).find(footer)==std::string::npos)fprintf(stderr,"footer '%s', wanted '%s'\n",row(19).c_str(),footer);return row(19).find(footer)!=std::string::npos;};
+    auto boxText=[&](){std::string box;for(unsigned l=0;l<8;++l)box+=Text(memory,syms.at("tile_buffer")+20*40+l*20)+"|";return box;};
+    auto boxSays=[&](const char* what){for(unsigned n=0;boxText().find(what)==std::string::npos && n<1800;++n)Frames(core,1);
+        if(boxText().find(what)==std::string::npos){fprintf(stderr,"box: %s\n",boxText().c_str());return false;}return true;};
+    auto cell=[&](unsigned x,unsigned y){return (unsigned)memory->GetVRAMBank0()[0x1800+y*32+x];};
+    auto selected=[&](){for(unsigned r=0;r<18;++r)if(memory->Read(syms.at("_render_sel")+(r+1)*2+1))return r;return 99u;};
+    auto open=[&](){unsigned at=18;for(unsigned n=0;n<300 && at==18;++n){Frames(core,1);for(at=0;at<18 && row(at)!=" pic.gif";++at);}
+        Check(at<18,"the GIF in the list");
+        for(unsigned n=0;n<20 && selected()!=at;++n)pad(selected()<at?Down_Key:Up_Key);
+        core.KeyPressed(A_Key);Frames(core,4);core.KeyReleased(A_Key);};
+    auto first=[&](){return cell(0,0)==cell(2,0) && cell(0,0)==cell(1,1) && cell(1,0)==cell(0,1) && cell(0,0)!=cell(1,0) && cell(2,1)!=cell(0,0) && cell(2,1)!=cell(1,0);};
+    auto next=[&](){pad(Select_Key);Frames(core,60);pad(Down_Key); // (the panel's second row)
+        for(unsigned n=0;n<24 && row(19).find("Next frame")==std::string::npos;++n)pad(Right_Key);
+        Check(until("Next frame"),"the panel's last button: Next frame");pad(A_Key);
+        for(unsigned n=0;byte("_module_id")!=41 && n<3600;++n)Frames(core,1); // (PNGLOAD.MOD's 3 pages, then the panel)
+        Frames(core,60);Check(byte("_module_id")==41,"the panel again after it");};
+    Frames(core,600);
+    open();
+    Check(until("24x16 3 tiles 1/2"),"the GIF opens: its size, tiles and frame in the footer");
+    Check(first(),"frame 1: A B A / B A C");
+    next();
+    pad(B_Key);
+    Check(until("24x16 3 tiles 2/2"),"frame 2 in the footer");
+    unsigned c=cell(0,0);
+    Check(cell(1,0)==cell(0,1) && cell(1,0)==cell(2,1) && cell(2,0)!=c && cell(1,0)!=c && cell(2,0)!=cell(1,0),"frame 2: C A B / A A A");
+    pad(Select_Key);Frames(core,60);pad(Up_Key);for(unsigned n=0;n<12;++n)pad(Left_Key); // (the first row's start)
+    for(unsigned n=0;n<24 && row(19).find("Copy a cell")==std::string::npos;++n)pad(Right_Key);
+    Check(until("Copy a cell"),"the picker");
+    pad(A_Key);Check(until("2/2"),"a tool closes the panel");
+    pad(A_Key);Check(until("Copy a cell"),"A: the picker copies C");
+    pad(Right_Key);pad(A_Key);Frames(core,30);
+    Check(cell(1,0)==c && until("*"),"right, A: the pencil stamps C on A; unsaved");
+    pad(Start_Key);pad(A_Key);for(unsigned i=0;i<3;++i)pad(Down_Key);pad(A_Key); // FILE > SAVE
+    Check(boxSays("SAVED"),"FILE > SAVE: SAVED");
+    pad(A_Key);
+    std::vector<u8> saved=Read(root+"/pic.gif");
+    Check(saved.size()>13 && std::equal(original.begin(),original.begin()+13+12,saved.begin()) && saved!=original,"the GIF saved, changed");
+    Check(Read(root+"/pic.tmp").empty() && Read(root+"/pic.bak").empty(),"no .tmp or .bak left");
+    for(unsigned n=0;row(19).find('*')!=std::string::npos && n<1800;++n)Frames(core,1);
+    pad(Start_Key);pad(Up_Key);pad(A_Key); // CLOSE
+    for(unsigned n=0;row(18)!=" /" && n<600;++n)Frames(core,1);
+    Check(row(18)==" /","CLOSE: back to the browser");
+    open();
+    Check(until("24x16 3 tiles 1/2") && first(),"opened again: frame 1 as it was");
+    next();pad(B_Key);
+    Check(until("2/2") && cell(1,0)==cell(0,0) && cell(0,1)==cell(1,1) && cell(2,0)!=cell(0,0) && cell(0,1)!=cell(0,0),"frame 2 as saved: C C B / A A A");
+    pad(Start_Key);pad(Up_Key);pad(A_Key);
+    for(unsigned n=0;row(18)!=" /" && n<600;++n)Frames(core,1);
+    Check(row(18)==" /","CLOSE");
+    printf("%s GIF editor passed\n",color?"CGB":"DMG");
+}
+
 // The PNG editor (PNGVIEW.MOD and its modules, modules/lib/pngdoc.h) on a 3x2-cell indexed PNG, cells A B A / B A C
 // (A: index 3, white; B: 0, black; C: 5, palette 1's light grey): the cells' tiles once each on the BG map, the
 // cursor sprite; the panel's picker (Select) copies A, the pencil stamps it on B; EDIT > UNDO, REDO; FILE > SAVE;
@@ -3448,6 +3533,8 @@ int main(int argc,char** argv) {
         if(!strcmp(only,"tiles")){for(bool color:{false,true}){TileView(argv[1],argv[2],argv[3],color);TileEdit(argv[1],argv[2],argv[3],color);}}
         if(!strcmp(only,"tilemap")){TilemapView(argv[1],argv[2],argv[3],false);TilemapView(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"pngedit")){PngEdit(argv[1],argv[2],argv[3],false);PngEdit(argv[1],argv[2],argv[3],true);PngEdit(argv[1],argv[2],argv[3],false,true);PngEdit(argv[1],argv[2],argv[3],true,true);}
+        if(!strcmp(only,"files"))for(bool color:{false,true}){FileMenu(argv[1],argv[2],argv[3],color);HiddenFiles(argv[1],argv[2],argv[3],color);SortOrder(argv[1],argv[2],argv[3],color);FileSearch(argv[1],argv[2],argv[3],color);}
+        if(!strcmp(only,"gifedit")){GifEdit(argv[1],argv[2],argv[3],false);GifEdit(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"tmapedit")){TilemapEdit(argv[1],argv[2],argv[3],false);TilemapEdit(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"tmapcorpus")){TilemapCorpus(argv[1],argv[2],argv[3],false);TilemapCorpus(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"animcorpus")){AnimCorpus(argv[1],argv[2],argv[3],false);AnimCorpus(argv[1],argv[2],argv[3],true);}
@@ -3476,6 +3563,7 @@ int main(int argc,char** argv) {
     TilemapEdit(argv[1],argv[2],argv[3],false);TilemapEdit(argv[1],argv[2],argv[3],true);
     TilemapCorpus(argv[1],argv[2],argv[3],true);
     PngEdit(argv[1],argv[2],argv[3],false);PngEdit(argv[1],argv[2],argv[3],true);PngEdit(argv[1],argv[2],argv[3],false,true);PngEdit(argv[1],argv[2],argv[3],true,true);
+    GifEdit(argv[1],argv[2],argv[3],false);GifEdit(argv[1],argv[2],argv[3],true);
     TileView(argv[1],argv[2],argv[3],false);TileView(argv[1],argv[2],argv[3],true);
     TileEdit(argv[1],argv[2],argv[3],false);TileEdit(argv[1],argv[2],argv[3],true);
     MapView(argv[1],argv[2],argv[3],false);MapView(argv[1],argv[2],argv[3],true);
