@@ -4,8 +4,8 @@
 // PutStr(dest, id) and Str(id) (src/strings.asm), ModString in modules; S_PART(id, n) is the
 // text after its nth {}, up to the next
 #define S_PART(id, n) ((id) | ((n) << 12))
-#define STR_COUNT 566
-#define STR_HASH 0x1716u
+#define STR_COUNT 567
+#define STR_HASH 0x744Fu
 #define LANGUAGES 2
 #define LANG_CODES "ENES" // 2 characters each: /GBCSYS/LANG/<code>.DAT
 #define S_MENU_FILE 0 // FILE
@@ -574,4 +574,5 @@
 #define S_PNG_FILL_BIG 563 // Fill too big
 #define S_PNG_FULL_SCREEN 564 // Not in full screen
 #define S_PNG_CELLS 565 // tiles
+#define S_PNG_LARGE 566 // Large file is open
 #endif

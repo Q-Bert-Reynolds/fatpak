@@ -5,7 +5,10 @@ PngInfo png;
 
 unsigned char PngSample(const unsigned char* row, GitU16 x) {
   unsigned char per = png.per, depth = png.depth, last, v, b;
-  if (!per) return row[x << (png.bpp - 1)]; // 8 bits (grey + alpha: its grey)
+  if (!per) { // 8 bits: grey + alpha its grey, RGB and RGBA their red
+    b = png.bpp;
+    return row[b == 3 ? x + (x << 1) : x << (b >> 1)];
+  }
   last = (1 << per) - 1; // the byte's last pixel
   v = row[x >> per] >> ((last - ((unsigned char)x & last)) << (3 - per)) & ((1 << depth) - 1);
   if (png.type == PNG_INDEXED) return v;

@@ -13,7 +13,8 @@
 // Each returns MAP_RUN with run the next (the view: PngView()), or VIEW_MENU (the view's Start), or 0 to close.
 //
 // The image is kept as the PNG's rows, unfiltered (their filter bytes 0), in its own colour type and depth:
-// unedited pixels save as they were. Its 8x8 cells are drawn from tiles made of them (shade per pixel,
+// unedited pixels save as they were. Rows too big for PNG_ROWS (256x256 RGBA) go to the large-file add buffer,
+// ADD_BLOCK, when no large file is open (s.rows_block says where they are). Its 8x8 cells are drawn from tiles made of them (shade per pixel,
 // img2rgbds.py's), the same tile shared by the cells it fits, and on GBC the cell's palette (index / 4).
 #include "../../build/modules/sdk.h"
 #include "psram.h"
@@ -30,11 +31,15 @@
 #define PNG_CHUNKS 0x020E  // the chunks kept for saving: file offset, length (with its header and CRC), 4 bytes each
 #define PNG_PLTE 0x020F    // the palette's RGB bytes (2 blocks)
 #define PNG_QUEUE 0x0211   // the cell fill's cells, x and y (4 blocks)
+// RGB and RGBA: the colours of the pixels read (2 blocks), 4 bytes each (R, G, B, A: RGB's 255); entry 0's first
+// byte is the next free entry (1 to PNG_COLOURS_MAX: full). Made as cells are read (PngCell), not at loading.
+#define PNG_COLOURS 0x0215
+#define PNG_COLOURS_MAX 255
 #define PNG_UNDO 0x0220    // PNG_UNDOS steps of 256 bytes (32 blocks)
 #define PNG_UNDOS 64
 #define PNG_FILE 0x0240    // the file as read (96 blocks: 48 KiB)
 #define PNG_FILE_BLOCKS 96
-#define PNG_ROWS 0x02A0    // the image's rows, each its filter byte and png.stride bytes (288 blocks)
+#define PNG_ROWS 0x02A0    // the image's rows, each its filter byte and png.stride bytes (288 blocks), else ADD_BLOCK
 #define PNG_ROWS_BLOCKS 288
 #define PNG_SCRATCH 0x03C0 // PNGEXP.MOD's (63 blocks)
 #define PNG_CHUNK_MAX 128  // kept chunks
@@ -80,6 +85,7 @@ typedef struct { // PNG_STATE, across the modules and the menu
   unsigned char chunks, after; // chunks kept, the first of them after IDAT
   GitU32 rows_size;        // the rows' bytes (png.size)
   unsigned int error;      // PNGLOAD.MOD's: why it couldn't read the file (a string), for PNGVIEW.MOD to say
+  unsigned int rows_block; // the rows' first block: PNG_ROWS, or ADD_BLOCK if they're bigger
 } PngState;
 
 extern PngState s;
@@ -96,7 +102,8 @@ unsigned char* PngAt(unsigned int block, unsigned int offset); // the byte at of
 unsigned int PngTimes(unsigned char a, unsigned char b); // a * b (modules can't multiply)
 unsigned int PngCellIndex(unsigned char x, unsigned char y); // the cell's number, row by row
 
-// a pixel's value: PngSample's (an index or a grey 0-255), grey + alpha with the alpha << 8
+// a pixel's value: PngSample's (an index or a grey 0-255), grey + alpha with the alpha << 8, RGB and RGBA with
+// their colour's PNG_COLOURS entry << 8 (its red the low byte: the shade)
 unsigned int PngPaint(unsigned int old, unsigned char palette, unsigned char color); // colour 0-3 in old's place
 // a cell's 64 pixels (PngGet's) in or out
 void PngCell(unsigned char cx, unsigned char cy, unsigned int* pixels, unsigned char write);

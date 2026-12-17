@@ -26,8 +26,8 @@ Trampoline:: ;b = bank, hl = address, can use a, de, and RAM for args, can retur
   ldh a, [temp_a_reg]
   ret
 
-;Always-mapped bank 1 leaves ROM0 room for the XT extended header.
-FIXED "Clear Tiles"
+;(ROM0's last free bytes: FIXED is full)
+SECTION "Clear Tiles", ROM0
 ClearTiles:: ;a = tile, display should be off
   ld bc, 32*32+20*18
   ld hl, _SCRN0

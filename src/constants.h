@@ -180,6 +180,7 @@
 #define MODULE_ERR_COPY   22//a copy failed while the module ran (ModProgress), which stopped it
 #define MODULE_STAT_SECONDS 0//ModStat: seconds since the module started (60 frames each)
 #define MODULE_STAT_FRAMES 1//the frames since the module started, their low 16 bits: to time a short step
+#define MODULE_STAT_LARGE 2//the address of a byte that is nonzero while a large file is open (its add buffer is PSRAM from ADD_BLOCK, which a module must not touch then), to read only
 #define MODULE_STAT_RETRIES 3//PSRAM block copies that read back wrong and were copied again
 #define MODULE_STAT_FS 4//the address of FatFs's volume (FATFS), to read only
 #define MODULE_STAT_FILE 5//and of the file ModFile and ModLoad last opened (FIL: its directory entry's sector and place)

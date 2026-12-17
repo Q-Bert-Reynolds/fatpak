@@ -565,3 +565,4 @@ PNG_NO_CELL,bar,PNG editor: the stamp with nothing copied,Copy a cell first,Copi
 PNG_FILL_BIG,bar,PNG editor: a cell fill over the undo steps it has,Fill too big,Relleno muy grande
 PNG_FULL_SCREEN,bar,PNG editor: the pixel view and the tools aren't in SGB full screen,Not in full screen,No en pantalla completa
 PNG_CELLS,bar,"PNG editor footer: after its size, the cells' tiles",tiles,tiles
+PNG_LARGE,box,"PNG editor: a 256x256 RGB(A) image needs the large-file add buffer, but a large file is open",Large file is open,Hay archivo grande

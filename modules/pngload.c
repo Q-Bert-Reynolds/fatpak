@@ -2,7 +2,8 @@
 // folder, which the host makes module_dir), its rows inflated and unfiltered (lib/png.c, GIT.MOD's inflater),
 // the cells' tiles (each different tile once, up to 256), their palettes, the GBC colours from PLTE (four a
 // palette, colour 0 the lightest: index palette * 4 + 3) or greys, and the chunks the save keeps. Run first for
-// a .png (MAP_NEW) and for REVERT; returns MAP_RUN for the cell view, or 0 after a box saying why it can't.
+// a .png (MAP_NEW) and for REVERT; returns MAP_RUN for the cell view, or 0 after a box saying why it can't. Rows
+// over PNG_ROWS (256x256 RGBA) go to ADD_BLOCK, which an open large file uses: then it can't.
 #include "lib/pngdoc.h"
 #include "lib/text.h"
 
@@ -10,7 +11,11 @@ GitInflateTables git_inflate_tables;
 static unsigned int file_at, file_size;
 static GitU32 rows_at;
 static unsigned char idat; // the rows have started: chunks from now on come after IDAT
-static unsigned char row_a[1 + 2 * PNG_MAX_SIDE], row_b[1 + 2 * PNG_MAX_SIDE];
+#define PART 512 // the rows are unfiltered in parts this long, each with the 4 bytes before it (the left pixel)
+static unsigned char rows_buffer[2 * (4 + PART)]; // two parts' (Unfilter), or a row's pixels (Cells: up to 1024)
+#define row_a rows_buffer
+#define row_b (rows_buffer + 4 + PART)
+#define PNG_LARGE_OPEN 6 // (a reason to stop: rows that need ADD_BLOCK while a large file is open)
 // the cell row's tiles as they're built, and each tile's hash (to find a match quickly): in the inflater's
 // tables, done with by then
 #define band ((unsigned char*)&git_inflate_tables)
@@ -30,14 +35,21 @@ unsigned char PngIn(void) {
 }
 
 static unsigned char* Rows(GitU32 at) {
-  Window(PNG_ROWS + (unsigned int)(at >> 9));
+  Window(s.rows_block + (unsigned int)(at >> 9));
   return WINDOW + ((unsigned int)at & 511);
 }
 
 void GitOutByte(unsigned char byte) {
-  idat = 1;
-  if (rows_at >= png.size || rows_at >= (GitU32)PNG_ROWS_BLOCKS << 9) {
-    png_error = git_inflate_error = PNG_TOO_BIG;
+  if (!idat) { // the rows' first byte: where they fit
+    idat = 1;
+    s.rows_block = PNG_ROWS;
+    if (png.size > (GitU32)PNG_ROWS_BLOCKS << 9) {
+      if (*(const unsigned char*)ModStat(MODULE_STAT_LARGE)) png_error = git_inflate_error = PNG_LARGE_OPEN;
+      s.rows_block = ADD_BLOCK; // (up to 256 x 1025 bytes)
+    }
+  }
+  if (rows_at >= png.size || png_error) {
+    if (!png_error) png_error = git_inflate_error = PNG_TOO_BIG;
     return;
   }
   *Rows(rows_at++) = byte;
@@ -86,17 +98,26 @@ static void RowCopy(GitU32 at, unsigned char* buffer, unsigned int n, unsigned c
 }
 
 static unsigned char Unfilter(void) {
-  unsigned int y, n = png.stride + 1;
-  unsigned char *row = row_a, *prev = row_b, *t, result;
+  unsigned int y, x, k, n = png.stride + 1, i;
+  unsigned char filter, result, zero = 0;
   GitU32 at = 0;
-  for (y = 0; y < n; ++y) prev[y] = 0;
   for (y = 0; y < png.height; ++y, at += n) {
-    RowCopy(at, row, n, 0);
-    if ((result = PngUnfilter(row, prev))) return result;
-    RowCopy(at, row, n, 1);
-    t = row;
-    row = prev;
-    prev = t;
+    RowCopy(at, &filter, 1, 0);
+    RowCopy(at, &zero, 1, 1); // (unfiltered: filter 0)
+    for (i = 0; i < 4; ++i) row_a[i] = row_b[i] = 0;
+    for (x = 0; x < png.stride; x += k) {
+      k = png.stride - x;
+      if (k > PART) k = PART;
+      RowCopy(at + 1 + x, row_a + 4, k, 0);
+      if (y) RowCopy(at + 1 + x - n, row_b + 4, k, 0);
+      else for (i = 0; i < k; ++i) row_b[4 + i] = 0;
+      if ((result = PngUnfilter(filter, row_a + 4, row_b + 4, k))) return result;
+      RowCopy(at + 1 + x, row_a + 4, k, 1);
+      for (i = 0; i < 4; ++i) { // the part's last pixel: the next one's left (k is PART if there's one)
+        row_a[i] = row_a[PART + i];
+        row_b[i] = row_b[PART + i];
+      }
+    }
   }
   return 0;
 }
@@ -204,7 +225,8 @@ unsigned char ModuleMain(MapContext* context) {
   for (p = (unsigned char*)&s, i = 0; i < sizeof(s); ++i) p[i] = 0;
   result = PngDecode();
   if (!result) result = Unfilter();
-  if (result) return Report(result == PNG_UNSUPPORTED ? S_PNG_UNSUPPORTED : result == PNG_TOO_BIG ? S_PNG_TOO_BIG : S_PNG_UNREADABLE);
+  if (result) return Report(result == PNG_UNSUPPORTED ? S_PNG_UNSUPPORTED : result == PNG_TOO_BIG ? S_PNG_TOO_BIG :
+                            result == PNG_LARGE_OPEN ? S_PNG_LARGE : S_PNG_UNREADABLE);
   if ((png.width & 7) || (png.height & 7)) return Report(S_PNG_NOT_CELLS);
   PngCopy(&s.info, &png, sizeof(png));
   s.cols = png.width >> 3;
@@ -213,6 +235,7 @@ unsigned char ModuleMain(MapContext* context) {
   for (i = 0; i < 4; ++i) s.greys[i] = i << 6 | i << 4 | i << 2 | i; // (0, 85, 170, 255 unless the image has its own)
   if (!Cells()) return Report(S_PNG_MANY_TILES);
   Colours();
+  *PngAt(PNG_COLOURS, 0) = 1; // (no colours read yet)
   s.magic = PNG_MAGIC;
   s.tool = PNG_PENCIL;
   s.color = 3;

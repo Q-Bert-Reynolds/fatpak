@@ -84,21 +84,20 @@ static unsigned char Ihdr(void) {
   png.width = (GitU16)w;
   png.height = (GitU16)h;
   bits = png.depth;
-  if (png.type == PNG_GREY_ALPHA) {
-    if (bits != 8 && bits != 16) return PNG_BAD;
-    bits = 16;
-  }
-  else if (png.type == PNG_GREY || png.type == PNG_INDEXED) {
+  if (png.type == PNG_GREY || png.type == PNG_INDEXED) {
     if (bits != 1 && bits != 2 && bits != 4 && bits != 8 && (bits != 16 || png.type == PNG_INDEXED)) return PNG_BAD;
   }
-  else if (png.type == 2 || png.type == 6) return PNG_UNSUPPORTED; // RGB, RGBA: later
+  else if (png.type == PNG_GREY_ALPHA || png.type == PNG_RGB || png.type == PNG_RGBA) {
+    if (bits != 8 && bits != 16) return PNG_BAD;
+    bits = png.type == PNG_GREY_ALPHA ? 16 : png.type == PNG_RGB ? 24 : 32; // (at 8 bits)
+  }
   else return PNG_BAD;
   if (png.depth == 16) return PNG_UNSUPPORTED;
-  png.bpp = bits == 16 ? 2 : 1;
+  png.bpp = bits < 8 ? 1 : bits >> 3;
   for (shift = 0; (1 << shift) != png.depth; ++shift);
   png.per = 3 - shift; // (8 bits: 0)
-  for (shift = 0; (1 << shift) != bits; ++shift); // the row's bits: width << shift
-  png.stride = (GitU16)(((GitU32)png.width << shift) + 7) >> 3;
+  for (n = bits, w = png.width, h = 0; n; n >>= 1, w <<= 1) if (n & 1) h += w; // the row's bits
+  png.stride = (GitU16)((h + 7) >> 3);
   png.size = 0; // height * (1 + stride), shifted and added
   for (n = png.height, w = (GitU32)png.stride + 1; n; n >>= 1, w <<= 1) if (n & 1) png.size += w;
   png.palette = 0;
@@ -107,7 +106,8 @@ static unsigned char Ihdr(void) {
 
 static unsigned char Plte(void) {
   GitU16 n = left, entries = 0;
-  if (png.type != PNG_INDEXED || state & SEEN_IDAT || png.palette) return PNG_BAD; // (greys mustn't have one)
+  if (!(png.type & 2) || state & SEEN_IDAT || png.palette) return PNG_BAD; // (greys mustn't have one)
+  if (png.type != PNG_INDEXED) return PNG_OK; // RGB's suggested palette: kept for saving, not used
   while (n >= 3) { n -= 3; ++entries; }
   if (n || !entries || entries > 256 || entries > (1 << png.depth)) return PNG_BAD;
   png.palette = entries;
@@ -174,21 +174,21 @@ unsigned char PngDecode(void) {
 
 // --- Filters -------------------------------------------------------------------------------------
 
-unsigned char PngUnfilter(unsigned char* row, const unsigned char* prev) {
-  unsigned char filter = row[0], bpp = png.bpp, a, b, c;
-  GitU16 i, n = png.stride;
+unsigned char PngUnfilter(unsigned char filter, unsigned char* row, const unsigned char* prev, GitU16 n) {
+  const unsigned char *left = row - png.bpp, *up_left = prev - png.bpp;
+  unsigned char a, b, c;
+  GitU16 i;
   int pa, pb, pc;
   if (filter > 4) return PNG_BAD;
-  row[0] = 0;
   if (!filter) return PNG_OK;
-  for (i = 1; i <= n; ++i) {
-    a = i > bpp ? row[i - bpp] : 0;
+  for (i = 0; i < n; ++i) {
+    a = left[i];
     b = prev[i];
     if (filter == 1) row[i] += a;
     else if (filter == 2) row[i] += b;
     else if (filter == 3) row[i] += (unsigned char)(((GitU16)a + b) >> 1);
     else { // Paeth: whichever of left, up and up-left is nearest left + up - up-left (in that order on ties)
-      c = i > bpp ? prev[i - bpp] : 0;
+      c = up_left[i];
       pa = (int)b - c;
       pb = (int)a - c;
       pc = pa + pb;

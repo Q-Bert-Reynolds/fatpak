@@ -16,8 +16,7 @@ alternative](#standalone-alternative).
 
 ## What the reference uses
 
-`~/Projects/beisbol/beisbolgb/img` has 267 PNGs. Phase 1–5 cover the 216 that are
-greyscale or indexed (the 51 RGB/RGBA ones come later):
+`~/Projects/beisbol/beisbolgb/img` has 267 PNGs, all of them read:
 
 | Colour type | Bit depth | Files | Examples |
 | --- | --- | --- | --- |
@@ -26,8 +25,13 @@ greyscale or indexed (the 51 RGB/RGBA ones come later):
 | 3 indexed | 8 | 47 | `ui_font.png`, `maps/*.png`, SGB borders |
 | 3 indexed | 4 | 5 | |
 | 3 indexed | 2 | 3 | |
+| 6 RGBA | 8 | 47 | `play/*`, version sprites, `field.png` and two SGB borders (256×256) |
+| 2 RGB | 8 | 4 | `health_bar.png`, `simulation.png`, `maps/businesses.png`, `intro_baseball.png` |
 
-Measured on all 216 (scratch script, 2026-12-16):
+The RGB/RGBA ones are grey (R = G = B) but for `baseball_fx.png` and the two RGBA SGB
+borders; their alpha is always 255.
+
+Measured on the 216 greyscale and indexed ones (scratch script, 2026-12-16):
 
 - None interlaced, each has one IDAT, all start with a dynamic Huffman block, zlib windows
   256 B–32 KiB. Filters 0–4 all occur (Average once).
@@ -46,7 +50,7 @@ Measured on all 216 (scratch script, 2026-12-16):
   bKGD, iTXt, tEXt.
 
 `img2rgbds.py`'s shade: indexed `3 - index % 4`, grey `3 - (grey >> 6)` (LA: the grey
-byte, alpha ignored), as Game Boy colour 0–3 (0 white).
+byte, alpha ignored; RGB/RGBA: `px[0]`, the red byte), as Game Boy colour 0–3 (0 white).
 
 ## Design
 
@@ -60,7 +64,18 @@ the format (1/2/4/8 bits, 1 or 2 bytes a pixel). Saving is these rows as they ar
 
 Painting writes the shade's value in the image's own terms: indexed `cell palette × 4 +
 (3 - colour)`, greyscale the value the image already uses for that shade (else 0, 85, 170,
-255), alpha left as it was. The cell's palette is the majority `index / 4` in it, as
+255), RGB/RGBA that grey in R, G and B; alpha left as it was.
+
+An RGB/RGBA pixel, as the edits pass it around (16 bits, like grey + alpha's grey and
+alpha), is its red byte (the shade) and its colour's entry in `PNG_COLOURS` (R, G, B, A).
+The table is made as cells are read, not at loading: 254 colours, past which a cell read
+takes the first entry of the same shade (so only an image with more colours than that,
+edited, loses colour; unedited cells are never rewritten).
+
+Rows over `PNG_ROWS` (a 256×256 RGBA image's 262,400 bytes: `field.png`, the RGBA SGB
+borders) go to the large-file add buffer (`ADD_BLOCK`, `$0400`), which nothing else uses
+unless a large file is open; `ModStat(MODULE_STAT_LARGE)` says if one is, and then the PNG
+can't open (`PNG_LARGE`), as maps can't. The cell's palette is the majority `index / 4` in it, as
 `img2rgbds.py` computes its palette map.
 
 The editors' view of it is derived: the image's cells deduplicated into at most 256 tiles
@@ -80,9 +95,10 @@ PSRAM (the viewers' blocks, one viewer at a time; `modules/lib/pngdoc.h`):
 | `$020e` | Kept chunks: file offset and length, 4 bytes each (up to 128) |
 | `$020f-$0210` | PLTE's RGB bytes |
 | `$0211-$0214` | The cell fill's queue |
+| `$0215-$0216` | RGB/RGBA colours: 4 bytes an entry, entry 0's first byte the next free |
 | `$0220-$023f` | Undo ring: 64 steps of 256 bytes (a cell's 64 pixels before the change, its place, joined to the step before) |
 | `$0240-$029f` | The PNG file as read (`ModLoad`, up to 48 KiB) |
-| `$02a0-$03bf` | The image rows (up to 144 KiB: 256×256 grey+alpha with filter bytes) |
+| `$02a0-$03bf` | The image rows (up to 144 KiB: 256×256 grey+alpha with filter bytes); bigger ones at `$0400-$0601` |
 | `$03c0-$03fe` | REBUILD's scratch (its tileset, hashes, map, palettes) |
 
 ### Modules
@@ -116,7 +132,7 @@ access), `lib/pngcell.c` (a cell's pixels in and out, paint, palette, tile), `li
 
 ### Decoding (PNGLOAD)
 
-IHDR first (no interlacing, colour types 2/6 or 16 bits; up to 256 a side); PLTE kept;
+IHDR first (no interlacing or 16 bits; up to 256 a side); PLTE kept (RGB's suggested one too, unused);
 unknown critical chunks rejected; ancillary chunks kept for saving (but tIME). CRC-32
 checked. IDAT inflated straight into the image rows (`GitOutBack` reads the rows already
 written), unfiltered in place, then the cells deduplicated into display tiles. Sizes not a
@@ -139,7 +155,7 @@ multiple of 8, or over 256 different cells, are refused with a reason.
 ### Saving (PNGSAVE)
 
 The same IHDR, the kept chunks before and after IDAT as they came, IDAT compressed with
-fixed Huffman codes (matches with the row above, or 1–2 bytes back) in chunks of 388
+fixed Huffman codes (matches with the row above, 1–2 bytes or an RGB(A) pixel back) in chunks of 388
 bytes, IEND. Written to `.tmp`, then swapped in through `.bak`: a failed save leaves the
 PNG as it was.
 
@@ -155,13 +171,15 @@ Bytes identical to `img2rgbds.py`'s for the same image, beside the PNG:
 
 ## Tests
 
-- `python3 tests/test_png.py`: the decoder against PIL and `gb_encode` (216 reference PNGs,
+- `python3 tests/test_png.py`: the decoder against PIL and `gb_encode` (267 reference PNGs,
   every format and filter, damaged and unsupported inputs).
 - `python3 tests/test_png_doc.py`: PNGLOAD, PNGSAVE, PNGEXP and PNGDO built natively with
   16-bit ints (`tests/png_host.c`). Every reference PNG loads to `gb_encode`'s tiles and
   palettes and saves to the same pixels, palette and chunks (PIL reads it); failed writes
-  and renames leave the PNG; REBUILD matches `img2rgbds.py` byte for byte for all 201
-  images it covers; each edit changes just its cell as PIL says, undo and redo restore it.
+  and renames leave the PNG; REBUILD matches `img2rgbds.py` byte for byte for all 212
+  images it covers; each edit changes just its cell as PIL says (RGB/RGBA: colours and
+  alpha kept), undo and redo restore it; a full colour table keeps shades; a 256×256 RGBA
+  image loads and saves, and is refused while a large file is open (`PNGDOC_LARGE=1`).
 
 ## Phases
 
@@ -171,7 +189,7 @@ Bytes identical to `img2rgbds.py`'s for the same image, beside the PNG:
 4. **Rebuild.** Built, PC-tested byte for byte.
 5. **Cell view** tools and palettes. Built.
 6. Next: Gearboy and device tests of the views and panel. Later: folder sets, SGB
-   fullscreen editing, an asm inflater, RGB/RGBA (quantised to the nearest shade) and GIF.
+   fullscreen editing, an asm inflater and GIF. RGB/RGBA: done (PC-tested).
 
 ## Standalone alternative
 

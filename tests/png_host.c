@@ -9,7 +9,7 @@
 // status <module status> run <its next> error <PngState.error> box <the last box's text>", and at the end
 // the state: "w h type depth palette cols rows tiles undos redos dirty".
 // ModStream as tests/map_doc_host.c's: paths under $PNGDOC_ROOT; PNGDOC_FAIL_WRITE=n, PNGDOC_SHORT_WRITE=n,
-// PNGDOC_FAIL_RENAME=n.
+// PNGDOC_FAIL_RENAME=n; PNGDOC_LARGE=1: a large file is open.
 #include "png_host_int.h" // (16-bit ints, like the modules')
 #include "../modules/lib/pngdoc.h"
 #include "../modules/lib/stream.h"
@@ -37,6 +37,8 @@ void ModProgress(const char* text) { (void)text; }
 void ModText(unsigned char row, unsigned char col, const char* text) { (void)row; (void)col; (void)text; }
 unsigned char ModKey(void) { return 1; }
 void ModAbort(unsigned char result) { abort_result = result; longjmp(abort_to, 1); }
+static unsigned char large_open; // PNGDOC_LARGE=1: a large file is open (MODULE_STAT_LARGE)
+unsigned long ModStat(unsigned char which) { return which == MODULE_STAT_LARGE ? (unsigned long)&large_open : 0; }
 char* ModString(char* dest, unsigned short id) { return dest + sprintf(dest, "#%u", id); }
 
 unsigned char ModLoad(const char* name, ModuleLoad* load) {
@@ -151,6 +153,7 @@ int main(int argc, char** argv) {
   snprintf(name, sizeof(name), "%s", argv[2]);
   c.dir = argv[1];
   c.name = name;
+  large_open = (unsigned char)Env("PNGDOC_LARGE");
   for (i = 3; i < argc; ++i) {
     unsigned char status = 0;
     const char* step = argv[i];
@@ -181,7 +184,7 @@ int main(int argc, char** argv) {
       Paint(x, y, col);
       continue;
     }
-    else if (!strcmp(step, "rows")) { Dump(argv[++i], PNG_ROWS, st->rows_size); continue; }
+    else if (!strcmp(step, "rows")) { Dump(argv[++i], st->rows_block, st->rows_size); continue; }
     else if (!strcmp(step, "cells")) {
       FILE* f = fopen(argv[++i], "wb");
       unsigned short n = st->rows * st->cols;

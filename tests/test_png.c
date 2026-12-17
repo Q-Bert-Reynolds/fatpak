@@ -10,7 +10,7 @@
 #include "../modules/lib/png.h"
 
 #define FILE_LIMIT (1 << 20)
-static unsigned char file[FILE_LIMIT], rows[PNG_MAX_SIDE * (1 + 2 * PNG_MAX_SIDE)];
+static unsigned char file[FILE_LIMIT], rows[PNG_MAX_SIDE * (1 + 4 * PNG_MAX_SIDE)];
 static size_t file_size, file_at;
 static GitU32 produced;
 
@@ -33,15 +33,20 @@ unsigned char GitOutBack(unsigned int distance) { return rows[produced - distanc
 
 int main(int argc, char** argv) {
   FILE* f;
-  unsigned char result, *row, zeros[1 + 2 * PNG_MAX_SIDE] = {0}, line[2], count[8], best;
+  unsigned char result, *row, zeros[4 + 4 * PNG_MAX_SIDE] = {0}, cur[4 + 4 * PNG_MAX_SIDE] = {0}, above[4 + 4 * PNG_MAX_SIDE] = {0}, line[2], count[8], best;
   GitU16 x, y, cx, cy, i, stride;
   if (argc != 2 || !(f = fopen(argv[1], "rb"))) return 2;
   file_size = fread(file, 1, FILE_LIMIT, f);
   fclose(f);
   result = PngDecode();
   stride = 1 + png.stride;
-  for (y = 0; !result && y < png.height; ++y)
-    result = PngUnfilter(rows + y * stride, y ? rows + (y - 1) * stride : zeros);
+  for (y = 0; !result && y < png.height; ++y) { // (each row with 4 zeros before it, for the left pixel)
+    memcpy(cur + 4, rows + y * stride + 1, png.stride);
+    result = PngUnfilter(rows[y * stride], cur + 4, y ? above + 4 : zeros + 4, png.stride);
+    memcpy(rows + y * stride + 1, cur + 4, png.stride);
+    rows[y * stride] = 0;
+    memcpy(above + 4, cur + 4, png.stride);
+  }
   if (result) {
     printf("ERR %u\n", result);
     return 0;
@@ -51,7 +56,7 @@ int main(int argc, char** argv) {
     row = rows + y * stride + 1;
     for (x = 0; x < png.width; ++x) {
       printf("%02x", PngSample(row, x));
-      if (png.type == PNG_GREY_ALPHA) printf("%02x", row[2 * x + 1]);
+      if (png.depth == 8) for (i = 1; i < png.bpp; ++i) printf("%02x", row[png.bpp * x + i]); // (the other channels)
     }
   }
   printf("\nT ");

@@ -18,6 +18,7 @@
 #include "Memory.h"
 #include "Processor.h"
 #include "EverdriveOSMemoryRule.h"
+#include "../platforms/shared/dependencies/miniz/miniz.h" // (from -I Gearboy/src: PngPixels)
 
 bool g_mcp_stdio_mode = true;
 static std::vector<u16> frame(256 * 224);
@@ -2186,17 +2187,19 @@ static void TilemapEdit(const char* image,const char* symbols,const char* data,b
     printf("%s tilemap editor passed\n",color?"CGB":"DMG");
 }
 
-// A PNG for PngEdit: 8-bit indexed, its rows' filter bytes 0, the data in stored deflate blocks
+// A PNG for PngEdit: 8-bit indexed (plte) or RGBA (no plte: 4 bytes a pixel), its rows' filter bytes 0, the
+// data in stored deflate blocks
 static std::vector<u8> PngFile(unsigned w,unsigned h,const std::vector<u8>& pixels,const std::vector<u8>& plte) {
+    unsigned bpp=plte.empty()?4:1;
     auto crc=[](const std::vector<u8>& d,size_t from){u32 c=0xFFFFFFFF;for(size_t i=from;i<d.size();++i){c^=d[i];for(int k=0;k<8;++k)c=c&1?(c>>1)^0xEDB88320:c>>1;}return ~c;};
     std::vector<u8> out{137,'P','N','G',13,10,26,10};
     auto chunk=[&](const char* type,const std::vector<u8>& data){
         u32 n=data.size();for(int k=24;k>=0;k-=8)out.push_back(u8(n>>k));
         size_t at=out.size();out.insert(out.end(),type,type+4);out.insert(out.end(),data.begin(),data.end());
         u32 c=crc(out,at);for(int k=24;k>=0;k-=8)out.push_back(u8(c>>k));};
-    chunk("IHDR",{0,0,u8(w>>8),u8(w),0,0,u8(h>>8),u8(h),8,3,0,0,0});
-    chunk("PLTE",plte);
-    std::vector<u8> raw;for(unsigned y=0;y<h;++y){raw.push_back(0);raw.insert(raw.end(),pixels.begin()+y*w,pixels.begin()+(y+1)*w);}
+    chunk("IHDR",{0,0,u8(w>>8),u8(w),0,0,u8(h>>8),u8(h),8,u8(bpp==4?6:3),0,0,0});
+    if(!plte.empty())chunk("PLTE",plte);
+    std::vector<u8> raw;for(unsigned y=0;y<h;++y){raw.push_back(0);raw.insert(raw.end(),pixels.begin()+y*w*bpp,pixels.begin()+(y+1)*w*bpp);}
     std::vector<u8> z{0x78,0x01};u32 a=1,b=0;for(u8 v:raw){a=(a+v)%65521;b=(b+a)%65521;}
     z.push_back(1);u16 n=raw.size();z.push_back(u8(n));z.push_back(u8(n>>8));z.push_back(u8(~n));z.push_back(u8(~n>>8)); // (one block: under 64 KiB)
     z.insert(z.end(),raw.begin(),raw.end());u32 ad=b<<16|a;for(int k=24;k>=0;k-=8)z.push_back(u8(ad>>k));
@@ -2204,17 +2207,38 @@ static std::vector<u8> PngFile(unsigned w,unsigned h,const std::vector<u8>& pixe
     return out;
 }
 
+// The pixels of a PNG PNGSAVE.MOD wrote (its rows' filters 0): w x h x bytes a pixel, empty if it can't
+static std::vector<u8> PngPixels(const std::vector<u8>& file) {
+    std::vector<u8> z,out;unsigned w=0,h=0,bpp=0;
+    for(size_t at=8;at+12<=file.size();){
+        u32 n=u32(file[at])<<24|u32(file[at+1])<<16|u32(file[at+2])<<8|file[at+3];std::string type(file.begin()+at+4,file.begin()+at+8);
+        const u8* d=file.data()+at+8;
+        if(type=="IHDR"){w=d[2]<<8|d[3];h=d[6]<<8|d[7];bpp=d[9]==6?4:d[9]==2?3:d[9]==4?2:1;}
+        if(type=="IDAT")z.insert(z.end(),d,d+n);
+        at+=12+n;}
+    std::vector<u8> raw(h*(1+w*bpp));mz_ulong size=raw.size();
+    if(!w || mz_uncompress(raw.data(),&size,z.data(),z.size())!=MZ_OK || size!=raw.size())return out;
+    for(unsigned y=0;y<h;++y){if(raw[y*(1+w*bpp)])return {};out.insert(out.end(),raw.begin()+y*(1+w*bpp)+1,raw.begin()+(y+1)*(1+w*bpp));}
+    return out;
+}
+
 // The PNG editor (PNGVIEW.MOD and its modules, modules/lib/pngdoc.h) on a 3x2-cell indexed PNG, cells A B A / B A C
 // (A: index 3, white; B: 0, black; C: 5, palette 1's light grey): the cells' tiles once each on the BG map, the
 // cursor sprite; the panel's picker (Select) copies A, the pencil stamps it on B; EDIT > UNDO, REDO; FILE > SAVE;
 // CLOSE, then the PNG opened again shows the stamp (A A A / B A C). A with nothing copied opens the pixel view (PNGEDIT.MOD).
-static void PngEdit(const char* image,const char* symbols,const char* data,bool color) {
+// rgba: the same as an RGBA PNG (A white, B a see-through green with red 0, C a dark red), its colours kept: the
+// saved file is the original but the stamped cell (the PNG_COLOURS table, lib/pngcell.c's asm)
+static void PngEdit(const char* image,const char* symbols,const char* data,bool color,bool rgba=false) {
     char folder[]="/tmp/fatpak-pngedit-XXXXXX";Check(mkdtemp(folder),"PNG edit SD");
     std::string root(folder);mkdir((root+"/GBCSYS").c_str(),0700);
     Write(root+"/GBCSYS/EDITOR.DAT",Read(data));InstallModules(root,data);
     const u8 kinds[6]={3,0,3,0,3,5};std::vector<u8> pixels(24*16);
     for(unsigned y=0;y<16;++y)for(unsigned x=0;x<24;++x)pixels[y*24+x]=kinds[(y>>3)*3+(x>>3)];
     std::vector<u8> plte{0,0,0,85,85,85,170,170,170,255,255,255,0,0,64,0,0,128,0,0,192,0,0,255};
+    if(rgba){ // (C: red 160, shade 2, as index 5's)
+        std::vector<u8> colours;const u8 rgb[6][4]={{255,255,255,255},{0,200,40,128},{},{},{},{160,10,20,255}};
+        for(u8 k:pixels)colours.insert(colours.end(),rgb[k==3?0:k==0?1:5],rgb[k==3?0:k==0?1:5]+4);
+        pixels=colours;plte.clear();}
     std::vector<u8> original=PngFile(24,16,pixels,plte);Write(root+"/pic.png",original);
     GearboyCore core;core.Init();core.SetEverdriveFolder(folder);core.SetPS2KeyboardEnabled(true);
     Check(core.LoadROM(image,!color),"PNG edit OS");auto memory=core.GetMemory();auto syms=Symbols(symbols);
@@ -2259,6 +2283,10 @@ static void PngEdit(const char* image,const char* symbols,const char* data,bool 
     std::vector<u8> saved=Read(root+"/pic.png");
     Check(saved.size()>8 && std::equal(original.begin(),original.begin()+8,saved.begin()) && saved!=original,"the PNG saved, changed");
     Check(Read(root+"/pic.tmp").empty() && Read(root+"/pic.bak").empty(),"no .tmp or .bak left");
+    if(rgba){
+        std::vector<u8> got=PngPixels(saved),want=pixels;
+        for(unsigned y=0;y<8;++y)for(unsigned x=8;x<16;++x)for(unsigned k=0;k<4;++k)want[(y*24+x)*4+k]=255;
+        Check(!got.empty() && got==want,"RGBA saved: the stamp white, every other pixel's colour and alpha as it was");}
     for(unsigned n=0;row(19).find('*')!=std::string::npos && n<1800;++n)Frames(core,1);
     Check(until("24x16 3 tiles") && row(19).find('*')==std::string::npos,"saved: no * in the footer");
     pad(Start_Key);pad(Up_Key);pad(A_Key); // CLOSE (saved: no question)
@@ -2274,7 +2302,7 @@ static void PngEdit(const char* image,const char* symbols,const char* data,bool 
     pad(Start_Key);pad(Up_Key);pad(A_Key);
     for(unsigned n=0;row(18)!=" /" && n<600;++n)Frames(core,1);
     Check(row(18)==" /","CLOSE from the pixel view");
-    printf("%s PNG editor passed\n",color?"CGB":"DMG");
+    printf("%s PNG editor%s passed\n",color?"CGB":"DMG",rgba?" (RGBA)":"");
 }
 
 // Beisbol's images (~/Projects/beisbol/beisbolgb/img, BEISBOL_GB; skipped without them): each viewed with its
@@ -3419,7 +3447,7 @@ int main(int argc,char** argv) {
         if(!strcmp(only,"anim")){AnimView(argv[1],argv[2],argv[3],false);AnimView(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"tiles")){for(bool color:{false,true}){TileView(argv[1],argv[2],argv[3],color);TileEdit(argv[1],argv[2],argv[3],color);}}
         if(!strcmp(only,"tilemap")){TilemapView(argv[1],argv[2],argv[3],false);TilemapView(argv[1],argv[2],argv[3],true);}
-        if(!strcmp(only,"pngedit")){PngEdit(argv[1],argv[2],argv[3],false);PngEdit(argv[1],argv[2],argv[3],true);}
+        if(!strcmp(only,"pngedit")){PngEdit(argv[1],argv[2],argv[3],false);PngEdit(argv[1],argv[2],argv[3],true);PngEdit(argv[1],argv[2],argv[3],false,true);PngEdit(argv[1],argv[2],argv[3],true,true);}
         if(!strcmp(only,"tmapedit")){TilemapEdit(argv[1],argv[2],argv[3],false);TilemapEdit(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"tmapcorpus")){TilemapCorpus(argv[1],argv[2],argv[3],false);TilemapCorpus(argv[1],argv[2],argv[3],true);}
         if(!strcmp(only,"animcorpus")){AnimCorpus(argv[1],argv[2],argv[3],false);AnimCorpus(argv[1],argv[2],argv[3],true);}
@@ -3447,7 +3475,7 @@ int main(int argc,char** argv) {
     TilemapView(argv[1],argv[2],argv[3],false);TilemapView(argv[1],argv[2],argv[3],true);
     TilemapEdit(argv[1],argv[2],argv[3],false);TilemapEdit(argv[1],argv[2],argv[3],true);
     TilemapCorpus(argv[1],argv[2],argv[3],true);
-    PngEdit(argv[1],argv[2],argv[3],false);PngEdit(argv[1],argv[2],argv[3],true);
+    PngEdit(argv[1],argv[2],argv[3],false);PngEdit(argv[1],argv[2],argv[3],true);PngEdit(argv[1],argv[2],argv[3],false,true);PngEdit(argv[1],argv[2],argv[3],true,true);
     TileView(argv[1],argv[2],argv[3],false);TileView(argv[1],argv[2],argv[3],true);
     TileEdit(argv[1],argv[2],argv[3],false);TileEdit(argv[1],argv[2],argv[3],true);
     MapView(argv[1],argv[2],argv[3],false);MapView(argv[1],argv[2],argv[3],true);

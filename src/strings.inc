@@ -565,4 +565,5 @@ DEF S_PNG_NO_CELL EQU 562
 DEF S_PNG_FILL_BIG EQU 563
 DEF S_PNG_FULL_SCREEN EQU 564
 DEF S_PNG_CELLS EQU 565
-DEF STR_HASH EQU $1716;a language file must have it (src/strings.asm's str_hash)
+DEF S_PNG_LARGE EQU 566
+DEF STR_HASH EQU $744F;a language file must have it (src/strings.asm's str_hash)

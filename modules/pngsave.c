@@ -1,8 +1,8 @@
 // PNGSAVE: FILE > SAVE and SAVE AS (lib/pngdoc.h): the image as a PNG in its own colour type, depth and size: IHDR,
 // the chunks read with it (PLTE, tRNS, text, colour space...: all but tIME, as they were) before and after the
 // image data as they came, IDAT, IEND. The rows are compressed with fixed Huffman codes and matches with the row
-// above, or one or two bytes back (runs), their filters 0; IDAT comes in chunks of up to IDAT_SIZE bytes (the
-// stream's buffer is the host's scratch WRAM). It goes to <name>.tmp beside the PNG, then the PNG is renamed
+// above, or one or two bytes or (RGB, RGBA) a pixel back (runs), their filters 0; IDAT comes in chunks of up to
+// IDAT_SIZE bytes (the stream's buffer is the host's scratch WRAM). It goes to <name>.tmp beside the PNG, then the PNG is renamed
 // <name>.bak, the .tmp renamed to it and the .bak removed; a save that fails leaves the PNG as it was.
 // SAVE AS saves under MAP_SAVE_NAME, and from then on the image is that file. A box says how it went; with the
 // menu's leave (PNGTOOL.MOD's SAVE) it returns 0 once saved, for the host to carry the choice out.
@@ -14,7 +14,7 @@
 #define IDAT_SIZE (BUFFER - 12) // an IDAT chunk's data: its length, type and CRC around it in the buffer
 
 static ModuleStream* st;
-static unsigned char *buffer, result, idat, bits, bit_count, cur[1 + 2 * PNG_MAX_SIDE], prev[1 + 2 * PNG_MAX_SIDE];
+static unsigned char *buffer, result, idat, bits, bit_count, cur[1 + 4 * PNG_MAX_SIDE], prev[1 + 4 * PNG_MAX_SIDE];
 static unsigned int fill;
 static GitU16 adler_a, adler_b;
 
@@ -22,9 +22,9 @@ static const unsigned int length_base[29] = {3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15
   35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258};
 static const unsigned char length_extra[29] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2,
   3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0};
-static const unsigned int distance_base[19] = {1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193,
-  257, 385, 513}; // (no distance is over 513: a row and its filter byte)
-static const unsigned char distance_extra[19] = {0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8};
+static const unsigned int distance_base[21] = {1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193,
+  257, 385, 513, 769, 1025}; // (no distance is over 1025: an RGBA row and its filter byte)
+static const unsigned char distance_extra[21] = {0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9};
 
 // --- Writing -------------------------------------------------------------------------------------
 
@@ -112,7 +112,7 @@ static void Match(unsigned int length, unsigned int distance) {
   if (symbol < 24) Code(symbol, 7);
   else Code(0xC0 + symbol - 24, 8);
   Bits(length - length_base[k], length_extra[k]);
-  for (k = 18; distance_base[k] > distance; --k);
+  for (k = 20; distance_base[k] > distance; --k);
   Code(k, 5);
   Bits(distance - distance_base[k], distance_extra[k]);
 }
@@ -122,7 +122,7 @@ static void Match(unsigned int length, unsigned int distance) {
 static void Row(GitU32 at, unsigned char* to, unsigned int n) {
   unsigned int i;
   for (i = 0; i < n; ++i, ++at) {
-    Window(PNG_ROWS + (unsigned int)(at >> 9));
+    Window(s.rows_block + (unsigned int)(at >> 9));
     to[i] = WINDOW[(unsigned int)at & 511];
   }
 }
@@ -135,6 +135,7 @@ static unsigned int Run(unsigned int r, unsigned int n, const unsigned char* fro
 
 static void Deflate(void) {
   unsigned int n = png.stride + 1, y, r, best, d, len, i;
+  unsigned char bpp = png.bpp;
   GitU32 at = 0;
   Idat(0x78); // zlib: deflate, a 32 KiB window
   Idat(0x01);
@@ -152,6 +153,7 @@ static void Deflate(void) {
       if (y && (len = Run(r, n, prev)) > best) { best = len; d = n; }
       if (r >= 1 && (len = Run(r, n, cur - 1)) > best) { best = len; d = 1; }
       if (r >= 2 && (len = Run(r, n, cur - 2)) > best) { best = len; d = 2; }
+      if (bpp > 2 && r >= bpp && (len = Run(r, n, cur - bpp)) > best) { best = len; d = bpp; } // a pixel back
       len = best >= 3 ? best : 1;
       if (len == 1) Literal(cur[r]);
       else Match(len, d);

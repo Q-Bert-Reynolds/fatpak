@@ -508,8 +508,11 @@ unsigned long ModuleAPIStat(unsigned char which) __naked {
     dec a                   ;// MODULE_STAT_FRAMES
     jr z, .frames
     ld de, 0
+    ld bc, _doc_large
+    dec a                   ;// MODULE_STAT_LARGE
+    ret z
     ld bc, _fs
-    sub a, 3                ;// MODULE_STAT_FS
+    sub a, 2                ;// MODULE_STAT_FS
     ret z
     ld bc, _save_file
     dec a                   ;// MODULE_STAT_FILE

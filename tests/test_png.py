@@ -2,7 +2,7 @@
 """modules/lib/png.c against PIL and img2rgbds.py (notes/IMAGE_VIEWER.md, phase 1).
 
 Builds tests/test_png.c natively and runs it on:
-- every greyscale, grey + alpha and indexed PNG under beisbolgb's img/ (BEISBOLGB, default
+- every PNG under beisbolgb's img/ (BEISBOLGB, default
   ~/Projects/beisbol/beisbolgb): the pixels must be PIL's, the tiles and palette map gb_encode's;
 - PNGs written here: every filter, depth and colour type it reads, IDAT split into many chunks,
   odd sizes, the largest image; and damaged or unsupported files, which must stop with the right code.
@@ -55,8 +55,8 @@ def run(binary, folder, data):
 
 
 def expected_samples(img):
-    if img.mode == "LA":
-        return "".join("%02x%02x" % p for p in img.getdata())
+    if img.mode in ("LA", "RGB", "RGBA"):
+        return "".join("%02x" * len(p) % p for p in img.getdata())
     return "".join("%02x" % p for p in img.getdata())
 
 
@@ -91,14 +91,14 @@ def chunk(kind, body, crc_xor=0):
 
 
 def unfiltered_rows(width, height, ctype, depth, rng):
-    channels = 2 if ctype == 4 else 1
+    channels = {2: 3, 4: 2, 6: 4}.get(ctype, 1)
     stride = (width * depth * channels + 7) // 8
     rows = []
     for y in range(height):
         # runs and noise, so every filter has something to do
         row = bytearray(rng.randrange(256) if rng.random() < 0.5 else (y * 7 + x // 3) & 255 for x in range(stride))
         rows.append(bytes(row))
-    return rows, stride, 2 if ctype == 4 and depth == 8 else 1
+    return rows, stride, channels if depth == 8 else 1
 
 
 def filter_row(kind, row, prev, bpp):
@@ -156,7 +156,7 @@ def palette_of(n):
 
 def test_written(binary, folder):
     rng = random.Random(1)
-    formats = [(0, 1), (0, 2), (0, 4), (0, 8), (3, 1), (3, 2), (3, 4), (3, 8), (4, 8)]
+    formats = [(0, 1), (0, 2), (0, 4), (0, 8), (3, 1), (3, 2), (3, 4), (3, 8), (4, 8), (2, 8), (6, 8)]
     for ctype, depth in formats:
         for width, height in [(8, 8), (16, 24), (13, 5), (256, 16)]:
             pal = palette_of(min(1 << depth, 32)) if ctype == 3 else None
@@ -165,8 +165,13 @@ def test_written(binary, folder):
             img.load()
             compare(binary, folder, "written %d/%d %dx%d" % (ctype, depth, width, height), data, img)
     for f in range(5):  # each filter on every row
-        data = write_png(64, 16, 4, 8, rng, filters=(f,))
-        compare(binary, folder, "filter %d" % f, data, Image.open(io.BytesIO(data)))
+        for ctype in (4, 2, 6):
+            data = write_png(64, 16, ctype, 8, rng, filters=(f,))
+            compare(binary, folder, "filter %d, type %d" % (f, ctype), data, Image.open(io.BytesIO(data)))
+    data = write_png(256, 256, 6, 8, rng, split=8192)
+    compare(binary, folder, "256x256 RGBA", data, Image.open(io.BytesIO(data)))
+    data = write_png(16, 8, 2, 8, rng, palette=palette_of(7))
+    compare(binary, folder, "RGB with a suggested palette", data, Image.open(io.BytesIO(data)))
     data = write_png(40, 40, 0, 8, rng, split=1)
     compare(binary, folder, "IDAT a byte a chunk", data, Image.open(io.BytesIO(data)))
     data = write_png(40, 40, 3, 4, rng, split=7, palette=palette_of(16), before=[chunk(b"tEXt", b"Comment\0hi"), chunk(b"abCd", b"xyz")])
@@ -191,7 +196,8 @@ def test_written(binary, folder):
     expect("IDAT CRC", BAD, write_png(24, 16, 0, 8, rng, crc_idat=0x100))
     expect("split IDAT's last CRC", BAD, write_png(24, 16, 0, 8, rng, split=5, crc_idat=1))
     expect("ancillary CRC", BAD, write_png(24, 16, 0, 8, rng, before=[chunk(b"tEXt", b"a\0b", 4)]))
-    expect("RGB", UNSUPPORTED, write_png(8, 8, 2, 8, rng))
+    expect("RGB 16 bits", UNSUPPORTED, write_png(8, 8, 2, 16, rng))
+    expect("RGBA 4 bits", BAD, write_png(8, 8, 6, 4, rng))
     expect("16 bits", UNSUPPORTED, write_png(8, 8, 0, 16, rng))
     expect("interlaced", UNSUPPORTED, write_png(8, 8, 0, 8, rng, ihdr_extra=struct.pack(">IIBBBBB", 8, 8, 8, 0, 0, 0, 1)))
     expect("257 wide", UNSUPPORTED, write_png(257, 8, 0, 8, rng))
@@ -216,7 +222,7 @@ def test_reference(binary, folder):
                 continue
             path = os.path.join(top, name)
             img = Image.open(path)
-            if img.mode not in ("L", "LA", "P"):
+            if img.mode not in ("L", "LA", "P", "RGB", "RGBA"):
                 continue
             img.load()
             with open(path, "rb") as f:

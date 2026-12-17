@@ -465,6 +465,8 @@ and swaps both back (~30 frames on DMG, half on CGB)
 `MODULE_STAT_FS` and `MODULE_STAT_FILE` (the addresses of FatFs's `FATFS` and of the
 `FIL` `ModFile`/`ModLoad` last opened, to read only), `MODULE_STAT_BOX` (the address of
 the box `ModMenu` opened: top row, rows, x and width in pixels, to read only),
+`MODULE_STAT_LARGE` (the address of a byte, nonzero while a large file is open: its add
+buffer is PSRAM from `ADD_BLOCK`, which a module may borrow only otherwise; PNGLOAD.MOD),
 `MODULE_STAT_ROWS` (the text rows between the bars: 16 at 160x144, 26 at 256x224, 54 at
 512x448), `MODULE_STAT_STOP` (1 if B is held or Escape or Ctrl+C is next in the
 keyboard's queue, which pops it; other type-ahead stays: TERMINAL between a sequence's

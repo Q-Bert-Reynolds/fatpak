@@ -69,14 +69,27 @@
 
 # Map Editor
 
-- v2 map format (in `beisbolgb`): `map_format.inc` macros, one line per record, giving today's bytes; a v1 to v2 converter. All five maps assemble the same with rgbasm and on the device; measure Overworld's device build time.
-- Unity: a v2 exporter and importer (import then export is byte-identical), and a `MAP_REVISION` check so neither side overwrites a newer file.
-- Model: the editor's v2 parser and emitter in PSRAM records, tested on the PC with `HOST_TEST`; then render v2 maps from the records instead of the `ASM.MOD` cache (v1 maps keep the cache view).
-- Save: streaming write ABI calls mirroring `FileViewOpen`/`ModRead` (temp file, commit with `.bak`, abandon), plus Save As and Revert.
-- Editor shell: tile cursor, A to pick and cycle overlaps, B to run, the Select tool panel, a map-editor mode in the host's `VIEW_MENU` menu; edit state kept in `MapContext`/PSRAM.
-- First edits: tile and stamp placement and fills, move/duplicate/delete/draw order, undo/redo. Done when an edited map goes through Unity unchanged and builds into Beisbol.
+Status in [MAP_EDITOR.md](notes/MAP_EDITOR.md): v2 format, Unity both ways, model, save, editor shell and first edits done; milestone 7 has collision, chunks, new maps and doors.
+
+- Milestone 6's end check: a map edited with the joypad on hardware, imported into Unity, exported unchanged, and built into Beisbol.
+- Milestone 7: text records chosen by name; the end check (a new connected room made on the device and walked into in Beisbol).
+- Chunk box: rename a chunk, its area, its comment. Chunk and door edits aren't undone.
+- File names with spaces (`New Room.gbmap`) give a MAP_BEGIN that maps.py won't match: refuse or warn.
+- Milestone 8, sprites: draw placed avatars and metasprites, place them, edit their fields, open a clip in `ANIM.MOD` and come back.
+- Milestone 9: visible text as stamps (the game's charmap), palette/area/tile-animation editors, multi-chunk selection, splitting fills, stamp library editing, zoom (1/4, 1/16, 1/64).
+- Space: MAPTOOL.MOD 127 bytes free, MAPLOAD.MOD 158, MAPEDIT.MOD 199.
 - Viewer: SGB fullscreen on hardware (flicker, the HDMA switch), a SNES-side loader, an assembler log while a map builds; 512x448: over 383 tile pairs, horizontal scroll moves 2 px, HDMA plus ICD2 DMA can crash the first 5A22 revision; GBC bars use the map's palette 0, not the theme's; the menu after Start reruns the viewer (DMG redraws the map).
-- Later: zoom (1/4, 1/16, 1/64) from the composed-tile cache; signs' text in the game's charmap; share the loader with Beisbol's SNES version.
+- Share the loader with Beisbol's SNES version.
+
+# PNG Editor
+
+Built and PC-tested ([IMAGE_VIEWER.md](notes/IMAGE_VIEWER.md)); PNGVIEW/PNGEDIT/PNGTOOL/PNGLOAD/PNGSAVE/PNGEXP/PNGDO/PNGSGB run through the map editor's chain.
+
+- Gearboy and device tests of the cell view, pixel view, panel, save and REBUILD (PNGLOAD is wide: check its load time).
+- SGB fullscreen editing (PNGSGB is view only).
+- REBUILD for folder sets and `sgb_border` (a box says to rebuild on a PC).
+- RGB/RGBA PNGs (51 in Beisbol), quantised to the nearest shade; GIF.
+- An asm inflater if loading is slow.
 
 # Animation Editor
 

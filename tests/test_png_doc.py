@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The PNG editor's document on a PC (notes/IMAGE_VIEWER.md): PNGLOAD.MOD, PNGSAVE.MOD, PNGEXP.MOD and PNGDO.MOD
 (modules/pngload.c, pngsave.c, pngexp.c, pngdo.c, lib/png*.c) built natively with 16-bit ints and run by
-tests/png_host.c, on beisbolgb's greyscale, grey + alpha and indexed PNGs (BEISBOLGB, default
+tests/png_host.c, on beisbolgb's PNGs (greyscale, grey + alpha, indexed, RGB, RGBA; BEISBOLGB, default
 ~/Projects/beisbol/beisbolgb) and some made here.
 
 - Loading: every cell's tile is gb_encode's, each different tile once, the palettes img2rgbds.py's.
@@ -10,7 +10,8 @@ tests/png_host.c, on beisbolgb's greyscale, grey + alpha and indexed PNGs (BEISB
 - REBUILD: the .tiles, .tilemap and .asm img2rgbds.py writes for an image in img/, players/, coaches/ or maps/,
   byte for byte (run here on a copy).
 - Edits: a pixel painted, flips, rotation, shifts, the next palette and delete change the cell as PIL says;
-  undo brings it back, redo again.
+  undo brings it back, redo again. RGB(A): colours and alpha kept through edits, more colours than the table
+  holds keep their shades; a 256x256 RGBA image (rows in the add buffer) can't open while a large file is.
 Needs python3 with PIL and gcc.
 """
 import os
@@ -73,6 +74,8 @@ def shades(img):
   """a pixel's shade 0-3 and palette, as gb_encode reads it"""
   if img.mode == 'P':
     return [(p & 3, p >> 2) for p in img.getdata()]
+  if img.mode in ('RGB', 'RGBA'): # (px[0]: the red)
+    return [(p[0] >> 6, 0) for p in img.getdata()]
   grey = img.convert('L') if img.mode == 'LA' else img
   if grey.mode != 'L':
     grey = grey.convert('L')
@@ -104,7 +107,7 @@ def cells(img):
 def references():
   for path in sorted((BEISBOLGB / 'img').rglob('*.png')):
     with Image.open(path) as img:
-      if img.mode in ('P', 'L', 'LA') and img.size[0] % 8 == 0 and img.size[1] % 8 == 0:
+      if img.mode in ('P', 'L', 'LA', 'RGB', 'RGBA') and img.size[0] % 8 == 0 and img.size[1] % 8 == 0:
         yield path
 
 
@@ -261,12 +264,19 @@ def cell(px, w, cx, cy):
 def test_edits(tmp):
   import random
   rnd = random.Random(5)
-  for mode, depth, palette in (('P', 8, list(range(48)) * 2), ('L', 8, None)):
+  def colour(mode): # (reds the standard greys, so painting writes those)
+    r = rnd.choice((0, 85, 170, 255))
+    if rnd.randrange(2):
+      return (r, r, r) if mode == 'RGB' else (r, r, r, rnd.choice((255, 128)))
+    return (r, rnd.randrange(256), rnd.randrange(256)) + (() if mode == 'RGB' else (rnd.randrange(256),))
+  for mode, depth, palette in (('P', 8, list(range(48)) * 2), ('L', 8, None), ('RGB', 8, None), ('RGBA', 8, None)):
     w, h = 24, 16
     if mode == 'P':
       data = [rnd.randrange(12) for _ in range(w * h)]
-    else:
+    elif mode == 'L':
       data = [rnd.choice((0, 85, 170, 255)) for _ in range(w * h)]
+    else:
+      data = [colour(mode) for _ in range(w * h)]
     write_png(tmp / 'e.png', mode, (w, h), data, palette)
     m0, s0, px0 = pixels(tmp / 'e.png')
     c0 = cell(px0, w, 1, 1)
@@ -293,8 +303,11 @@ def test_edits(tmp):
       check(not others, f'{mode} {op}: only its cell')
       check(after('do', DO[op], 'undo') == px0, f'{mode} {op} undone')
       check(after('do', DO[op], 'undo', 'redo') == px, f'{mode} {op} redone')
+    def grey(v, old): # an RGB(A) pixel painted grey v, its alpha as it was
+      return v if mode in ('P', 'L') else (v, v, v) if mode == 'RGB' else (v, v, v, old[3])
     px = after('delete') # colour 0, white: shade 3, an indexed image's first palette
-    check(all(v == (3 if mode == 'P' else 255) for row in cell(px, w, 1, 1) for v in row), f'{mode} delete')
+    want = [[3 if mode == 'P' else grey(255, v) for v in row] for row in c0]
+    check(cell(px, w, 1, 1) == want, f'{mode} delete')
     if mode == 'P':
       count = [0] * 8
       for row in c0:
@@ -303,18 +316,43 @@ def test_edits(tmp):
       pal = max(range(8), key=lambda i: (count[i], -i))
       want = (pal << 2 | 3, pal << 2 | 0)
     else:
-      want = (255, 0)
+      want = (grey(255, px0[10 * w + 9]), grey(0, px0[10 * w + 10]))
     px = after('paint', 9, 10, 0, 'paint', 10, 10, 3) # the cell's palette (its most pixels')
     check((px[10 * w + 9], px[10 * w + 10]) == want, f'{mode} painted {px[10 * w + 9]} {px[10 * w + 10]}, not {want}')
     check(after('paint', 9, 10, 0, 'paint', 10, 10, 3, 'undo', 'undo') == px0, f'{mode} paint undone')
+  # more colours than PNG_COLOURS holds (254): the cells read past it keep their shades, the rest their colours
+  w, h = 40, 8
+  data = [(r, g, i, 255) for i in range(w * h) for r, g in [((i * 37) & 255, (i * 11) & 255)]]
+  write_png(tmp / 'e.png', 'RGBA', (w, h), data)
+  steps = [s for cx in range(5) for s in ('cursor', cx, 0, 'do', DO['FLIP_H'])]
+  host(tmp, '/', 'e.png', 'load', *steps, 'saveas', 'out.png')
+  px = pixels(tmp / 'out.png')[2]
+  flipped = [data[y * w + (x // 8 * 8 + 7 - x % 8)] for y in range(h) for x in range(w)]
+  check(all(a[0] >> 6 == b[0] >> 6 for a, b in zip(px, flipped)), 'past the colour table: shades kept')
+  check(px[:24] == flipped[:24] and px[w:w + 24] == flipped[w:w + 24], 'the first cells read: colours kept')
   print('edits checked')
+
+
+def test_large(tmp):
+  img = Image.new('RGBA', (256, 256))
+  img.putdata([(x, y, (x ^ y) & 0xC0, 255) for y in range(256) for x in range(256)])
+  img.save(tmp / 'big.png')
+  lines, st = host(tmp, '/', 'big.png', 'load', 'cursor', 31, 31, 'do', DO['FLIP_V'], 'saveas', 'out.png', env={'PNGDOC_LARGE': '1'})
+  check(lines[0].split()[6] == str(STRINGS['PNG_LARGE']), f'a large file open: {lines[0]}')
+  lines, st = host(tmp, '/', 'big.png', 'load', 'cursor', 31, 31, 'do', DO['FLIP_V'], 'saveas', 'out.png')
+  check(lines[0].split()[6] == '0' and st[:2] == [256, 256], f'256x256 RGBA loads: {lines[0]} {st}')
+  want = list(img.getdata())
+  for y in range(8):
+    want[(248 + y) * 256 + 248:(249 + y) * 256] = list(img.getdata())[(255 - y) * 256 + 248:(256 - y) * 256]
+  check(pixels(tmp / 'out.png')[2] == want, '256x256 RGBA: its last cell flipped, saved')
+  print('large image checked')
 
 
 def main():
   if not BEISBOLGB.is_dir():
     sys.exit(f'no {BEISBOLGB} (set BEISBOLGB)')
   build()
-  for test in (test_load, test_save, test_save_failures, test_rebuild, test_edits):
+  for test in (test_load, test_save, test_save_failures, test_rebuild, test_edits, test_large):
     with tempfile.TemporaryDirectory() as tmp:
       test(Path(tmp))
   print('png doc: ' + ('all passed' if not failed else f'{failed} failed'))

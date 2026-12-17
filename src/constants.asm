@@ -228,6 +228,7 @@ DEF MODULE_ERR_VERIFY EQU 21;a page copy didn't read back
 DEF MODULE_ERR_COPY   EQU 22;a copy failed while the module ran (ModProgress), which stopped it
 DEF MODULE_STAT_SECONDS EQU 0;ModStat: seconds since the module started (60 frames each)
 DEF MODULE_STAT_FRAMES EQU 1;the frames since the module started, their low 16 bits: to time a short step
+DEF MODULE_STAT_LARGE EQU 2;the address of a byte that is nonzero while a large file is open (its add buffer is PSRAM from ADD_BLOCK, which a module must not touch then), to read only
 DEF MODULE_STAT_RETRIES EQU 3;PSRAM block copies that read back wrong and were copied again
 DEF MODULE_STAT_FS EQU 4;the address of FatFs's volume (FATFS), to read only
 DEF MODULE_STAT_FILE EQU 5;and of the file ModFile and ModLoad last opened (FIL: its directory entry's sector and place)
