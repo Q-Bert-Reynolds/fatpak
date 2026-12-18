@@ -4,8 +4,7 @@
 // palette, colour 0 the lightest: index palette * 4 + 3) or greys, and the chunks the save keeps. Run first for
 // a .png (MAP_NEW) and for REVERT; returns MAP_RUN for the cell view, or 0 after a box saying why it can't. Rows
 // over PNG_ROWS (256x256 RGBA) go to ADD_BLOCK, which an open large file uses: then it can't. A GIF (lib/gifread.c):
-// its frames' indices, frame 0 shown, the inks painting uses. Run by PNGDO.MOD with PNG_DO_PALETTE for a GIF's
-// next frame: its tiles (over 256: the frame before again, s.error says why), then PNGDO's way back.
+// its frames' indices, frame 0 shown, the inks painting uses.
 #include "lib/pngscan.h"
 #include "lib/gifread.h"
 #include "lib/text.h"
@@ -138,40 +137,10 @@ static unsigned char Report(unsigned int id) {
 }
 
 
-static unsigned char ShowFrame(unsigned char frame) { // a GIF's frame's tiles; 0 if it has over 256
-  s.frame = frame;
-  s.rows_block = PNG_ROWS + PngTimes(frame, s.frame_blocks);
-  png_band = band;
-  png_row = rows_buffer;
-  png_seen = 15; // (the greys are the inks')
-  return PngCells();
-}
-
-static unsigned char NextFrame(void) {
-  unsigned char was = s.frame;
-  s.request = 0;
-  s.undos = s.redos = 0; // (undo's steps are the frame's cells)
-  if (!ShowFrame(was + 1 == s.frames ? 0 : was + 1)) {
-    ShowFrame(was);
-    s.error = S_PNG_MANY_TILES; // (PNGVIEW.MOD says it; the image stays open)
-    s.panel = 0;
-  }
-  if (s.panel) { // (as PNGDO.MOD comes back)
-    s.panel = 0;
-    s.request = PNG_ASK_PANEL;
-    PngKeep();
-    m->run = MAP_PNG_TOOL;
-    return MAP_RUN;
-  }
-  PngKeep();
-  return PngView();
-}
-
 unsigned char ModuleMain(MapContext* context) {
   ModuleLoad load;
   unsigned char result, i, *p;
   PngBegin(context);
-  if (s.magic == PNG_MAGIC && s.request == PNG_DO_PALETTE) return NextFrame();
   m->leave = 0; // (the browser's context isn't cleared: MAPLOAD.MOD's too)
   load.block = PNG_FILE;
   load.blocks = PNG_FILE_BLOCKS;
@@ -184,6 +153,9 @@ unsigned char ModuleMain(MapContext* context) {
   for (p = (unsigned char*)&s, i = 0; i < sizeof(s); ++i) p[i] = 0;
   png_band = band;
   png_row = rows_buffer;
+  png_tiles_block = PNG_TILES;
+  png_map_block = PNG_MAP;
+  png_map_at = 0;
   gif_stack = rows_buffer;
   if (*PngAt(PNG_FILE, 0) == 'G') result = GifRead(); // (a GIF: "GIF87a", "GIF89a")
   else {

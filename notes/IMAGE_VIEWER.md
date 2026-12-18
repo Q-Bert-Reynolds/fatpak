@@ -96,10 +96,11 @@ PSRAM (the viewers' blocks, one viewer at a time; `modules/lib/pngdoc.h`):
 | `$020f-$0210` | PLTE's RGB bytes |
 | `$0211-$0214` | The cell fill's queue |
 | `$0215-$0216` | RGB/RGBA colours: 4 bytes an entry, entry 0's first byte the next free |
+| `$0217` | A GIF's frame delays: centiseconds, 2 bytes a frame |
 | `$0220-$023f` | Undo ring: 64 steps of 256 bytes (a cell's 64 pixels before the change, its place, joined to the step before) |
 | `$0240-$029f` | The PNG file as read (`ModLoad`, up to 48 KiB) |
 | `$02a0-$03bf` | The image rows (up to 144 KiB: 256×256 grey+alpha with filter bytes); bigger ones at `$0400-$0601` |
-| `$03c0-$03fe` | REBUILD's scratch (its tileset, hashes, map, palettes) |
+| `$03c0-$03fe` | Scratch: REBUILD's (its tileset, hashes, map, palettes), the LZW tables, GIFPLAY's tiles and frames |
 
 ### Modules
 
@@ -111,12 +112,13 @@ errors through `PngState.error` for PNGVIEW to show):
 | `PNGVIEW.MOD` | 18 | The cell view, A's cell tools (stamp, fill, picker), PngDispatch of the menu's choices |
 | `PNGEDIT.MOD` | 19 | The pixel view (TILEVIEW's layout), A's pixel tools (pencil, fill in the cell, picker) |
 | `PNGTOOL.MOD` | 20 | The tool panel (Select), the question when leaving with edits |
-| `PNGLOAD.MOD` | 21 | Chunks, inflate, unfilter into the image rows (a GIF: LZW); the tiles, map and palettes; a GIF's next frame (3 pages) |
+| `PNGLOAD.MOD` | 21 | Chunks, inflate, unfilter into the image rows (a GIF: LZW); the tiles, map and palettes (3 pages) |
 | `PNGSAVE.MOD` | 22 | SAVE / SAVE AS as a PNG |
 | `PNGEXP.MOD` | 23 | FILE > REBUILD: `.tiles`, `.tilemap`, `.asm` as `img2rgbds.py` writes them |
 | `PNGDO.MOD` | 24 | The edits: undo, redo, delete, flips, rotate, shifts, next palette |
 | `PNGSGB.MOD` | 25 | The cell view in SGB fullscreen (scrolling, view only) |
 | `GIFSAVE.MOD` | 26 | SAVE / SAVE AS for a GIF (PNGSAVE forwards it) |
+| `GIFPLAY.MOD` | 27 | A GIF's frames played (the panel's PLAY, through PNGDO); the frame to edit |
 
 Host: `ViewKind` gives `.png` and `.gif` `KIND_MAP` (ShowFileView's page 12 has no room for more), and
 MAPVIEW.MOD, the map's first module, hands them to PNGLOAD, so it runs through the map
@@ -130,7 +132,7 @@ lines), `lib/pngpix.c` (`png`, `PngSample`), `lib/pngcrc.c`, `lib/pngdoc.c` (the
 access), `lib/pngcell.c` (a cell's pixels in and out, paint, palette, tile), `lib/pngundo.c`
 (a cell's tile again after an edit, undo steps), `lib/pngredo.c` (undo and redo),
 `lib/pngshow.c` (the cell view on the BG map), `lib/pngscan.c` and `lib/pngtile.c` (the cells' tiles from the rows:
-PNGLOAD, for an image and a GIF's next frame), `lib/gifread.c` (a GIF's frames, PNGLOAD), `lib/pngfile.c` (the save's file:
+PNGLOAD for an image, GIFPLAY for every frame together and the frame it stops on), `lib/gifread.c` (a GIF's frames, PNGLOAD), `lib/pngfile.c` (the save's file:
 PNGSAVE and GIFSAVE).
 
 ### Decoding (PNGLOAD)
@@ -146,10 +148,16 @@ multiple of 8, or over 256 different cells, are refused with a reason.
 A GIF (`GIF87a`/`GIF89a`) opens like an indexed PNG: its global palette as PLTE, each pixel its index (a
 GIF's pixel value: the palette entry's red, the index above it). Every frame is LZW-decoded into the image
 rows (`PNG_GIF`, a byte a pixel, each row's filter byte 0), one after another; frame 1 shown. The panel's
-last button is NEXT FRAME (PNGDO hands it to PNGLOAD, which has the scan: the frame's tiles made again, undo
-cleared; over 256 tiles, the frame before stays and PNGVIEW says why); the footer says `k/n`.
+last button is PLAY (GIFPLAY, through PNGDO); the footer says `k/n`. GIFPLAY builds every frame's tiles together
+(up to 256, in `PNG_SCRATCH`: the tiles, then each frame's tile numbers) and plays the frames in the cell view at
+the camera, each for its delay (`PNG_DELAYS`, from the graphic control extensions; under 2 cs, 10 as browsers do),
+writing the BG map cells that change; timed by `MODULE_STAT_FRAMES` (a frame is 5/3 cs; behind, frames are
+skipped). A pauses and plays, left and right step a frame (paused), Select goes back to the panel on the frame
+shown (its own tiles made; undo cleared if it isn't the one edited), Start to the menu. Frames needing over 256
+tiles together: a box, the panel again.
 Painting uses, for each shade, the first palette index of that shade no frame makes transparent. Refused:
-frames not the whole image, local palettes, interlacing, more frames than `PNG_CHUNK_MAX - 1`. No playback.
+frames not the whole image, local palettes, interlacing, more frames than `PNG_CHUNK_MAX - 1`. Disposal and
+transparency aren't shown (a frame is its own indices, as `img2rgbds.py` reads every reference GIF).
 
 GIFSAVE copies the file as it came (extensions, delays, loop, transparency) but each frame's image data,
 which it LZW-encodes again (a trie in PSRAM scratch). REBUILD writes what `img2rgbds.py`'s `gif_to_asm`
@@ -201,7 +209,8 @@ Bytes identical to `img2rgbds.py`'s for the same image, beside the PNG:
   image loads and saves, and is refused while a large file is open (`PNGDOC_LARGE=1`). The 44 reference
   GIFs: every frame loads to `gif_to_asm`'s tiles, saves to the same frames, delays, loop and
   transparency as PIL reads them, and REBUILDs byte for byte; a frame's edits, undo and redo.
-- `FATPAK_ONLY=pngedit` and `FATPAK_ONLY=gifedit` `tests/run_browser_menu.sh`: the editor in Gearboy.
+- `FATPAK_ONLY=pngedit` and `FATPAK_ONLY=gifedit` `tests/run_browser_menu.sh`: the editor in Gearboy (a GIF
+  played: its frames in turn, paused, stepped, edited from the frame shown).
 
 ## Phases
 
@@ -211,7 +220,7 @@ Bytes identical to `img2rgbds.py`'s for the same image, beside the PNG:
 4. **Rebuild.** Built, PC-tested byte for byte.
 5. **Cell view** tools and palettes. Built.
 6. Next: Gearboy and device tests of the views and panel. Later: folder sets, SGB
-   fullscreen editing, an asm inflater. RGB/RGBA: done. GIF: done (frames, editing, saving, REBUILD).
+   fullscreen editing, an asm inflater. RGB/RGBA: done. GIF: done (frames, playback, editing, saving, REBUILD).
 
 ## Standalone alternative
 

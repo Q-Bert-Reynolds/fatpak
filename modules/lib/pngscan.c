@@ -3,6 +3,7 @@
 #include "text.h"
 
 unsigned char *png_band, *png_row, png_seen;
+unsigned int png_tiles_block, png_map_block, png_map_at;
 static unsigned char scan_hashes[256], scan_counts[32 * 8]; // each tile's hash; a cell's palettes counted, 8 a cell
 
 void PngRowCopy(GitU32 at, unsigned char* buffer, unsigned int n, unsigned char write) {
@@ -28,13 +29,13 @@ static unsigned int Match(unsigned char cx) {
   for (i = 0; i < 16; ++i) h = (unsigned char)((h << 1 | h >> 7) ^ tile[i]);
   for (t = 0; t < s.tiles; ++t) {
     if (scan_hashes[t] != h) continue;
-    p = PngAt(PNG_TILES, t << 4);
+    p = PngAt(png_tiles_block, t << 4);
     for (i = 0; i < 16 && p[i] == tile[i]; ++i);
     if (i == 16) return t;
   }
   if (t == 256) return t;
   scan_hashes[t] = h;
-  p = PngAt(PNG_TILES, t << 4);
+  p = PngAt(png_tiles_block, t << 4);
   for (i = 0; i < 16; ++i) p[i] = tile[i];
   ++s.tiles;
   return t;
@@ -42,9 +43,9 @@ static unsigned int Match(unsigned char cx) {
 
 unsigned char PngCells(void) {
   unsigned char cy, cx, j, x, v, best, *c;
-  unsigned int k = 0, n = png.stride + 1, t, i;
+  unsigned int k = png_map_at, n = png.stride + 1, t, i;
   GitU32 at = 1;
-  s.tiles = 0;
+  if (png_map_block == PNG_MAP) s.tiles = 0;
   for (cy = 0; cy < s.rows; ++cy) {
     ModProgress(Str(S_PNG_READING)); // (drawn after 5 seconds, then every 5)
     for (x = 0; x < 255; ++x) scan_counts[x] = 0;
@@ -67,7 +68,8 @@ unsigned char PngCells(void) {
     }
     for (cx = 0; cx < s.cols; ++cx, ++k) {
       if ((t = Match(cx)) == 256) return 0;
-      *PngAt(PNG_MAP, k) = (unsigned char)t;
+      *PngAt(png_map_block, k) = (unsigned char)t;
+      if (png_map_block != PNG_MAP) continue;
       c = scan_counts + (cx << 3);
       for (best = 0, j = 1; j < 8; ++j) if (c[j] > c[best]) best = j;
       *PngAt(PNG_ATTR, k) = best;

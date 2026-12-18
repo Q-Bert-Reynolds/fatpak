@@ -35,6 +35,9 @@ DO = {m[1]: int(m[2]) for m in re.finditer(r'#define PNG_DO_(\w+) (\d+)', (ROOT 
 failed = 0
 
 
+MAP_PNG_TOOL = 20 # (modules/mapview.h)
+
+
 def check(ok, what):
   global failed
   if not ok:
@@ -53,12 +56,13 @@ def run(cmd, **kw):
 def build():
   BUILD.mkdir(parents=True, exist_ok=True)
   objs = []
-  for name, entry in (('pngload.c', 'PngLoadMain'), ('pngsave.c', 'PngSaveModule'), ('gifsave.c', 'GifSaveModule'), ('pngexp.c', 'PngExpMain'), ('pngdo.c', 'PngDoMain'),
+  for name, entry in (('pngload.c', 'PngLoadMain'), ('pngsave.c', 'PngSaveModule'), ('gifsave.c', 'GifSaveModule'), ('pngexp.c', 'PngExpMain'), ('pngdo.c', 'PngDoMain'), ('gifplay.c', 'GifPlayMain'), ('lib/pngshow.c', None),
                       ('lib/pngdoc.c', None), ('lib/pngcell.c', None), ('lib/pngundo.c', None), ('lib/pngredo.c', None),
                       ('lib/pngpix.c', None), ('lib/pngcrc.c', None), ('lib/pngscan.c', None), ('lib/pngtile.c', None), ('lib/gifread.c', None), ('lib/pngfile.c', None), ('lib/png.c', None), ('lib/text.c', None), ('git/git_inflate.c', None)):
     objs.append(str(BUILD / (Path(name).stem + '.o')))
     run(['gcc', '-O1', '-Wall', '-Werror', '-Wno-unused-function', '-DHOST_TEST', '-include', str(ROOT / 'tests/png_host_int.h')] + ([f'-DModuleMain={entry}'] if entry else []) +
-        {'pngsave.c': ['-DPngWrite=PngWritePng'], 'gifsave.c': ['-DPngWrite=PngWriteGif']}.get(name, []) +
+        {'pngsave.c': ['-DPngWrite=PngWritePng'], 'gifsave.c': ['-DPngWrite=PngWriteGif'], 'gifplay.c': ['-Wno-int-to-pointer-cast'],
+         'lib/pngshow.c': ['-Wno-int-to-pointer-cast']}.get(name, []) +
         ['-c', '-o', objs[-1], str(ROOT / 'modules' / name)])
   run(['gcc', '-O1', '-Wall', '-DHOST_TEST', '-o', str(HOST), str(ROOT / 'tests/png_host.c')] + objs)
 
@@ -506,8 +510,15 @@ def test_edit_gif(tmp):
   frames = [[0] * (w * h), [rnd.randrange(4) for _ in range(w * h)]]
   (tmp / 'many.gif').write_bytes(write_gif(w, h, frames))
   lines, st = host(tmp, '/', 'many.gif', 'load', 'do', DO['PALETTE'])
-  check(lines[1].split()[6] == str(STRINGS['PNG_MANY_TILES']) and st[11] == 0 and st[7] == 1,
-        f'a frame of over 256 tiles: frame 1 kept, said why: {lines} {st}')
+  check(lines[1].endswith(f"box #{STRINGS['PNG_MANY_TILES']}") and lines[1].split()[4] == str(MAP_PNG_TOOL) and st[11] == 0 and st[7] == 1,
+        f'frames of over 256 tiles together: not played, said why, frame 1 kept, the panel again: {lines} {st}')
+  KEY_ENTER, KEY_LEFT, KEY_RIGHT, KEY_INFO = 10, 0x80, 0x81, 0x8C
+  lines, st = host(tmp, folder, name, 'load', 'keys', 2, KEY_LEFT, KEY_INFO, 'do', DO['PALETTE'])
+  check(st[11] == len(f0) - 1, f'played, left from frame 1: the last ({st[11]})')
+  lines, st = host(tmp, folder, name, 'load', 'keys', 4, KEY_ENTER, KEY_RIGHT, KEY_RIGHT, KEY_INFO, 'do', DO['PALETTE'], 'cells', tmp / 'a.bin')
+  check(st[11] == 2 % len(f0) and lines[1].split()[4] == str(MAP_PNG_TOOL), f'paused, right twice, Select: frame 3, the panel ({lines[1]} {st[11]})')
+  host(tmp, folder, name, 'load', 'do', DO['PALETTE'], 'do', DO['PALETTE'], 'cells', tmp / 'b.bin')
+  check((tmp / 'a.bin').read_bytes() == (tmp / 'b.bin').read_bytes(), 'frame 3 played to: its own tiles, as stepped to')
   print(f'GIF edits checked ({rel})')
 
 

@@ -1,8 +1,10 @@
-// Runs the PNG editor's modules that need no screen, PNGLOAD.MOD, PNGSAVE.MOD, GIFSAVE.MOD, PNGEXP.MOD and PNGDO.MOD
-// (modules/pngload.c, pngsave.c, pngexp.c, pngdo.c, lib/png*.c), on a PC: tests/test_png_doc.py.
+// Runs the PNG editor's modules that need no screen, PNGLOAD.MOD, PNGSAVE.MOD, GIFSAVE.MOD, PNGEXP.MOD and PNGDO.MOD,
+// and GIFPLAY.MOD drawing nothing (modules/pngload.c, pngsave.c, pngexp.c, pngdo.c, gifplay.c, lib/png*.c), on a PC:
+// tests/test_png_doc.py. do 17 on a GIF plays it, then right and Select: the next frame, to edit.
 // usage: png_host dir name step..., a step one of load, revert, save, saveas NEWNAME, rebuild; cursor X Y (the
 // cell PNGDO.MOD's edits change); undo, redo, delete, do N (PngState.request N: PNG_DO_*); paint X Y C
-// (pixel X, Y to colour C as PNGEDIT.MOD's pencil, an undo step); rows FILE, cells FILE (the image's
+// (pixel X, Y to colour C as PNGEDIT.MOD's pencil, an undo step); keys N K... (the next do 17's keys for GIFPLAY.MOD);
+// rows FILE, cells FILE (the image's
 // unfiltered rows; the cells' tile numbers, palettes, then the tiles).
 // Each step runs its module on the same context and PSRAM, then the ones it asks for (MAP_RUN), until it asks
 // for a view (PNGVIEW.MOD, PNGEDIT.MOD...), as the browser's ViewMap would. Prints a line a step: "<step>
@@ -35,7 +37,16 @@ void ModBox(const char* text) { snprintf(box, sizeof(box), "%s", text); }
 void ModHideBox(void) {}
 void ModProgress(const char* text) { (void)text; }
 void ModText(unsigned char row, unsigned char col, const char* text) { (void)row; (void)col; (void)text; }
-unsigned char ModKey(void) { return 1; }
+static unsigned char keys[8], key_at, key_count; // the keys queued (GIFPLAY.MOD's), else 1 (a box's)
+unsigned char ModKey(void) { return key_at < key_count ? keys[key_at++] : 1; }
+// lib/pngshow.c's screen (GIFPLAY.MOD's): nothing drawn
+unsigned char host_vbk, host_bgp, host_sprite[4];
+void ModDraw(void) {}
+unsigned char ModFrame(void) { return 0; }
+unsigned char ModBackground(unsigned char mode, unsigned short scroll) { (void)mode; (void)scroll; return 0; }
+void VPut(unsigned char* to, unsigned char value) { (void)to; (void)value; }
+void VTile(unsigned char* to, const unsigned char* from) { (void)to; (void)from; }
+void LoadPalettes(const unsigned char* colors) { (void)colors; }
 void ModAbort(unsigned char result) { abort_result = result; longjmp(abort_to, 1); }
 static unsigned char large_open; // PNGDOC_LARGE=1: a large file is open (MODULE_STAT_LARGE)
 unsigned long ModStat(unsigned char which) { return which == MODULE_STAT_LARGE ? (unsigned long)&large_open : 0; }
@@ -122,6 +133,7 @@ void PngWrite(void) { // (each saving module's own: pngsave.c's, gifsave.c's, bu
 }
 unsigned char PngExpMain(MapContext* c);
 unsigned char PngDoMain(MapContext* c);
+unsigned char GifPlayMain(MapContext* c);
 
 static PngState* State(void) {
   psram_flush();
@@ -191,6 +203,12 @@ int main(int argc, char** argv) {
       Paint(x, y, col);
       continue;
     }
+    else if (!strcmp(step, "keys")) { // the next do 17's keys for GIFPLAY.MOD, KEY_* numbers, up to 8 (then a box's)
+      unsigned char k;
+      key_at = key_count = 0;
+      for (k = (unsigned char)atoi(argv[++i]); k; --k) keys[key_count++] = (unsigned char)atoi(argv[++i]);
+      continue;
+    }
     else if (!strcmp(step, "rows")) { Dump(argv[++i], st->rows_block, st->rows_size); continue; }
     else if (!strcmp(step, "cells")) {
       FILE* f = fopen(argv[++i], "wb");
@@ -211,18 +229,25 @@ int main(int argc, char** argv) {
       }
       st->request = ask;
       st->panel = 0;
+      if (ask == PNG_DO_PALETTE && st->info.type == PNG_GIF && !key_count) { // GIFPLAY.MOD: right (paused, the next frame), Select
+        keys[0] = KEY_RIGHT;
+        keys[1] = KEY_INFO;
+        key_count = 2;
+        key_at = 0;
+      }
       c.state = MAP_RESUME;
       c.run = MAP_PNG_DO;
     }
     memcpy(window_buf, psram + window_at, 512); // (the harness wrote PSRAM itself)
     while (1) {
       unsigned char run = c.run;
-      if (run != MAP_PNG_LOAD && run != MAP_PNG_SAVE && run != MAP_PNG_EXPORT && run != MAP_PNG_DO && run != MAP_GIF_SAVE) break;
+      if (run != MAP_PNG_LOAD && run != MAP_PNG_SAVE && run != MAP_PNG_EXPORT && run != MAP_PNG_DO && run != MAP_GIF_SAVE && run != MAP_GIF_PLAY) break;
       if (setjmp(abort_to)) status = abort_result;
       else status = run == MAP_PNG_LOAD ? PngLoadMain(&c) : run == MAP_PNG_SAVE ? PngSaveModule(&c) : run == MAP_GIF_SAVE ? GifSaveModule(&c) :
-                    run == MAP_PNG_EXPORT ? PngExpMain(&c) : PngDoMain(&c);
+                    run == MAP_PNG_EXPORT ? PngExpMain(&c) : run == MAP_GIF_PLAY ? GifPlayMain(&c) : PngDoMain(&c);
       if (status != MAP_RUN) break;
     }
+    key_at = key_count = 0;
     st = State();
     printf("%s status %u run %u error %u box %s\n", step, status, c.run, st->error, box);
     st->error = 0; // (PNGVIEW.MOD's to show)

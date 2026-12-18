@@ -2239,7 +2239,8 @@ static std::vector<u8> GifFile(const std::vector<u8>& pixels,unsigned frames) {
 }
 
 // The PNG editor on a 2-frame GIF: frame 1's cells A B A / B A C (A white, B black, C light grey), frame 2's
-// C A B / A A A; the footer says the frame; the panel's last button (Next frame) shows frame 2, its tiles made again;
+// C A B / A A A; the footer says the frame; the panel's last button (Play) plays them (GIFPLAY.MOD), A pauses, right
+// steps to frame 2, Select the panel on it, its tiles made again;
 // the picker copies C, the pencil stamps it on A; FILE > SAVE; opened again, frame 1 as it was, frame 2 C C B / A A A
 static void GifEdit(const char* image,const char* symbols,const char* data,bool color) {
     char folder[]="/tmp/fatpak-gifedit-XXXXXX";Check(mkdtemp(folder),"GIF edit SD");
@@ -2266,16 +2267,31 @@ static void GifEdit(const char* image,const char* symbols,const char* data,bool 
         for(unsigned n=0;n<20 && selected()!=at;++n)pad(selected()<at?Down_Key:Up_Key);
         core.KeyPressed(A_Key);Frames(core,4);core.KeyReleased(A_Key);};
     auto first=[&](){return cell(0,0)==cell(2,0) && cell(0,0)==cell(1,1) && cell(1,0)==cell(0,1) && cell(0,0)!=cell(1,0) && cell(2,1)!=cell(0,0) && cell(2,1)!=cell(1,0);};
-    auto next=[&](){pad(Select_Key);Frames(core,60);pad(Down_Key); // (the panel's second row)
-        for(unsigned n=0;n<24 && row(19).find("Next frame")==std::string::npos;++n)pad(Right_Key);
-        Check(until("Next frame"),"the panel's last button: Next frame");pad(A_Key);
-        for(unsigned n=0;byte("_module_id")!=41 && n<3600;++n)Frames(core,1); // (PNGLOAD.MOD's 3 pages, then the panel)
-        Frames(core,60);Check(byte("_module_id")==41,"the panel again after it");};
+    auto press=[&](Gameboy_Keys key){core.KeyPressed(key);Frames(core,4);core.KeyReleased(key);Frames(core,10);};
+    // the panel's PLAY: the player (GIFPLAY.MOD), the frames in turn; A pauses, right to frame 2, Select: the panel on it
+    auto play=[&](bool check){pad(Select_Key);Frames(core,60);pad(Down_Key); // (the panel's second row)
+        for(unsigned n=0;n<24 && row(19).find("Play")==std::string::npos;++n)pad(Right_Key);
+        Check(until("Play"),"the panel's last button: Play");pad(A_Key);
+        for(unsigned n=0;row(19).find("Playing")==std::string::npos && n<3600;++n)Frames(core,1);
+        Check(byte("_module_id")==48 && row(19).find("Playing")!=std::string::npos,"PLAY: the player");
+        if(check){ // (10 cs a frame: 6 Game Boy frames)
+            unsigned seen=0,t1=0,t2=0;
+            for(unsigned n=0;n<240 && seen!=3;++n){Frames(core,1);
+                if(row(19).find("Playing 1/2")!=std::string::npos && first()){seen|=1;t1=cell(0,0);}
+                if(row(19).find("Playing 2/2")!=std::string::npos && cell(1,0)==cell(0,1) && cell(1,0)==cell(2,1) && cell(2,0)!=cell(0,0)){seen|=2;t2=cell(0,0);}}
+            Check(seen==3 && t1!=t2,"playing: frame 1 then frame 2, again and again, in their delay");}
+        press(A_Key);for(unsigned n=0;row(19).find("Paused")==std::string::npos && n<120;++n)Frames(core,1);
+        Check(row(19).find("Paused")!=std::string::npos,"A: paused");
+        for(unsigned n=0;n<3 && row(19).find("Paused 2/2")==std::string::npos;++n){press(Right_Key);Frames(core,20);}
+        Check(row(19).find("Paused 2/2")!=std::string::npos,"right: the next frame");
+        press(Select_Key);
+        for(unsigned n=0;byte("_module_id")!=41 && n<3600;++n)Frames(core,1);
+        Frames(core,60);Check(byte("_module_id")==41,"Select: the panel again, over frame 2");};
     Frames(core,600);
     open();
     Check(until("24x16 3 tiles 1/2"),"the GIF opens: its size, tiles and frame in the footer");
     Check(first(),"frame 1: A B A / B A C");
-    next();
+    play(true);
     pad(B_Key);
     Check(until("24x16 3 tiles 2/2"),"frame 2 in the footer");
     unsigned c=cell(0,0);
@@ -2299,7 +2315,7 @@ static void GifEdit(const char* image,const char* symbols,const char* data,bool 
     Check(row(18)==" /","CLOSE: back to the browser");
     open();
     Check(until("24x16 3 tiles 1/2") && first(),"opened again: frame 1 as it was");
-    next();pad(B_Key);
+    play(false);pad(B_Key);
     Check(until("2/2") && cell(1,0)==cell(0,0) && cell(0,1)==cell(1,1) && cell(2,0)!=cell(0,0) && cell(0,1)!=cell(0,0),"frame 2 as saved: C C B / A A A");
     pad(Start_Key);pad(Up_Key);pad(A_Key);
     for(unsigned n=0;row(18)!=" /" && n<600;++n)Frames(core,1);

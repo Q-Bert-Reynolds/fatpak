@@ -11,7 +11,10 @@
 extern unsigned char host_vbk, host_bgp;
 #define VBK host_vbk
 #define BGP host_bgp
+extern unsigned char host_sprite[4];
+#define SPRITE host_sprite
 #else
+#define SPRITE ((unsigned char*)(OAM_BUFFER + MODULE_SPRITE * 4)) // y, x, tile, attributes
 #define VBK (*(volatile unsigned char*)0xFF4F)
 #define BGP (*(volatile unsigned char*)0xFF47)
 #endif
@@ -20,7 +23,6 @@ extern unsigned char host_vbk, host_bgp;
 #define PANEL_TILE 42 // the panel's tiles from 42 ($8000 mode: DMG past the bars' 2-41; GBC bank 1), 20 a row
 #define PANEL_LINE (PANEL_TILE + 80) // the separator's one tile
 #define CURSOR_TILE 127 // the cursor sprite's (GBC bank 1)
-#define SPRITE ((unsigned char*)(OAM_BUFFER + MODULE_SPRITE * 4)) // y, x, tile, attributes
 
 extern unsigned char gbc, sgb;
 

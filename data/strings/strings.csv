@@ -422,7 +422,7 @@ MAPEDIT_PATH,row,"MAPEDIT.MOD's path (src/browser/viewer.c: MapModule, MAPTOOL_P
 MAPTOOL_PATH,row,MAPTOOL.MOD's path,/GBCSYS/MODULES/MAPTOOL.MOD,/GBCSYS/MODULES/MAPTOOL.MOD
 MAPCHUNK_PATH,row,MAPCHUNK.MOD's path,/GBCSYS/MODULES/MAPCHUNK.MOD,/GBCSYS/MODULES/MAPCHUNK.MOD
 MAPDOOR_PATH,row,MAPDOOR.MOD's path,/GBCSYS/MODULES/MAPDOOR.MOD,/GBCSYS/MODULES/MAPDOOR.MOD
-PNGVIEW_PATH,row,"the PNG editor's modules' paths (src/browser/viewer.c's MapModule: modules/mapview.h's MAP_PNG_* runs), these 9 in order (GIFSAVE: MAP_GIF_SAVE)",/GBCSYS/MODULES/PNGVIEW.MOD,/GBCSYS/MODULES/PNGVIEW.MOD
+PNGVIEW_PATH,row,"the PNG editor's modules' paths (src/browser/viewer.c's MapModule: modules/mapview.h's MAP_PNG_* runs), these 10 in order (GIFSAVE: MAP_GIF_SAVE, GIFPLAY: MAP_GIF_PLAY)",/GBCSYS/MODULES/PNGVIEW.MOD,/GBCSYS/MODULES/PNGVIEW.MOD
 PNGEDIT_PATH,row,,/GBCSYS/MODULES/PNGEDIT.MOD,/GBCSYS/MODULES/PNGEDIT.MOD
 PNGTOOL_PATH,row,,/GBCSYS/MODULES/PNGTOOL.MOD,/GBCSYS/MODULES/PNGTOOL.MOD
 PNGLOAD_PATH,row,,/GBCSYS/MODULES/PNGLOAD.MOD,/GBCSYS/MODULES/PNGLOAD.MOD
@@ -431,6 +431,7 @@ PNGEXP_PATH,row,,/GBCSYS/MODULES/PNGEXP.MOD,/GBCSYS/MODULES/PNGEXP.MOD
 PNGDO_PATH,row,,/GBCSYS/MODULES/PNGDO.MOD,/GBCSYS/MODULES/PNGDO.MOD
 PNGSGB_PATH,row,,/GBCSYS/MODULES/PNGSGB.MOD,/GBCSYS/MODULES/PNGSGB.MOD
 GIFSAVE_PATH,row,,/GBCSYS/MODULES/GIFSAVE.MOD,/GBCSYS/MODULES/GIFSAVE.MOD
+GIFPLAY_PATH,row,,/GBCSYS/MODULES/GIFPLAY.MOD,/GBCSYS/MODULES/GIFPLAY.MOD
 TERMINAL_FOOTER,bar,Terminal pad shortcuts,<SELECT>Keyboard <START>Menu,<SELECT>Teclado <START>Menú
 TERMINAL_KEYS_FOOTER,bar,Terminal keyboard shortcuts,↵Run ≡Menu,↵Ejecutar ≡Menú
 TERMINAL_HELP_COMMANDS,row,Terminal help 12 consecutive lines,help pwd cd ls [-al] stat echo,help pwd cd ls [-al] stat echo
@@ -567,5 +568,7 @@ PNG_FILL_BIG,bar,PNG editor: a cell fill over the undo steps it has,Fill too big
 PNG_FULL_SCREEN,bar,PNG editor: the pixel view and the tools aren't in SGB full screen,Not in full screen,No en pantalla completa
 PNG_CELLS,bar,"PNG editor footer: after its size, the cells' tiles",tiles,tiles
 PNG_LARGE,box,"PNG editor: a 256x256 RGB(A) image needs the large-file add buffer, but a large file is open",Large file is open,Hay archivo grande
-PNG_NEXT_FRAME,bar,"PNG editor tool panel: a GIF's next frame (the button that is Next palette for a PNG)",Next frame,Siguiente fotograma
+PNG_PLAY,bar,"PNG editor tool panel: a GIF's frames played (the button that is Next palette for a PNG)",Play,Reproducir
+PNG_PLAYING,bar,"GIF player footer, before the frame (k/n): playing",Playing,Reproduciendo
+PNG_PAUSED,bar,"GIF player footer, before the frame (k/n): paused",Paused,En pausa
 PNG_STILL,box,"PNG editor: REBUILD of a GIF with one frame (img2rgbds.py writes nothing for it)",Not animated,No es animado

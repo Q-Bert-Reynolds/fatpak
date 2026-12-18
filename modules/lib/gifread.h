@@ -3,7 +3,8 @@
 // A GIF read for the PNG editor (pngdoc.h): PNGLOAD.MOD's. Its bytes through png.h's PngIn (from the file's
 // start); png set for its frames (PNG_GIF, 8 bits, a byte a pixel), PNG_PLTE its global palette (zeros past
 // it), each frame's indices decoded (LZW) into its rows from PNG_ROWS + frame * s.frame_blocks, PNG_CHUNKS each
-// frame's image data in the file (start, end), then the file's end (past the trailer). Every frame must be the whole image with the global palette, not
+// frame's image data in the file (start, end), then the file's end (past the trailer), PNG_DELAYS each frame's
+// delay. Every frame must be the whole image with the global palette, not
 // interlaced: else PNG_UNSUPPORTED (no reference GIF is otherwise).
 #include "pngdoc.h"
 

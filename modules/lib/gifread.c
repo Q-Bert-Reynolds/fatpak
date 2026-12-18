@@ -9,7 +9,7 @@ static unsigned int gif_at; // the file's bytes read
 static unsigned char gif_clear[32]; // the palette indices some frame makes transparent, a bit each
 static unsigned char gif_left, gif_bits, gif_ended; // the data sub-block's bytes left, acc's bits, its last read
 static GitU32 gif_acc, gif_out, gif_pixels; // bits not used yet; the next row byte; pixels still to come
-static unsigned int gif_col;
+static unsigned int gif_col, gif_delay; // (the delay: the next frame's, from its graphic control)
 
 static unsigned char GifIn(void) {
   ++gif_at;
@@ -131,7 +131,7 @@ unsigned char GifRead(void) {
   unsigned char flags, b, n, *e;
   unsigned int w, h, i, start, colours;
   GitU32 size, row;
-  gif_at = 0;
+  gif_at = gif_delay = 0;
   for (i = 0; i < 32; ++i) gif_clear[i] = 0;
   png_error = 0;
   if (GifIn() != 'G' || GifIn() != 'I' || GifIn() != 'F') return png_error ? png_error : PNG_BAD;
@@ -168,8 +168,7 @@ unsigned char GifRead(void) {
       if (GifIn() == 0xF9) {
         if ((n = GifIn()) == 4) {
           flags = GifIn();
-          GifIn();
-          GifIn();
+          gif_delay = GifWord();
           b = GifIn();
           if (flags & 1) gif_clear[b >> 3] |= 1 << (b & 7);
           n = 0;
@@ -190,6 +189,10 @@ unsigned char GifRead(void) {
     gif_pixels = size - h;
     ModProgress(0);
     if ((n = Frame(b))) return n;
+    e = PngAt(PNG_DELAYS, (unsigned int)s.frames << 1);
+    e[0] = (unsigned char)gif_delay;
+    e[1] = gif_delay >> 8;
+    gif_delay = 0;
     e = PngAt(PNG_CHUNKS, (unsigned int)s.frames++ << 2);
     e[0] = (unsigned char)start;
     e[1] = start >> 8;

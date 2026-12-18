@@ -7,7 +7,11 @@ static const unsigned char show_ring[16] = { // the cursor sprite: a ring of col
   0xFF, 0xFF, 0xFF, 0x81, 0xC3, 0x81, 0xC3, 0x81, 0xC3, 0x81, 0xC3, 0x81, 0xFF, 0x81, 0xFF, 0xFF};
 
 void ShowBegin(void) {
+#ifdef HOST_TEST
+  sgb = 0; // (ModDriver's 16-bit address)
+#else
   sgb = *(const unsigned char*)ModDriver(0x43) & SYS_INFO_SGBFS;
+#endif
   VBK = 0;
   gbc = !sgb && VBK != 0xFF; // DMG's reads $FF
 }

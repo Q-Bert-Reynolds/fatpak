@@ -45,7 +45,7 @@ static void Say(unsigned int id) {
 
 static void Label(void) { // the highlighted button's name
   unsigned char id = ToolsId(&tools);
-  Say(id == B_PALETTE && png.type == PNG_GIF ? S_PNG_NEXT_FRAME : id >= B_ZOOM ? S_PNG_ZOOM + id - B_ZOOM : cells && id >= PNG_PENCIL && id <= PNG_PICKER ? S_PNG_STAMP + id - PNG_PENCIL : S_TOOL_WHITE + id);
+  Say(id == B_PALETTE && png.type == PNG_GIF ? S_PNG_PLAY : id >= B_ZOOM ? S_PNG_ZOOM + id - B_ZOOM : cells && id >= PNG_PENCIL && id <= PNG_PICKER ? S_PNG_STAMP + id - PNG_PENCIL : S_TOOL_WHITE + id);
 }
 
 // the panel's rows: bit 0 its first row of buttons, bit 1 its second (3: the separator too)
@@ -94,7 +94,7 @@ unsigned char ToolsButton(unsigned char id, unsigned char lit, unsigned char* ar
   unsigned char y, *q;
   unsigned int inner, edge, lo, hi;
   if (id > B_BLACK) {
-    ToolsIcon(id == B_ZOOM ? ICON_ZOOM : id != B_PALETTE ? id - PNG_PENCIL : png.type == PNG_GIF ? ICON_PAGE : ICON_PALETTE, art);
+    ToolsIcon(id == B_ZOOM ? ICON_ZOOM : id != B_PALETTE ? id - PNG_PENCIL : png.type == PNG_GIF ? ICON_PLAY : ICON_PALETTE, art);
     return 1;
   }
   for (y = 0; y < 16; ++y) {

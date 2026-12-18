@@ -64,6 +64,7 @@ the build report for sizes and `modules/abi.json` for service versions.
 | `PNGDO.MOD` | 45 | 1 | PNG edits, undo and redo |
 | `PNGSGB.MOD` | 46 | 1 | PNG cell view in SGB fullscreen |
 | `GIFSAVE.MOD` | 47 | 1 | GIF saving (the PNG editor's, for a .gif) |
+| `GIFPLAY.MOD` | 48 | 1 | GIF playback in the PNG editor |
 
 ## Rules
 

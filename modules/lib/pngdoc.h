@@ -41,6 +41,7 @@
 // byte is the next free entry (1 to PNG_COLOURS_MAX: full). Made as cells are read (PngCell), not at loading.
 #define PNG_COLOURS 0x0215
 #define PNG_COLOURS_MAX 255
+#define PNG_DELAYS 0x0217  // a GIF's frames' delays: centiseconds, 2 bytes each (GIFPLAY.MOD plays them)
 #define PNG_UNDO 0x0220    // PNG_UNDOS steps of 256 bytes (32 blocks)
 #define PNG_UNDOS 64
 #define PNG_FILE 0x0240    // the file as read (96 blocks: 48 KiB)
